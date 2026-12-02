@@ -47,3 +47,15 @@ test("no scales: by-eye weights, then the expected gain, then the target gain â€
   const cows = groupCosts({ ...base, ix: none, targetGain: () => null });
   assert.equal(cows.rows[0].marginHeadDay, null, "no gain for cows â€” no margin, not a made-up one");
 });
+
+// Groups that aren't lists of animals (sheep mobs, dairy groups) and margins from milk (Tom, 2 Dec).
+test("a group's heads from its own count; a milking group's margin from milk, not gain", () => {
+  const g = { id: "f", groupId: "dairy:milking", rations: [{ from: "2026-11-01", mealGroup: 70, silageGroup: 350 }] };
+  const k = groupCosts({ feedGroups: [g], adjust: [], data: { animals: [] }, ix: null, today: "2026-11-10", mealPrice: 300, silagePrice: 40,
+    headsOf: () => 7, membersOf: () => [], outputOf: () => ({ value: 12, note: "milk" }) });
+  const r = k.rows[0];
+  assert.equal(r.heads, 7); assert.equal(r.dayCost, 70 / 1000 * 300 + 350 / 1000 * 40); assert.equal(r.headDay, 5);
+  assert.equal(r.marginHeadDay, 7); assert.equal(r.gainSource, "other"); assert.equal(r.valueNote, "milk"); assert.equal(k.estimated, false);
+  const dry = groupCosts({ feedGroups: [g], adjust: [], data: { animals: [] }, ix: null, today: "2026-11-10", mealPrice: 300, headsOf: () => 7, membersOf: () => [], outputOf: () => ({ value: null }) });
+  assert.equal(dry.rows[0].marginHeadDay, null, "dry cows: cost only");
+});

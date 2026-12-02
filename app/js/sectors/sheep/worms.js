@@ -26,7 +26,7 @@ export default async function worms(ctx) {
     const mobs = activeMobs(data).filter((m) => m.class !== "rams" || doses(data, m.id).length);
     const any = data.medicines.some((m) => m.wormerGroup || m.reason === "Worms" || m.reason === "Fluke");
     const used = Object.entries(rot).filter(([, n]) => n).map(([g, n]) => `${WORMER_GROUPS[g].label} ${n}`).join(" · ");
-    return html`<div>${largeTitle("Worm and fluke plan", used || `No wormers recorded in ${year}`)}${viewPills(lid, [["mobs", "Mobs"], ["worms", "Worm & fluke"]], "worms", "Mob views")}
+    return html`<div>${largeTitle("Worm and fluke plan", used || `No wormers recorded in ${year}`)}${viewPills(lid, [["mobs", "Mobs"], ["feeding", "Feeding"], ["worms", "Worm & fluke"]], "worms", "Mob views")}
       ${season.map((x) => html`<div class="info-card" style="margin-bottom:8px">${raw(icon("info"))}<span><b>${x.title}:</b> ${x.text} <span class="ink-3">(Updated ${short(x.updated)} · ${x.source})</span></span></div>`)}
       ${write ? html`<div class="btn-col" style="margin:12px 0"><button type="button" class="btn" data-flow="treat">Record a dose</button><button type="button" class="btn secondary" data-flow="fec">FEC result</button></div>` : ""}
       ${!any ? emptyState({ sector: "sheep", title: "No doses recorded", body: "Record each dose with its wormer group so you can see what you've used.", action: write ? "Record a dose" : null, actAttr: 'data-flow="treat"' }) : html`

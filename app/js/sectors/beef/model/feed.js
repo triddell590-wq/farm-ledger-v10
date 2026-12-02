@@ -107,7 +107,7 @@ export function rationDay(r, heads, blockKg) {
  *  a dairy group) — shared with dairy and sheep (Tom, 2 Dec). */
 export function mealToday(feedGroups, adjust, data, today, blockKg = 0, opts = {}) {
   let kg = 0, silage = 0; const rows = [];
-  const live = new Set(data.animals.filter(onFarm).map((a) => a.id));
+  const live = new Set((data.animals || []).filter(onFarm).map((a) => a.id));
   for (const g of feedGroups || []) {
     if (g.deleted) continue;
     const r = (g.rations || []).filter((x) => x.from <= today).sort((a, b) => b.from.localeCompare(a.from))[0];

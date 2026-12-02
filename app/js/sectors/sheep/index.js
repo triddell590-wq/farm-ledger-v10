@@ -25,6 +25,7 @@ const routes = [
   { pattern: /^paperwork\/disease$/, load: S("disease") },
   { pattern: /^movement\/(?<id>[^/]+)$/, load: S("movement") },
   { pattern: /^worms$/, load: S("worms") },
+  { pattern: /^feeding$/, load: S("feeding") },
   { pattern: /^tools(?:\/(?<tool>[a-z-]+))?$/, load: S("tools") },
   { pattern: /^money$/, load: S("money") },
   { pattern: /^targets$/, load: S("targets") },
