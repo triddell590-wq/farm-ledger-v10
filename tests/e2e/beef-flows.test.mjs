@@ -137,7 +137,7 @@ test("herd search finds by the last digits; animal card shows deadlines and time
   await p.locator("[data-q]").fill("0108"); await H.settle(p, 300);
   assert.equal(await p.locator(".animal-row").count(), 1);
   await p.locator(".animal-row").click(); await H.settle(p, 900);
-  assert.match(await p.locator(".beef-page").textContent(), /BCRS \(27 months\)/);
+  assert.match(await p.locator(".beef-page").textContent(), /BCRS \(2\d months\)/); // the limit falls each year (27 m in 2026, 26 m in 2027)
   assert.ok(await p.locator(".timeline .row").count() >= 3);
   assert.deepEqual(p.errors, []);
 });

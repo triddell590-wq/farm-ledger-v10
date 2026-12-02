@@ -130,7 +130,7 @@ test("relief milker (Worker): withhold board yes, no money anywhere", async () =
   await p.locator(".sheet-foot .btn").click();
   await p.waitForFunction((l) => location.hash.startsWith("#/l/" + l), lid); await H.settle(p, 900);
   const tabs = await p.locator(".tabbar .tab span").allTextContents();
-  assert.deepEqual(tabs, ["Milking", "Cows", "Fertility", "Milk", "More"]);
+  assert.deepEqual(tabs, ["Milking", "Cows", "Fertility", "Milk", "Paperwork", "More"]); // Paperwork its own tab (Tom, 2 Dec)
   await L("/milking");
   assert.ok(await p.locator(".wh").count(), "withhold board visible to the milker");
   await L("/milk/cheques");
