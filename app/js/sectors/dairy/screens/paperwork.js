@@ -20,9 +20,10 @@ export const DAIRY_REGS = ["withhold", "tank", "quality", "mastitis", "dryoffs",
 
 export default async function paperwork(ctx) {
   const body = el(html`<div class="dairy-page"></div>`);
-  const { first, stop } = liveSnap(ctx.ledger, (snap) => body.replaceChildren(render(snap)));
+  const isTab = ctx.tabId === "paperwork";
+  const { first, stop } = liveSnap(ctx.ledger, (snap) => body.replaceChildren(render(snap, isTab)));
   await first;
-  return { el: body, title: "Paperwork", tab: "more", destroy: stop };
+  return { el: body, title: "Paperwork", tab: "paperwork", depth: isTab ? 0 : 1, destroy: stop };
 }
 
 export function herdStatus(snap) {
@@ -38,12 +39,12 @@ export function herdStatus(snap) {
   };
 }
 
-function render(snap) {
+function render(snap, isTab = false) {
   const { lid } = snap; const rows = evaluate(snap.c, snap.meta.rtChecklist?.items || {}); const sm = summary(rows);
   const rd = readyScore(rtRows(snap, snap.meta.rtChecklist?.items || {}), dairyHasData(snap)); const rl = readyLine(rd); // A #14
   const hs = herdStatus(snap); const gaps = rows.filter((r) => r.key && r.status !== "ok").slice(0, 2).map((r) => r.text.toLowerCase());
   const reg = (k) => html`<a class="row" href="#/l/${lid}/paperwork/${k}"><span class="tile">${raw(icon("records"))}</span><span class="main"><span class="primary">${REGISTERS[k].title}</span></span><span class="chev">${raw(icon("chevron"))}</span></a>`;
-  return el(html`<div>${backLink(`#/l/${lid}/more`, "More")}${largeTitle("Paperwork", [snap.s.herdNo ? `Herd ${snap.s.herdNo}` : null, snap.s.registerMode === "nifais" ? "Register kept on NIFAIS Online" : "Register kept in this app"].filter(Boolean).join(" · "))}
+  return el(html`<div>${isTab ? "" : backLink(`#/l/${lid}/more`, "More")}${largeTitle("Paperwork", [snap.s.herdNo ? `Herd ${snap.s.herdNo}` : null, snap.s.registerMode === "nifais" ? "Register kept on NIFAIS Online" : "Register kept in this app"].filter(Boolean).join(" · "))}
     <a class="num-tile hero" href="#/l/${lid}/rt"><span class="label">Red Tractor ready?</span><span class="value">${rl.value}</span>
       <span class="sub">${!rd.hasData ? rl.sub : `${rd.ok} of ${rd.n} checked from your records · your own checks ${rd.selfDone} of ${rd.selfN}`}${!rd.hasData ? "" : sm.keyGaps ? ` · ${sm.keyGaps} Key standard${sm.keyGaps > 1 ? "s" : ""} open: ${gaps.join("; ")}${sm.keyGaps > 2 ? "…" : ""}` : " · no Key gaps"}</span><span class="source">${RT_HEADER}</span></a>
     <div class="section">${groupLabel("Herd status")}<div class="list">

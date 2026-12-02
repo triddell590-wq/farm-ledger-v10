@@ -37,7 +37,7 @@ export function silageStock(silage, feed) {
     const g = pitGeom(p); const t = pitTonnes(p); full += t;
     if (g) used += Math.min(g.blocks, n(p.usedBlocks)) * g.blockKg / 1000;
     used += n(p.usedT);
-    if (i === 0 && feed && (p.openedOn || silage?.openedOn)) { rationT = silageEatenKg(feed.feedGroups, feed.adjust, feed.data, p.openedOn || silage.openedOn, feed.today, g ? g.blockKg : 0) / 1000; used += rationT; }
+    if (i === 0 && feed && (p.openedOn || silage?.openedOn)) { rationT = silageEatenKg(feed.feedGroups, feed.adjust, feed.data, p.openedOn || silage.openedOn, feed.today, g ? g.blockKg : 0, feed.opts) / 1000; used += rationT; }
   });
   const bales = (silage?.bales || []).reduce((s, b) => s + n(b.count) * n(b.kg) / 1000, 0);
   return { fullT: full + bales, usedT: used, rationT, leftT: Math.max(0, full - used) + bales, bales, pits };
@@ -47,6 +47,7 @@ export function silageList(silage) {
   if (!silage) return [];
   if (Array.isArray(silage.pits)) return silage.pits;
   if (pitGeom(silage) || n(silage.pitTonnes)) return [{ name: "Silage pit", ...silage }];
+  if (n(silage.tonnes)) return [{ name: "Silage in stock", pitTonnes: n(silage.tonnes), openedOn: silage.date || null, dm: silage.dm ?? null, me: silage.me ?? null }]; // dairy's single stock figure (before pits)
   return [];
 }
 
@@ -102,13 +103,15 @@ export function rationDay(r, heads, blockKg) {
 }
 
 /** Meal and silage today for every feed group (v9: group.animalIds + dated rations; meal day changes). */
-export function mealToday(feedGroups, adjust, data, today, blockKg = 0) {
+/** opts.headsOf(g, day): head count for groups that aren't lists of animals (a sheep mob's count,
+ *  a dairy group) — shared with dairy and sheep (Tom, 2 Dec). */
+export function mealToday(feedGroups, adjust, data, today, blockKg = 0, opts = {}) {
   let kg = 0, silage = 0; const rows = [];
   const live = new Set(data.animals.filter(onFarm).map((a) => a.id));
   for (const g of feedGroups || []) {
     if (g.deleted) continue;
     const r = (g.rations || []).filter((x) => x.from <= today).sort((a, b) => b.from.localeCompare(a.from))[0];
-    const heads = feedMembers(g, data).filter((id) => live.has(id)).length;
+    const heads = opts.headsOf ? +opts.headsOf(g, today) || 0 : feedMembers(g, data).filter((id) => live.has(id)).length;
     const day = rationDay(r, heads, blockKg); let meal = day.meal;
     const adj = (adjust || []).find((x) => !x.deleted && x.groupId === g.id && x.date === today);
     if (adj && has(adj.meal)) meal = n(adj.meal);
@@ -130,9 +133,9 @@ export function rationSilageKg(r, heads, blockKg) {
   if (has(r.silageGroup)) return n(r.silageGroup);
   return n(r.silage) * heads;
 }
-export const silageEatenKg = (feedGroups, adjust, data, from, today, blockKg) => feedEaten(feedGroups, adjust, data, from, today, blockKg).silage;
+export const silageEatenKg = (feedGroups, adjust, data, from, today, blockKg, opts) => feedEaten(feedGroups, adjust, data, from, today, blockKg, opts).silage;
 /** Meal and silage kg fed by the groups from `from` to `today` inclusive (v9 rations + day adjustments). */
-export function feedEaten(feedGroups, adjust, data, from, today, blockKg) {
+export function feedEaten(feedGroups, adjust, data, from, today, blockKg, opts = {}) {
   const out = { meal: 0, silage: 0 }; if (!from) return out;
   const adj = new Map((adjust || []).filter((a) => !a.deleted).map((a) => [a.groupId + "|" + a.date, a]));
   for (const g of feedGroups || []) {
@@ -141,7 +144,7 @@ export function feedEaten(feedGroups, adjust, data, from, today, blockKg) {
     let d = rs[0].from < from ? from : rs[0].from;
     for (let i = 0; d <= today && i < 3660; d = addDays(d, 1), i++) {
       const r = rs.filter((x) => x.from <= d).pop(); if (!r) continue;
-      const heads = (data?.animals || []).filter((a) => ids.has(a.id) && (!a.offDate || a.offDate > d) && (!a.dob || a.dob <= d)).length;
+      const heads = opts.headsOf ? +opts.headsOf(g, d) || 0 : (data?.animals || []).filter((a) => ids.has(a.id) && (!a.offDate || a.offDate > d) && (!a.dob || a.dob <= d)).length;
       const day = rationDay(r, heads, blockKg); let sil = day.silage, meal = day.meal; const a = adj.get(g.id + "|" + d);
       if (a && a.silage != null && a.silage !== "") sil = n(a.silage);
       if (a && a.meal != null && a.meal !== "") meal = n(a.meal);

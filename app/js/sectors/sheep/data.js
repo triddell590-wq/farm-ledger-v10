@@ -8,7 +8,7 @@ import { cycleFor, stageOf } from "./model/year.js";
 import { countsAt, totals } from "./model/mobs.js";
 import { ledgerData } from "../../services/ledger-data.js";
 
-export const SHEEP_COLLECTIONS = ["mobs", "sheep", "events", "lambings", "lambCrops", "medicines", "movements", "sales", "inventories", "deaths", "diseaseReports", "vetOps", "feedRecords", "tasks", "finance", "notes"];
+export const SHEEP_COLLECTIONS = ["mobs", "sheep", "events", "lambings", "lambCrops", "medicines", "movements", "sales", "inventories", "deaths", "diseaseReports", "vetOps", "feedRecords", "feedGroups", "feedAdjust", "tasks", "finance", "notes"];
 export const SHEEP_META = ["settings", "keeper", "fqa"];
 
 export function buildSnap(ledger, data, meta, extra = {}) {

@@ -19,30 +19,34 @@ export const isFeedInvoice = (e) => e && !e.deleted && e.kind === "expense" && /
 // Weighing is optional (Tom, 20 Nov): gain comes from weights when there are any (two 14+ days
 // apart — scales, tape or judged by eye, which counts as an estimate), otherwise the gain the farmer expects for the group, otherwise the herd's target gain for
 // the class most of the group are in (Targets). gainSource says which, so estimates are labelled.
-export function groupCosts({ feedGroups, adjust, data, ix, today, blockKg = 0, mealPrice = 0, silagePrice = 0, valuePerKgLive = 0, from = monthStart(today), targetGain = () => null }) {
-  const tday = mealToday(feedGroups, adjust, data, today, blockKg);
+export function groupCosts({ feedGroups, adjust, data, ix, today, blockKg = 0, mealPrice = 0, silagePrice = 0, valuePerKgLive = 0, from = monthStart(today), targetGain = () => null, headsOf = null, membersOf = null, outputOf = null }) {
+  // headsOf/membersOf: groups that aren't lists of animals (sheep mobs, dairy groups). outputOf(g) gives
+  // { value a head a day, note } when the output isn't weight gain (a milking cow's milk) — Tom, 2 Dec.
+  const opts = headsOf ? { headsOf } : {};
+  const tday = mealToday(feedGroups, adjust, data, today, blockKg, opts);
   const days = daysBetween(from, today) + 1;
   const rows = [];
   for (const r of tday.rows) {
     if (!r.ration) continue;
-    const g = r.group; const eaten = feedEaten([g], adjust, data, from, today, blockKg);
+    const g = r.group; const eaten = feedEaten([g], adjust, data, from, today, blockKg, opts);
     const costOf = (meal, sil) => (meal / 1000) * mealPrice + (sil / 1000) * silagePrice;
     const dayCost = costOf(r.meal, r.silage); const headDay = r.heads ? dayCost / r.heads : null;
     const ids = new Set(feedMembers(g, data));
-    const members = (data.animals || []).filter((a) => ids.has(a.id) && onFarm(a));
-    const dl = members.map((a) => dlwg(ix, a)).filter((d) => d && isFinite(d.value)); const gains = dl.map((d) => d.value);
+    const members = membersOf ? membersOf(g) : (data.animals || []).filter((a) => ids.has(a.id) && onFarm(a));
+    const dl = ix ? members.map((a) => dlwg(ix, a)).filter((d) => d && isFinite(d.value)) : []; const gains = dl.map((d) => d.value);
+    const other = outputOf ? outputOf(g) : null;
     const expected = +g.expectedGain > 0 ? +g.expectedGain : null; const target = targetGain(members);
     const gain = gains.length ? gains.reduce((t, v) => t + v, 0) / gains.length : expected ?? (target > 0 ? target : null);
     const gainSource = gains.length ? (dl.some((d) => d.byEye) ? "eye" : "weighed") : expected != null ? "expected" : gain != null ? "target" : null;
-    const valueHeadDay = gain != null && valuePerKgLive ? gain * valuePerKgLive : null;
+    const valueHeadDay = other ? other.value ?? null : gain != null && valuePerKgLive ? gain * valuePerKgLive : null;
     const marginHeadDay = valueHeadDay != null && headDay != null ? valueHeadDay - headDay : null;
     rows.push({ group: g, heads: r.heads, mealDay: r.meal, silageDay: r.silage, dayCost, headDay,
-      meal: eaten.meal, silage: eaten.silage, cost: costOf(eaten.meal, eaten.silage), gain, gainSource, weighed: gains.length, valueHeadDay, marginHeadDay,
+      meal: eaten.meal, silage: eaten.silage, cost: costOf(eaten.meal, eaten.silage), gain: other ? null : gain, gainSource: other ? (other.value != null ? "other" : null) : gainSource, valueNote: other?.note || null, weighed: gains.length, valueHeadDay, marginHeadDay,
       marginDay: marginHeadDay != null ? marginHeadDay * r.heads : null });
   }
   const tot = (k) => rows.reduce((t, x) => t + (x[k] || 0), 0);
   const withMargin = rows.filter((x) => x.marginDay != null);
-  const estimated = withMargin.some((x) => x.gainSource !== "weighed");
+  const estimated = withMargin.some((x) => !["weighed", "other"].includes(x.gainSource));
   return { from, days, rows, estimated, cost: tot("cost"), dayCost: tot("dayCost"), meal: tot("meal"), silage: tot("silage"), heads: tot("heads"),
     marginDay: withMargin.length ? withMargin.reduce((t, x) => t + x.marginDay, 0) : null, priced: !!(mealPrice || silagePrice) };
 }
