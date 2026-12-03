@@ -25,7 +25,7 @@ export default async function checklist(ctx) {
   const st = { who: "mi" };
   const { first, stop } = liveSnap(ctx.ledger, (snap) => { const y = window.scrollY; body.replaceChildren(page === "rt" ? rt(snap) : inspect(snap, st, body)); if (y) window.scrollTo(0, y); });
   await first;
-  return { el: body, title: page === "rt" ? "Red Tractor" : "Inspector is here", tab: "more", destroy: stop };
+  return { el: body, title: page === "rt" ? "Red Tractor" : "Inspector is here", tab: "paperwork", depth: 1, destroy: stop };
 }
 
 /** Red Tractor items as ready-check rows (review A #14): record-evidenced items score, the rest are a checklist. */

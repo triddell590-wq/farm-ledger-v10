@@ -22,7 +22,7 @@ import { onFarm, groupOf, GROUP_NAMES, sortByNo, cowLabel } from "../model/cows.
 
 const TITLES = { "parlour-machine": "Milking machine", training: "Training and induction", "ab-failures": "Antibiotic failures", tb: "TB tests", foot: "Foot trimming", "people-log": "Handover notes" };
 const BACK = { "ab-failures": ["paperwork", "Paperwork"], tb: ["paperwork", "Paperwork"], foot: ["scores", "Mobility and BCS"], "parlour-machine": ["milk", "Milk"], training: ["paperwork", "Paperwork"] };
-const TAB = { "parlour-machine": "milk", foot: "cows" };
+const TAB = { "parlour-machine": "milk", foot: "cows", "ab-failures": "paperwork", tb: "paperwork", training: "paperwork" };
 
 export default async function logs(ctx) {
   const kind = ctx.match.groups.kind; const body = el(html`<div class="dairy-page"></div>`);
