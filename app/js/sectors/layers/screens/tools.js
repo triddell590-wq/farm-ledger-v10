@@ -20,14 +20,7 @@ import { standardFor } from "../model/standards.js";
 import { REFERENCE_PRICE } from "../model/content.js";
 import { PRICE_PROFILE_ID } from "../data.js";
 
-const TOOLS = [
-  ["sheet", "Daily sheet maths", "Lay %, seconds %, water per 1,000 birds", "today", false],
-  ["curve", "Breed curve", "Your flock against the breed standard", "chart", false],
-  ["water", "Water alarm", "Change against the last 3 days", "water", false],
-  ["spike", "Mortality spike", "Is today's loss a spike?", "alert", false],
-  ["uniformity", "Uniformity", "Mean, CV and % within ±10%", "scale", false],
-  ["dozen", "Feed per dozen and margin", "£ and kg feed per dozen, margin over feed", "money", true],
-  ["depop", "Depop decision", "Margin over feed for 0, 4 or 8 more weeks", "truck", true],
+const TOOLS = [ // small flocks (design 2026-12-03): the two that still apply
   ["space", "Space check", "Hens, nests, perch, litter, range", "house", false],
   ["dusk", "Pop-hole dusk time", "Sunset at the farm, any date", "sun", false],
 ];

@@ -64,11 +64,10 @@ export const SETUP_FIELDS = {
     { key: "pigSystem", label: "System", kind: "chip", options: ["Breeding", "Farrow-to-finish", "Finishing only"] },
     { key: "batchInterval", label: "Batches", kind: "chip", options: ["Weekly", "3-weekly", "4-weekly"] },
   ],
-  layers: [
-    { key: "registerNo", label: "Poultry register no.", kind: "text" },
-    { key: "houses", label: "Houses", kind: "stepper", value: 1, step: 1, min: 1, max: 20 },
-    { key: "birdsPerHouse", label: "Birds per house", kind: "number", placeholder: "e.g. 16,000" },
-    { key: "layerSystem", label: "System", kind: "chip", options: ["Free range", "Barn", "Colony", "Organic"] },
+  layers: [ // small flocks (design 2026-12-03): one question that matters — how many hens
+    { key: "hens", label: "How many laying hens?", kind: "number", placeholder: "e.g. 120" },
+    { key: "registerNo", label: "Poultry register no. (if you have one)", kind: "text" },
+    { key: "layerSystem", label: "System", kind: "chip", options: ["Free range", "Barn", "Organic"] },
   ],
   broilers: [
     { key: "registerNo", label: "Poultry register no.", kind: "text" },
@@ -82,7 +81,7 @@ export const SETUP_FIELDS = {
 export const SETUP_NOTES = {
   beef: "Your cattle come from your herd list — import it from NIFAIS (a CSV) on the Beef herd's home screen, or add them one by one.",
   dairy: "Your cows come from your herd list — import it from NIFAIS or milk recording (a CSV) on the Dairy herd's home screen.",
-  layers: "We'll set up each house with its bird places. You add the flock (pullets in) when it arrives.",
+  layers: "We'll set up your hens from the number you give. Then it's one egg count a day.",
   broilers: "We'll set up each house. You start a crop when the chicks arrive.",
 };
 /** Turn "16,000" / "16000" into 16000; blank or nonsense -> null. */

@@ -87,3 +87,43 @@ test("Hens: add a second lot of hens", async () => {
   assert.match(await text(), /Bluebells/);
   assert.deepEqual(errors, []);
 });
+
+test("Money tab: eggs sold, cost a dozen, profit; last month too", async () => {
+  await H.go(p, `/l/${lid}/money`); let t = await text();
+  assert.match(t, /Eggs sold/); assert.match(t, /Cost a dozen/); assert.match(t, /Price a dozen/); assert.match(t, /Profit/); assert.match(t, /Owed to you/);
+  await p.locator('.screen:last-child [data-value="last"]').click(); await H.settle(p, 400);
+  assert.match(await text(), /Last month/);
+  assert.deepEqual(errors, []);
+});
+
+test("Hen settings: set the size band by hand and the 'think about new hens' level", async () => {
+  await H.go(p, `/l/${lid}/layers-settings`); assert.match(await text(), /Size of flock/);
+  await p.locator('.screen:last-child [data-radio="sizeBand"] [data-value="large"], .screen:last-child [data-seg="sizeBand"] [data-value="large"]').first().click();
+  await p.locator(".screen:last-child input[name=replaceBelow]").fill("60");
+  await p.locator(".screen:last-child [data-save]").click(); await H.settle(p, 500);
+  const s = await p.evaluate((lid) => window.__fl.store.raw.get(`ledgers/${lid}/meta/settings`), lid);
+  assert.equal(s.sizeBand, "large"); assert.equal(s.replaceBelow, 60);
+  await p.evaluate(async (lid) => (await import("./js/services/records.js")).setMeta(lid, "settings", { sizeBand: null }), lid);
+  assert.deepEqual(errors, []);
+});
+
+test("a worker records eggs and deaths but never sees a £", async () => {
+  await p.evaluate(async (lid) => { const { auth, store } = window.__fl; auth.addUser("helper@x.test", "three wet ewes", "Helper", "uHelper", true);
+    store.seed(`ledgers/${lid}/members/uHelper`, { uid: "uHelper", role: "worker", addedAt: new Date(), addedBy: "x", displayName: "Helper", email: "helper@x.test" }); }, lid);
+  await p.evaluate(async () => { const { auth, session } = window.__fl; await auth.signOut(); await auth.signIn("helper@x.test", "three wet ewes"); await session.load(true); });
+  for (const tab of ["today", "eggs", "hens", "more"]) { await H.go(p, `/l/${lid}/${tab}`); await H.settle(p, 300); assert.doesNotMatch(await text(), /£/, `no £ on ${tab}`); }
+  assert.deepEqual((await p.locator(".tabbar .tab span").allTextContents()), ["Today", "Eggs", "Hens", "More"]);
+  assert.equal(await p.locator(".screen:last-child input[name^=eggs-]").count() >= 0, true);
+  await H.go(p, `/l/${lid}/today`); assert.ok(await p.locator(".screen:last-child input[name^=eggs-]").count() >= 1, "the egg box is there");
+  assert.deepEqual(errors, []);
+});
+
+test("setting up a new hen ledger: one question for the number of hens", async () => {
+  const q = await H.phone(env, { verified: true }); const errs = []; q.on("pageerror", (e) => errs.push(String(e)));
+  await H.signUp(q, { email: "newhens@x.test" }); await H.onboard(q, { types: ["layers"], numbers: { "layers.hens": "45" } });
+  const nl = await q.evaluate(() => window.__fl.session.ledgers.find((l) => l.type === "layers").id);
+  await H.go(q, `/l/${nl}/hens`); await H.settle(q, 400);
+  const t = (await q.locator(".screen:last-child").textContent()).replace(/\s+/g, " ");
+  assert.match(t, /45 hens/); assert.match(t, /Under 50 hens/);
+  assert.deepEqual(errs, []); await q.context().close();
+});
