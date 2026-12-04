@@ -1,6 +1,6 @@
 // A small-flock laying hens ledger for e2e tests (design 2026-12-03): 120 brown hens placed 30 weeks
 // ago at 18 weeks old, free range, selling at the farm gate and to three regular customers.
-//   40 days of egg counts (~85% laying), 2 deaths, the store counted from 41 days ago, the Corner
+//   40 days of egg counts (~85% laying), 2 deaths, the store counted 5 days ago (60 eggs), the Corner
 //   Café's Friday order (10 dozen at £2.80 a dozen, last one still owing), Mrs Kelly, farm gate sales,
 //   two feed bills. Written through the app's own records service on the in-memory backend.
 export async function seedLayers(page) {
@@ -14,7 +14,7 @@ export async function seedLayers(page) {
     const add = (coll, data, id) => R.addRecord(lid, coll, data, id); const nid = () => store.newId();
     for (const coll of ["houses", "flocks"]) for (const r of await R.listRecords(lid, coll)) await store.remove(`ledgers/${lid}/${coll}/${r.id}`);
     R.setMeta(lid, "keeper", { name: "Tom Riddell", address: "Gulladuff, Magherafelt" });
-    R.setMeta(lid, "settings", { storeFrom: { date: d(-41), eggs: 0 } });
+    R.setMeta(lid, "settings", { storeFrom: { date: d(-5), eggs: 60 } }); // counted 5 days ago
     const h = nid(), f = nid(); add("houses", { name: "Hen house", order: 1, system: 1, places: 150 }, h);
     add("flocks", { houseId: h, name: "Brown hens", breed: "Lohmann Brown", placedDate: d(-30 * 7), placed: 120, ageAtPlacement: 18 }, f);
     let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };

@@ -5,7 +5,6 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import * as H from "./harness.mjs";
 import { seedBeef } from "./beef-seed.mjs";
-import { seedLayers } from "./layers-seed.mjs";
 import { seedDairy } from "./dairy-seed.mjs";
 import { seedSheep } from "./sheep-seed.mjs";
 
@@ -126,37 +125,6 @@ test("beef: a new empty ledger shows no inspection %; Money takes supplier and V
   await p.locator("[data-sanity] [data-yes]").click(); await H.settle(p, 800);
   const f = (await recsOf(p, lid, "finance"))[0];
   assert.equal(f.amount, 25000); assert.equal(f.supplier, "Thompsons Feeds"); assert.equal(f.vat, "ex");
-  assert.deepEqual(p.errors, []);
-  await p.ctx.close();
-});
-
-test("layers: checks start unticked, 'All checked ✓' ticks them, saving without asks; chooser marks a done house and lists the other first", { timeout: 120000 }, async () => {
-  const p = await H.phone(env);
-  await H.signUp(p, { email: "w2a-layers@x.test" }); await H.onboard(p, { types: ["layers"] });
-  const lid = await seedLayers(p);
-  const runFlow = (id) => p.evaluate(async ([lid, id]) => { const q = await import("./js/sectors/layers/quick-add.js"); q.runFlow(id, window.__fl.session.ledgers.find((l) => l.id === lid)); }, [lid, id]);
-  await H.go(p, `/l/${lid}/houses`);
-  await runFlow("sheet"); await H.settle(p, 800);
-  const rows = await p.locator(".sheet").last().locator("[data-pick]").allTextContents();
-  const doneIdx = rows.findIndex((t) => /✓ done/.test(t));
-  if (doneIdx >= 0) assert.equal(doneIdx, rows.length - 1, "done houses go last");
-  assert.doesNotMatch(rows.join(" "), /placed/, "hens now, not the number placed");
-  await H.shot(p, "2a-layers-chooser");
-  await p.locator(".sheet").last().locator("[data-pick]").first().click(); await H.settle(p, 800);
-  const sh = sheetOf(p);
-  assert.equal(await sh.locator("[data-chips=checks] .chip[aria-checked=true]").count(), 0);
-  assert.equal(await sh.locator(".ly-times").count(), 0, "pop-hole times are stacked rows, nothing clipped");
-  await sh.locator("input[name=eggs]").fill("100"); await H.settle(p, 200);
-  await sh.locator(".sheet-foot .btn").last().click(); await H.settle(p, 600);
-  assert.match(await p.locator("[data-sanity]").textContent(), /None of the daily checks are ticked/);
-  await p.locator("[data-sanity] [data-change]").click(); await H.settle(p, 500);
-  await sheetOf(p).locator("[data-allchecked]").click(); await H.settle(p, 300);
-  assert.equal(await sheetOf(p).locator("[data-chips=checks] .chip[aria-checked=true]").count(), 5);
-  await H.shot(p, "2a-layers-checks");
-  await sheetOf(p).locator(".sheet-foot .btn").last().click(); await H.settle(p, 900);
-  assert.equal(await p.locator("[data-sanity]").count(), 0);
-  const day = (await recsOf(p, lid, "days")).sort((a, b) => String(b.updatedAt || b.createdAt).localeCompare(String(a.updatedAt || a.createdAt)))[0];
-  assert.equal(day.checks.length, 5);
   assert.deepEqual(p.errors, []);
   await p.ctx.close();
 });

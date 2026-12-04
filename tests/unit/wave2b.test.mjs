@@ -69,6 +69,6 @@ test("farmer words for ledgers; old default names shown as the new ones, typed n
 test("onboarding: no head counts for beef/dairy, number fields (not 0-start steppers) for big counts", () => {
   for (const t of ["beef", "dairy"]) assert.ok(!SETUP_FIELDS[t].some((f) => /count|cowsInMilk|dryCows/i.test(f.key)), t);
   for (const t of Object.keys(SETUP_FIELDS)) for (const f of SETUP_FIELDS[t]) if (f.kind === "stepper") assert.ok((f.min ?? 0) >= 1 && f.max <= 20, `${t}.${f.key} is a small count`);
-  assert.equal(SETUP_FIELDS.layers.find((f) => f.key === "birdsPerHouse").kind, "number");
+  assert.equal(SETUP_FIELDS.layers.find((f) => f.key === "hens").kind, "number");
   assert.equal(setupNumber("16,000"), 16000); assert.equal(setupNumber(""), null); assert.equal(setupNumber("lots"), null);
 });

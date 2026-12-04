@@ -8,11 +8,8 @@ import { weekOfAge, aliveAt, sheetFigures, series, weekly, henHoused, predictHHE
 import { salmonella, classB, mite, miteAvg, eggWithheld, withdrawalDates, uniformity, eggMix, featherScore, trapIds, gradeOf } from "../../app/js/sectors/layers/model/health.js";
 import { weekStart, isoWeek, collectedInWeek, reconcile, lineAmount, sizeMix, collectionGap, nextCollection, farmGateStock, flockMoney, depopDecision, storeStatus } from "../../app/js/sectors/layers/model/eggs.js";
 import { spaceCheck, sunset, ukOffsetMin, lightPlan, hoursAt, darkWarning, nextLightStep, aiState, birdRegister } from "../../app/js/sectors/layers/model/house.js";
-import { layerAlerts, spike, layAlert } from "../../app/js/sectors/layers/model/alerts.js";
-import { todayTasks } from "../../app/js/sectors/layers/model/duties.js";
-import { buildRegister, REGISTERS, weeklySheet } from "../../app/js/sectors/layers/model/registers.js";
-import { evaluate, LION_ITEMS, audits } from "../../app/js/sectors/layers/model/lion.js";
 import { BREED_STANDARDS, AI_STATUS } from "../../app/js/sectors/layers/model/content.js";
+import { eggShare, birdShare } from "../../app/js/sectors/layers/model/eggs.js";
 
 const T = "2026-10-15";
 const COLLS = ["houses", "flocks", "days", "eggDeliveries", "packerStatements", "storeTemps", "salmSamples", "miteScores", "samples", "vaccinations", "housing", "birdMoves", "lightPlans", "medicines", "feedDeliveries", "alarmTests", "visitors", "biosecurity", "manure", "farmGate", "birdRegisterReturns", "rodentVisits", "healthPlans", "tasks"];
@@ -177,70 +174,6 @@ test("space check, range, dusk, lighting, AI state, bird register", () => {
   assert.deepEqual(birdRegister(snap(d, {}, "2026-06-02T09:00"), 2026), [{ establishmentNo: "1UK9-0412", birds: { h1: 16000 }, total: 16000 }]);
 });
 
-test("alerts: spike, lay below band, drop, water, Salmonella, alarm, store, gap, Class B, notice", () => {
-  const s = layerSettings({}, {});
-  const list = [2, 3, 2, 3, 2, 3, 2, 46].map((dead) => ({ dead }));
-  assert.deepEqual(spike(s, list, 7), { n: 46, avg: 2.4, times: 19 });
-  assert.equal(spike(s, [1, 1, 1, 1, 1, 1, 1, 9].map((dead) => ({ dead })), 7), null, "under 10 birds is not a spike");
-  const below = [0, 1, 2].map((i) => ({ wk: 61, henDay: 86, vs: { pos: "below", gap: 1.0 }, date: "x" + i }));
-  assert.equal(layAlert(s, below).level, "due");
-  assert.equal(layAlert(s, [{ wk: 40, henDay: 94, vs: { pos: "in" } }, { wk: 40, henDay: 88, vs: { pos: "below", gap: 3.9 } }]).level, "late");
-  const d = empty(); d.houses = [H1, { ...H1, id: "h2", name: "House 2" }]; d.flocks = [F1, { ...F1, id: "f2", houseId: "h2", placedDate: "2026-10-25", hatchDate: "2026-06-25" }];
-  d.days = daysRun("2026-10-07", 9, (i) => ({ dead: i === 8 ? 40 : 2, eggsTotal: 14000, waterMeter: 1000 * i * (i === 8 ? 0.5 : 1) }));
-  d.salmSamples = [{ flockId: "f1", date: "2026-07-03", sampler: "operator", result: "Negative" }];
-  d.storeTemps = [{ date: T, min: 15, max: 21 }]; d.eggDeliveries = [{ date: "2026-10-09", eggs: 5 }];
-  const keys = layerAlerts(snap(d, {}, T + "T12:00")).map((a) => a.key.split(":")[0]);
-  for (const k of ["spike", "salm", "alarm", "store", "gap", "notice"]) assert.ok(keys.includes(k), `alert ${k} in ${keys}`);
-  assert.equal(layerAlerts(snap(d, {}, T + "T12:00"))[0].level, "late");
-  d.salmSamples.push({ flockId: "f1", date: "2026-10-01", sampler: "operator", result: "S. Typhimurium" });
-  const cb = layerAlerts(snap(d)).find((a) => a.key.startsWith("classb")); assert.ok(cb.unsnooze); assert.match(cb.title, /Class B/);
-});
-
-test("To do today: sheet, pop-holes, mite day, swabs, packer, store, alarm, depop booking, bird register", () => {
-  const d = empty(); d.houses = [H1]; d.flocks = [{ ...F1, plannedDepop: "2026-11-20" }];
-  const c = snap(d, { miteDay: 3 }, T + "T08:00"); // Thursday
-  const t = todayTasks(c).map((x) => x.key.split(":")[0]);
-  for (const k of ["sheet", "pop-open", "mite", "collect", "store", "alarm", "depop", "feather", "weigh"]) assert.ok(t.includes(k), `${k} in ${t}`);
-  const later = todayTasks(snap(d, {}, T + "T15:00")).find((x) => x.key.startsWith("pop-close")); assert.match(later.title, /Close pop-holes at dusk \(18:\d\d\)/);
-  d.days = [{ houseId: "h1", flockId: "f1", date: T, eggsTotal: 1, popOpen: "08:10" }];
-  assert.ok(!todayTasks(snap(d)).some((x) => x.key.startsWith("sheet")));
-  assert.ok(todayTasks(snap(d, {}, "2026-05-28T09:00")).some((x) => x.key.startsWith("birdreg")));
-  const cc = snap(d); cc.doneKeys = new Set(["alarm:h1:" + T]); assert.ok(!todayTasks(cc).some((x) => x.key.startsWith("alarm")));
-});
-
-test("registers print the producer daily record columns; Lion checklist auto-evidence", () => {
-  const d = empty(); d.houses = [H1]; d.flocks = [F1];
-  d.days = daysRun("2026-10-13", 3, () => ({ eggsTotal: 14000, seconds: 200, floor: 20, dead: 2 }));
-  d.eggDeliveries = [{ date: "2026-10-14", eggs: 28000, packer: "Packer", bestBefore: "2026-11-11", grades: [{ grade: "L", eggs: 28000 }] }];
-  const c = snap(d);
-  const r = buildRegister(c, "production");
-  assert.equal(r.rows.length, 3); assert.match(r.top.find((x) => x[0] === "Flocks")[1], /placed 2026-03-14, 16,000 hens, 17 weeks old/);
-  assert.match(r.rows.find((x) => x[0] === "2026-10-14")[8], /28000 L · BB 2026-11-11 · Packer/);
-  for (const [k] of REGISTERS) assert.ok(buildRegister(c, k).headers.length > 0, `register ${k}`);
-  assert.equal(weeklySheet(c, F1).rows.length, 1);
-  const ev = evaluate(c, LION_ITEMS); assert.equal(ev.find((x) => x.id === "passport").ok, true); assert.equal(ev.find((x) => x.id === "seVacc").ok, false);
-  const ev2 = evaluate(c, LION_ITEMS, { items: { seVacc: { ok: true, note: "seen cert" } } }); assert.equal(ev2.find((x) => x.id === "seVacc").ok, true);
-  assert.equal(audits({ internalAudit: "2026-01-10", independentAudit: "2025-01-10" }, T).internalLate, true);
-  assert.equal(audits({ independentAudit: "2025-01-10" }, T).independentDue, "2026-07-10");
-});
-
-// ---- added 2026-10-26 (resume): controller import, shared farm money, delivery-based feed, passport/inspector packs ----
-import { parseCsv, guessMap, toRows, isoDate } from "../../app/js/sectors/layers/model/controller.js";
-import { eggShare, birdShare } from "../../app/js/sectors/layers/model/eggs.js";
-import { passportDoc, inspectorPack, INSPECTORS } from "../../app/js/sectors/layers/model/registers.js";
-
-test("controller CSV: separators, day-first dates, decimal commas, column guesses", () => {
-  const p = parseCsv("Date;Water meter;Temp min;Temp max;Feed kg\n15/10/2026;1284560;18,5;23,9;1880\n16.10.26;1287620;18;24;1900\nTotal;;;;");
-  assert.deepEqual(p.headers, ["Date", "Water meter", "Temp min", "Temp max", "Feed kg"]);
-  const map = guessMap(p.headers); assert.deepEqual(map, { date: 0, waterMeter: 1, tMin: 2, tMax: 3, feedKg: 4 });
-  const rows = toRows(p, map);
-  assert.equal(rows.length, 2); // the "Total" line has no date
-  assert.deepEqual(rows[0], { date: "2026-10-15", waterMeter: 1284560, tMin: 18.5, tMax: 23.9, feedKg: 1880 });
-  assert.equal(rows[1].date, "2026-10-16");
-  assert.equal(isoDate("2026-1-5"), "2026-01-05"); assert.equal(isoDate("nonsense"), null);
-  assert.deepEqual(parseCsv('a,b\n"1,5",2').rows[0], ["1,5", "2"]);
-});
-
 test("feed from deliveries only: each load spread to the next, 7-day average (no lump swings)", () => {
   const d = empty(); d.houses = [H1]; const f = { ...F1, placed: 10000, placedDate: "2026-10-01" }; d.flocks = [f];
   d.days = daysRun("2026-10-01", 21, () => ({}));
@@ -264,16 +197,3 @@ test("farm-wide statement and bills are shared between flocks; price per dozen f
   assert.equal(m.avgPpd, 150); // £3,150 for 25,200 eggs = 150p a dozen, whatever the flock laid in other weeks
 });
 
-test("flock passport pack and inspector packs (Egg Marketing Inspector: production register first)", () => {
-  const d = empty(); d.houses = [H1]; d.flocks = [F1];
-  d.vaccinations = [{ flockId: "f1", disease: "S. Enteritidis", product: "AviPro", date: "2025-11-22" }, { flockId: "f1", disease: "IB booster", plannedWk: 62 }];
-  d.birdMoves = [{ flockId: "f1", date: "2026-03-14", direction: "in", n: 16000, kind: "placement" }];
-  const c = snap(d); c.ledger = { farmName: "Drumlin" };
-  const p = passportDoc(c, F1);
-  assert.deepEqual(p.sections.map((x) => x.title.split(" —")[0]), ["Flock passport", "Vaccinations", "Medicines", "Movements", "Salmonella results"]);
-  assert.equal(p.sections[1].rows.length, 1); // planned doses are not on the passport
-  assert.equal(p.sections[0].rows[0][0], "Rearer Ltd");
-  assert.equal(INSPECTORS.emi.keys[0], "production");
-  const pack = inspectorPack(c, "emi"); assert.equal(pack.sections[0].title, "Egg production register");
-  assert.ok(inspectorPack(c, "vet").sections.some((x) => x.title === "Mortality at inspection"));
-});

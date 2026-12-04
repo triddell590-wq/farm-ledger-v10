@@ -12,29 +12,9 @@ const OPS = ["owner", "manager", "worker", "viewer"];
 const S = (name, extra = {}) => async (ctx) => { ensureCss(); const m = await import(`./screens/${name}.js`); return m.default({ ...ctx, ...extra }); };
 
 const routes = [
-  { pattern: /^sheet\/(?<houseId>[^/]+)\/(?<date>\d{4}-\d\d-\d\d)$/, load: S("houses") },
-  { pattern: /^house\/(?<id>[^/]+)$/, load: S("house") },
-  { pattern: /^(?:flock|curve)\/(?<id>[^/]+)$/, load: S("flock") },
-  { pattern: /^flock\/(?<id>[^/]+)\/passport$/, load: S("passport") },
-  { pattern: /^weekly\/(?<id>[^/]+)$/, load: S("weekly") },
-  { pattern: /^mite\/(?<houseId>[^/]+)$/, load: S("mite") },
-  { pattern: /^salmonella\/(?<id>[^/]+)$/, load: S("salmonella") },
-  { pattern: /^samples\/(?<houseId>[^/]+)\/(?<kind>weights|eggs|feather)$/, load: S("samples") },
-  { pattern: /^health\/(?<section>mortality|vaccinations|treatments|samples)$/, load: S("health-more") },
-  { pattern: /^eggs\/(?<seg>production|packer|store|money|farm-gate)$/, load: S("eggs") },
-  { pattern: /^statement\/(?<id>[^/]+)$/, load: S("statement") },
-  { pattern: /^range(?:\/(?<sub>biosecurity))?$/, load: S("range") },
-  { pattern: /^lighting$/, load: S("lighting") },
-  { pattern: /^logs\/(?<kind>[a-zA-Z]+)$/, load: S("logs") },
-  { pattern: /^layers-paperwork$/, load: S("paperwork") },
-  { pattern: /^reg\/(?<key>[a-zA-Z]+)$/, load: S("registers") },
-  { pattern: /^(?<page>lion|rspca|inspect)$/, load: S("checklist") },
   { pattern: /^tools(?:\/(?<tool>[a-z-]+))?$/, load: S("tools") },
+  { pattern: /^layers-settings$/, load: S("settings") },
   { pattern: /^layers-money$/, load: S("money") },
-  { pattern: /^layers-settings(?:\/(?<sec>prices))?$/, load: S("settings") },
-  { pattern: /^houses-setup$/, load: S("setup") },
-  { pattern: /^import$/, load: S("import") },
-  { pattern: /^bird-register$/, load: S("bird-register") },
 ];
 
 const M = {

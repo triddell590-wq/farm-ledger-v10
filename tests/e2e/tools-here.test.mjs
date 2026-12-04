@@ -13,7 +13,7 @@ const SECTORS = [
   ["sheep", seedSheep, ["flock", "mobs", "year", "worms", "shed"]],
   ["dairy", seedDairy, ["milking", "cows", "fertility", "milk", "feed", "slurry", "calves", "paperwork"]],
   ["pigs", seedPigs, ["week", "sows", "rooms", "batches", "pigs-paperwork"]],
-  ["layers", seedLayers, ["houses", "flock", "eggs", "health", "range", "lighting"]],
+  ["layers", seedLayers, ["hens"]],
   ["broilers", seedBroilers, ["crop", "growth", "crops", "contract", "paperwork/register"]],
 ];
 

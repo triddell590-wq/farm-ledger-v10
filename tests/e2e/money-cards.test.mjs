@@ -14,7 +14,7 @@ let env;
 before(async () => { env = await H.setup(); });
 after(async () => { await env.close(); });
 
-const TODAY = [["sheep", seedSheep, "flock"], ["dairy", seedDairy, "milking"], ["pigs", seedPigs, "week"], ["layers", seedLayers, "houses"], ["broilers", seedBroilers, "crop"]];
+const TODAY = [["sheep", seedSheep, "flock"], ["dairy", seedDairy, "milking"], ["pigs", seedPigs, "week"], ["layers", seedLayers, "today"], ["broilers", seedBroilers, "crop"]];
 for (const [type, seed, tab] of TODAY) {
   test(`${type}: the money card is on Today and opens Money`, async () => {
     const p = await H.phone(env, { verified: true }); const errors = []; p.on("pageerror", (e) => errors.push(String(e)));
