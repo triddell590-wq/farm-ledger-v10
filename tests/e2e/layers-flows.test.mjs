@@ -34,3 +34,38 @@ test("Today: a death goes into the same day", async () => {
   assert.equal(d.length, 1); assert.equal(d[0].dead, 1); assert.equal(d[0].eggsTotal, 98);
   assert.deepEqual(errors, []);
 });
+
+const fin = () => p.evaluate(async (lid) => (await (await import("./js/services/records.js")).listRecords(lid, "finance")), lid);
+const storeEggs = async () => { await H.go(p, `/l/${lid}/eggs`); return +(await text()).match(/In the store\s*([\d,]+) eggs/)[1].replace(/,/g, ""); };
+const sheet = () => p.locator(".sheet").last();
+async function chip(label) { await sheet().locator(".chip, [role=radio], [role=checkbox]", { hasText: label }).first().click(); }
+
+test("Eggs: sell 2 dozen to Mrs Kelly on credit, then mark it paid; the store drops by 24", async () => {
+  const before = await storeEggs();
+  await p.locator('[data-flow="sell"]').click(); await H.settle(p, 500);
+  await chip("Mrs Kelly"); await sheet().locator("input[name=qty]").fill("2"); await H.settle(p, 200);
+  assert.equal(await sheet().locator("input[name=amount]").inputValue(), "6.00", "her price: the usual £3 a dozen");
+  await sheet().locator('[data-seg="paid"] [data-value="no"]').click();
+  await sheet().locator(".sheet-foot .btn").click(); await H.settle(p, 600);
+  assert.equal(await storeEggs(), before - 24);
+  assert.match(await text(), /Owed to you\s*£34\.00/);
+  await p.locator(".screen:last-child .row", { hasText: "Mrs Kelly" }).locator("[data-paid]").click(); await H.settle(p, 500);
+  assert.match(await text(), /Owed to you\s*£28\.00/);
+  const e = (await fin()).filter((x) => x.source === "eggSale" && x.amount === 6);
+  assert.equal(e.length, 1); assert.equal(e[0].paid, true);
+  assert.deepEqual(errors, []);
+});
+
+test("Eggs: the honesty box counts as eggs sold; over-selling warns and the store never goes below 0", async () => {
+  await p.locator('[data-flow="honesty"]').click(); await H.settle(p, 500);
+  await sheet().locator("input[name=amount]").fill("12.50"); await sheet().locator("input[name=eggs]").fill("48");
+  await sheet().locator(".sheet-foot .btn").click(); await H.settle(p, 600);
+  assert.ok((await fin()).some((x) => x.source === "eggSale" && x.amount === 12.5 && x.note === "Honesty box"));
+  await p.locator('[data-flow="sell"]').click(); await H.settle(p, 500);
+  await sheet().locator("input[name=qty]").fill("900"); await H.settle(p, 200);
+  assert.match(await sheet().textContent(), /more than the \d+ eggs the store shows/);
+  await sheet().locator(".sheet-foot .btn").click(); await H.settle(p, 600);
+  assert.equal(await storeEggs(), 0);
+  assert.match(await text(), /More eggs have been sold than counted/);
+  assert.deepEqual(errors, []);
+});

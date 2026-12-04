@@ -10,6 +10,9 @@ export const FLOWS = {
   // small flocks (design 2026-12-03)
   eggsToday: { label: "Eggs today", icon: "layers", run: (snap, x = {}) => import("./flows/day.js").then((m) => m.dayLog(snap, x)) },
   death: { label: "A death", icon: "alert", run: (snap, x = {}) => import("./flows/day.js").then((m) => m.deathSheet(snap, x)) },
+  sell: { label: "Sell eggs", icon: "money", run: (snap, x = {}) => import("./flows/sale.js").then((m) => m.saleSheet(snap, x)) },
+  honesty: { label: "Honesty box", icon: "money", run: (snap) => import("./flows/sale.js").then((m) => m.honestySheet(snap)) },
+  customer: { label: "Customer", icon: "people", run: (snap, x = {}) => import("./flows/customer.js").then((m) => m.customerSheet(snap, x.id ? snap.data.customers.find((c) => c.id === x.id) : null)) },
   sheet: { label: "Daily sheet", icon: "today", run: F("sheet", "sheetFlow") },
   deaths: { label: "Deaths", icon: "alert", run: F("deaths", "deathsFlow") },
   collection: { label: "Egg collection", icon: "layers", run: F("eggs", "collectionSheet") },
