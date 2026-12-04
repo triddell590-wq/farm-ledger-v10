@@ -69,3 +69,21 @@ test("Eggs: the honesty box counts as eggs sold; over-selling warns and the stor
   assert.match(await text(), /More eggs have been sold than counted/);
   assert.deepEqual(errors, []);
 });
+
+test("Hens: the flock, deaths and medicines; Salmonella only shows for 350 hens or more", async () => {
+  await H.go(p, `/l/${lid}/hens`); let t = await text();
+  assert.match(t, /50 to 349 hens/); assert.match(t, /Brown hens/); assert.match(t, /\d+ weeks old/); assert.match(t, /Laying this week/);
+  assert.match(t, /Found dead \(unknown\)/); assert.match(t, /Bird Register count/); assert.doesNotMatch(t, /Salmonella/);
+  await p.evaluate(async (lid) => (await import("./js/services/records.js")).setMeta(lid, "settings", { sizeBand: "large" }), lid); await H.settle(p, 600);
+  t = await text(); assert.match(t, /350 hens or more \(set by you\)/); assert.match(t, /Salmonella sample/);
+  await p.evaluate(async (lid) => (await import("./js/services/records.js")).setMeta(lid, "settings", { sizeBand: null }), lid); await H.settle(p, 400);
+  assert.deepEqual(errors, []);
+});
+
+test("Hens: add a second lot of hens", async () => {
+  await p.locator('.screen:last-child [data-flow="flock"]', { hasText: "Add hens" }).click(); await H.settle(p, 500);
+  await sheet().locator("input[name=name]").fill("Bluebells"); await sheet().locator("input[name=placed]").fill("30");
+  await sheet().locator(".sheet-foot .btn").click(); await H.settle(p, 600);
+  assert.match(await text(), /Bluebells/);
+  assert.deepEqual(errors, []);
+});
