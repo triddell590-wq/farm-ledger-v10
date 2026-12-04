@@ -7,6 +7,9 @@ import { openMoneySheet } from "../../ui/money-sheet.js";
 
 const F = (file, fn = "default") => async (snap, extra) => (await import(`./flows/${file}.js`))[fn](snap, extra);
 export const FLOWS = {
+  // small flocks (design 2026-12-03)
+  eggsToday: { label: "Eggs today", icon: "layers", run: (snap, x = {}) => import("./flows/day.js").then((m) => m.dayLog(snap, x)) },
+  death: { label: "A death", icon: "alert", run: (snap, x = {}) => import("./flows/day.js").then((m) => m.deathSheet(snap, x)) },
   sheet: { label: "Daily sheet", icon: "today", run: F("sheet", "sheetFlow") },
   deaths: { label: "Deaths", icon: "alert", run: F("deaths", "deathsFlow") },
   collection: { label: "Egg collection", icon: "layers", run: F("eggs", "collectionSheet") },
@@ -31,14 +34,13 @@ export const FLOWS = {
   log: { label: "Record", icon: "plus", run: F("logs", "logSheet") },
   money: { label: "Money", icon: "money", run: (snap) => openMoneySheet(snap.ledger) },
 };
-export const ORDER = ["sheet", "deaths", "collection", "feed", "mite", "note"];
+export const ORDER = ["eggsToday", "death", "note"];
 export default async function quickAdd(ctx) {
   const snap = await loadLayers(ctx.ledger);
   const money = canWrite(snap.role, "finance") ? [{ id: "money", label: "Money", icon: "money", run: () => openMoneySheet(snap.ledger) }] : [];
   if (!canWrite(snap.role, "days")) return quickAddSheet(ctx.ledger, money);
-  const FOCUS = { houses: ["sheet", "deaths", "collection", "feed", "mite"], flock: ["sheet", "deaths", "note"], eggs: ["collection", "statement", "farmGate"], health: ["deaths", "treat", "vacc", "mite"], money: ["money"] };
-  const ids = [...ORDER, "statement", "farmGate", "treat", "vacc"];
-  return quickAddSheet(ctx.ledger, [...ids.map((id) => ({ id, label: FLOWS[id].label, icon: FLOWS[id].icon, run: () => FLOWS[id].run(snap) })), ...money], { focus: focusFor(FOCUS, ctx.where) });
+  const ids = [...ORDER, ...(canWrite(snap.role, "finance") && FLOWS.sell ? ["sell"] : [])];
+  return quickAddSheet(ctx.ledger, [...ids.map((id) => ({ id, label: FLOWS[id].label, icon: FLOWS[id].icon, run: () => FLOWS[id].run(snap) })), ...money]);
 }
 /** Run a flow by id with a fresh snapshot (buttons on screens, tests). */
 export async function runFlow(id, ledger, extra) { const snap = await loadLayers(ledger); return FLOWS[id].run(snap, extra); }
