@@ -10,7 +10,8 @@ import { textField, radioGroup, chipGroup, stepperField, selectField, wireForm, 
 import { SECTORS, REGIONS, REGION_NAMES, ACTIVE_REGIONS, canEditLedger } from "../core/policy.js";
 import { sectorName } from "../sectors/registry.js";
 import { META, SETUP_FIELDS, SETUP_NOTES, ADD_LEDGER, setupNumber } from "../sectors/meta.js";
-import { addRecord } from "../services/records.js";
+import { addRecord, setMeta } from "../services/records.js";
+import { todayStr } from "../core/dates.js";
 import { createFarm, createLedger, updateLedger } from "../services/ledgers.js";
 import { updateProfile } from "../services/profile.js";
 import { session } from "../services/session.js";
@@ -213,9 +214,11 @@ async function build(types, numbers, add) {
 /** Houses for layers and broilers from the setup numbers (review B #5), so the home isn't empty. */
 export function makeStarterRecords(type, lid, n) {
   const houses = Math.min(20, Math.max(0, +n.houses || 0));
-  if (type === "layers" && houses) {
-    const sys = { Organic: 0, "Free range": 1, Barn: 2, Colony: 3 }[n.layerSystem];
-    for (let i = 1; i <= houses; i++) addRecord(lid, "houses", strip({ name: `House ${i}`, order: i, places: setupNumber(n.birdsPerHouse), system: sys }));
+  if (type === "layers") { // small flocks (design 2026-12-03): a hen house and the hens, placed today
+    const sys = { Organic: 0, "Free range": 1, Barn: 2, Colony: 3 }[n.layerSystem]; const hens = setupNumber(n.hens);
+    const h = addRecord(lid, "houses", strip({ name: "Hen house", order: 1, system: sys }));
+    if (hens) addRecord(lid, "flocks", { houseId: h, name: "Hens", placed: hens, placedDate: todayStr() });
+    setMeta(lid, "settings", { storeFrom: { date: todayStr(), eggs: 0, dayEggs: 0, daySold: 0 } });
   }
   if (type === "broilers" && houses) {
     for (let i = 1; i <= houses; i++) addRecord(lid, "houses", { name: `House ${i}` });

@@ -11,6 +11,8 @@ export const DEFAULTS = {
   lat: 54.79, lng: -6.62, // Gulladuff area by default; dusk times only
   storeTempDaily: true, alarmEveryDays: 7, controllerMap: null, refPrice: null, collectGapDays: 3,
   uniformityTarget: 80,
+  // small flocks (design 2026-12-03)
+  replaceBelow: 65, boxEggs: 12, sizeBand: null, storeFrom: null, gradeSizes: false,
 };
 export function layerSettings(ledger, meta = {}) {
   const s = { ...DEFAULTS, ...(meta || {}) };

@@ -45,14 +45,7 @@ const MAP = {
     [/^(pigs-paperwork|paperwork)$/, [["pcu", "mg/PCU estimate", "syringe", false, "emb"]]],
   ],
   layers: [
-    [/^(houses|house\/[^/]+)?$/, [["sheet", "Daily sheet maths", "today"], ["water", "Water alarm", "water"], ["spike", "Mortality spike", "alert"], ["space", "Space check", "house"]]],
-    [/^(flock|flock\/[^/]+|curve\/[^/]+)$/, [["uniformity", "Uniformity", "scale"], ["depop", "Depop decision", "truck", $]]],
-    [/^samples\/[^/]+\/weights$/, [["uniformity", "Uniformity", "scale"]]],
-    [/^(eggs|eggs\/[a-z-]+)$/, [["dozen", "Feed per dozen and margin", "money", $]]],
-    [/^(health|health\/mortality)$/, [["spike", "Mortality spike", "alert"]]],
-    [/^range(\/biosecurity)?$/, [["dusk", "Pop-hole dusk time", "sun"], ["space", "Space check", "house"]]],
-    [/^lighting$/, [["dusk", "Pop-hole dusk time", "sun"]]],
-    [/^(layers-money|money)$/, [["dozen", "Feed per dozen and margin", "money", $], ["depop", "Depop decision", "truck", $]]],
+    [/^hens$/, [["space", "Space check", "house"], ["dusk", "Pop-hole dusk time", "sun"]]], // small flocks (design 2026-12-03)
   ],
   broilers: [
     [/^(crop)?$/, [["legal", "Legal mortality line", "alert"], ["dates", "Feed-off, FCI and Salmonella dates", "clock"], ["workdays", "Working days counter", "today"]]],
