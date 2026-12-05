@@ -2,7 +2,7 @@
 // ago at 18 weeks old, free range, selling at the farm gate and to three regular customers.
 //   40 days of egg counts (~85% laying), 2 deaths, the store counted 5 days ago (60 eggs), the Corner
 //   Café's Friday order (10 dozen at £2.80 a dozen, last one still owing), Mrs Kelly, farm gate sales,
-//   two feed bills. Written through the app's own records service on the in-memory backend.
+//   two feed bills, and a wormer three days ago with eggs withheld until 4 days' time. Written through the app's own records service on the in-memory backend.
 export async function seedLayers(page) {
   return page.evaluate(async () => {
     const R = await import("./js/services/records.js");
@@ -35,6 +35,8 @@ export async function seedLayers(page) {
     sale(d(-1), 120, 28, cafe, false);
     for (const w of [30, 16, 3]) sale(d(-w), 12, 3, kelly, true);
     for (const w of [33, 25, 12, 5, 2]) sale(d(-w), 36, 9, undefined, true);
+    // a wormer three days ago: eggs withheld for a week (a legal "don't sell eggs" until then)
+    add("medicines", { houseId: h, houseIds: [h], date: d(-3), productName: "Flubenvet", dose: "in feed, 7 days", doses: 7, intervalDays: 1, eggDays: 0, eggsOkFrom: d(4), reason: "Worms", byName: "Tom Riddell" });
     add("finance", { kind: "expense", category: "Feed", amount: 150, date: d(-30), note: "Layers pellets, 30 bags" });
     add("finance", { kind: "expense", category: "Feed", amount: 150, date: d(-8), note: "Layers pellets, 30 bags" });
     return lid;

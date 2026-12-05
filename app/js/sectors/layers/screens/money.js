@@ -9,6 +9,7 @@ import { addDays } from "../../../core/dates.js";
 import { openMoneySheet, openMoneyEntry } from "../../../ui/money-sheet.js";
 import { liveScreen, segBar, remember } from "./live.js";
 import { moneyFor } from "../model/money.js";
+import { canSell } from "../model/sales.js";
 import { liveFlocks } from "../model/hens.js";
 
 const dm = (iso) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
@@ -36,7 +37,8 @@ export default async function money(ctx) {
         <div class="num-tile"><span class="label">Price a dozen</span><span class="value">${p2(m.pricePerDozen)}</span><span class="delta">average sold</span></div>
         <div class="num-tile"><span class="label">Profit</span><span class="value ${m.profit >= 0 ? "ok-ink" : "late-ink"}">${p2(m.profit)}</span><span class="delta">${label.toLowerCase()}</span></div>
         <div class="num-tile"><span class="label">Owed to you</span><span class="value">${p2(m.owing)}</span><span class="delta">all unpaid sales</span></div></div>
-      ${canWrite(snap.role, "finance") ? html`<div class="act-grid" style="margin-top:12px"><button type="button" class="btn secondary" data-addmoney>${raw(icon("plus"))}Add money in or out</button><button type="button" class="btn secondary" data-flow="sell">Sell eggs</button></div>` : ""}
+      ${canWrite(snap.role, "finance") ? html`<div class="act-grid" style="margin-top:12px"><button type="button" class="btn secondary" data-addmoney>${raw(icon("plus"))}Add money in or out</button>${canSell(snap.role) ? html`<button type="button" class="btn secondary" data-flow="sell">Sell eggs</button>` : ""}</div>` : ""}
+      ${m.dozens === 0 && snap.role === "accountant" ? html`<p class="hint">Cost a dozen needs the daily egg counts, which the farm keeps — ask them for the dozens laid.</p>` : ""}
       <div class="section">${groupLabel("Entries", rows.length || "")}${rows.length ? html`<div class="list">${rows.slice(0, 60).map((e) => html`<button type="button" class="row no-lead" data-entry="${e.id}"><span class="main"><span class="primary">${e.category || (e.kind === "revenue" ? "Money in" : "Money out")}${e.paid === false ? html` <span class="due-ink">· owing</span>` : ""}</span><span class="secondary">${dm(e.date)}${e.note ? ` · ${e.note}` : ""}</span></span><span class="value">${e.kind === "revenue" ? "+" : "−"}${moneyText(e.amount, true)}</span></button>`)}</div>` : html`<div class="card pad ink-2">Nothing in ${label.toLowerCase()}.</div>`}</div>
       <p class="hint">Feed, pullets and other bills go in as money out. Egg sales come from Sell eggs, so they're never typed twice.</p></div>`;
   }, after: (node, snap, repaint) => {

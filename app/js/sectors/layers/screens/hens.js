@@ -8,8 +8,8 @@ import { moneyText } from "../../../ui/format.js";
 import { addDays } from "../../../core/dates.js";
 import { liveScreen, flowArg } from "./live.js";
 import { n0, n1 } from "../ui.js";
-import { aliveAt, weekOfAge } from "../model/flock.js";
-import { liveFlocks, layAvg, sizeBand, BANDS } from "../model/hens.js";
+import { aliveAt } from "../model/flock.js";
+import { liveFlocks, layAvg, sizeBand, BANDS, ageWeeks } from "../model/hens.js";
 import { salmonella, eggWithheld } from "../model/health.js";
 import { flockShare } from "../model/money.js";
 import { todayTasks } from "../model/flock-alerts.js";
@@ -35,7 +35,7 @@ export default async function hens(ctx) {
     return html`<div class="feed-kit">${largeTitle("Hens", `${BANDS[band.key].label}${band.byHand ? " (set by you)" : ""}`)}
       ${!flocks.length ? emptyState({ sector: "layers", title: "No hens yet", body: "Add your hens — how many, and when they arrived.", action: edit ? "Add your hens" : null, actAttr: 'data-flow="flock"' }) : ""}
       ${replace ? html`<div class="info-card" style="margin-top:12px">${raw(icon("info"))}<span><b>${replace.title}</b> ${replace.sub}.</span></div>` : ""}
-      ${flocks.map((f) => { const wk = weekOfAge(f, snap.today); const lay = layAvg(c, f, addDays(snap.today, -6), snap.today); const share = money && flocks.length > 1 ? flockShare(c, f, month0, snap.today) : null; const wd = eggWithheld(c, f.houseId);
+      ${flocks.map((f) => { const wk = ageWeeks(f, snap.today); const lay = layAvg(c, f, addDays(snap.today, -6), snap.today); const share = money && flocks.length > 1 ? flockShare(c, f, month0, snap.today) : null; const wd = eggWithheld(c, f.houseId);
         return html`<div class="card pad" style="margin-top:12px"><div class="card-head" style="padding:0">${f.name || f.breed || "Hens"}${edit ? html`<button type="button" class="text-btn" data-flow="flock" data-arg='${flowArg({ id: f.id })}'>Edit</button>` : ""}</div>
           <p class="ink-2" style="margin:2px 0 8px">${[f.breed && f.name ? f.breed : null, `${n0(aliveAt(c, f, snap.today, { end: true }))} hens`, wk != null ? `${wk} weeks old` : "age —", `arrived ${dm(f.placedDate)}`].filter(Boolean).join(" · ")}</p>
           <div class="grp-fs-line"><span>Laying this week</span><b>${lay == null ? "—" : `${n1(lay)}%`}</b></div>

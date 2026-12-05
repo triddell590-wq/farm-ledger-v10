@@ -50,7 +50,7 @@ test("Farm ▾ picker: one button, 7 herds/flocks in a sheet with status lines, 
   await p.ctx.close();
 });
 
-test("onboarding uses its numbers: layer houses with bird places, broiler houses; beef/dairy ask no head count; number fields not steppers", async () => {
+test("onboarding uses its numbers: a hen house with the hens, broiler houses; beef/dairy ask no head count; number fields not steppers", async () => {
   const p = await H.phone(env, { verified: true });
   await H.signUp(p);
   await H.go(p, "/onboard/1");
@@ -59,20 +59,20 @@ test("onboarding uses its numbers: layer houses with bird places, broiler houses
   for (const t of ["beef", "dairy", "layers", "broilers"]) await p.locator(`.type-tile[data-type=${t}]`).click();
   await p.locator("[data-next]").click(); await H.settle(p, 600);
   assert.equal(await p.locator('[name="beef.headCount"], [name="dairy.cowsInMilk"], [name="dairy.dryCows"]').count(), 0);
-  assert.equal(await p.locator('[data-stepper="layers.birdsPerHouse"]').count(), 0, "big counts are a number field");
+  assert.equal(await p.locator('[data-stepper="layers.hens"]').count(), 0, "big counts are a number field");
   assert.match(await p.locator('[data-setup-note=beef]').textContent(), /NIFAIS/);
-  await p.locator('[name="layers.birdsPerHouse"]').fill("16,000");
-  await p.locator('[data-stepper="layers.houses"] [data-dir="1"]').click();
+  await p.locator('[name="layers.hens"]').fill("1,600"); // small flocks: one hen house and the hens (2026-12-03)
   await p.locator('[data-stepper="broilers.houses"] [data-dir="1"]').click();
   await p.locator('[data-stepper="broilers.houses"] [data-dir="1"]').click();
   await p.locator("[data-finish]").click();
   await p.waitForFunction(() => location.hash.startsWith("#/farm/today"), null, { timeout: 8000 }); await H.settle(p, 800);
   const L = await ids(p);
-  const houses = await p.evaluate(async (L) => { const R = await import("./js/services/records.js"); return { layers: await R.listRecords(L.layers, "houses"), broilers: await R.listRecords(L.broilers, "houses") }; }, L);
-  assert.deepEqual(houses.layers.map((h) => [h.name, h.places]).sort(), [["House 1", 16000], ["House 2", 16000]]);
+  const houses = await p.evaluate(async (L) => { const R = await import("./js/services/records.js"); return { layers: await R.listRecords(L.layers, "houses"), broilers: await R.listRecords(L.broilers, "houses"), flocks: await R.listRecords(L.layers, "flocks") }; }, L);
+  assert.deepEqual(houses.layers.map((h) => h.name), ["Hen house"]);
+  assert.deepEqual(houses.flocks.map((f) => f.placed), [1600]);
   assert.deepEqual(houses.broilers.map((h) => h.name).sort(), ["House 1", "House 2", "House 3"]);
   const settings = await p.evaluate((id) => window.__fl.session.ledger(id).settings, L.layers);
-  assert.equal(settings.birdsPerHouse, 16000);
+  assert.equal(settings.hens, 1600);
   // empty homes: one start card, no zero tiles (A #19, B #6)
   await H.go(p, `/l/${L.beef}`); await H.settle(p, 500);
   assert.equal(await p.locator("[data-start-home=beef]").count(), 1);
@@ -83,7 +83,7 @@ test("onboarding uses its numbers: layer houses with bird places, broiler houses
   assert.match(await p.locator(".start-card").textContent(), /milk recording/);
   await H.shot(p, "2b-dairy-empty");
   await H.go(p, `/l/${L.layers}`); await H.settle(p, 500);
-  assert.equal(await p.getByText("House 2").count() > 0, true, "layer houses show on the home");
+  assert.match(await p.locator(".screen:last-child").textContent(), /1,600 hens/, "the hens show on the home");
   assert.deepEqual(p.errors, []);
   await p.ctx.close();
 });

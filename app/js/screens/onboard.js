@@ -218,7 +218,7 @@ export function makeStarterRecords(type, lid, n) {
     const sys = { Organic: 0, "Free range": 1, Barn: 2, Colony: 3 }[n.layerSystem]; const hens = setupNumber(n.hens);
     const h = addRecord(lid, "houses", strip({ name: "Hen house", order: 1, system: sys }));
     if (hens) addRecord(lid, "flocks", { houseId: h, name: "Hens", placed: hens, placedDate: todayStr() });
-    setMeta(lid, "settings", { storeFrom: { date: todayStr(), eggs: 0 } });
+    setMeta(lid, "settings", { storeFrom: { date: todayStr(), eggs: 0, dayEggs: 0, daySold: 0 } });
   }
   if (type === "broilers" && houses) {
     for (let i = 1; i <= houses; i++) addRecord(lid, "houses", { name: `House ${i}` });

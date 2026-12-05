@@ -12,11 +12,15 @@ export function storeOf(c) {
   const lots = [];
   if (from && n(from.eggs) > 0) lots.push({ date: from.date, eggs: n(from.eggs) });
   for (const d of c.data.days || []) {
-    if (d.deleted || (from && d.date <= from.date)) continue; // the count already holds that day's eggs
-    const e = n(d.eggsTotal) - n(d.cracked) - n(d.usedHome); if (e > 0) lots.push({ date: d.date, eggs: e });
+    if (d.deleted || (from && d.date < from.date)) continue;
+    let e = n(d.eggsTotal) - n(d.cracked) - n(d.usedHome);
+    // the count day: the count already holds what was logged before it (older counts: the whole day)
+    if (from && d.date === from.date) e = from.dayEggs == null ? 0 : e - n(from.dayEggs);
+    if (e > 0) lots.push({ date: d.date, eggs: e });
   }
   lots.sort((a, b) => a.date.localeCompare(b.date));
   let sold = 0; for (const x of c.data.eggSales || []) if (!x.deleted && (!from || x.date >= from.date)) sold += n(x.eggs);
+  if (from && from.daySold != null) sold = Math.max(0, sold - n(from.daySold)); // sold before the count, already out of it
   const laid = lots.reduce((t, l) => t + l.eggs, 0);
   let left = sold; let oldestLay = null;
   for (const l of lots) { if (left >= l.eggs) { left -= l.eggs; continue; } oldestLay = l.date; break; }

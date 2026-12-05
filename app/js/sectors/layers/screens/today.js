@@ -28,7 +28,7 @@ export default async function today(ctx) {
     if (!flocks.length) return html`<div>${head}${emptyState({ sector: "layers", title: "Add your hens", body: "Tell us how many hens you have and when they arrived. Then it's one number a day.", action: canWrite(snap.role, "flocks") ? "Add your hens" : null, href: `#/l/${snap.lid}/hens` })}</div>`;
     const many = flocks.length > 1; const dayOf = (f) => (snap.data.days || []).find((d) => d.flockId === f.id && d.date === snap.today);
     // lay: today's if logged, else the last day logged
-    const lastDay = [...(snap.data.days || [])].filter((d) => d.eggsTotal > 0 || d.partial === false).sort((a, b) => b.date.localeCompare(a.date))[0];
+    const lastDay = [...(snap.data.days || [])].filter((d) => d.eggsTotal > 0).sort((a, b) => b.date.localeCompare(a.date))[0];
     const layDay = lastDay?.date;
     const layNow = layDay ? (() => { let e = 0, h = 0; for (const f of liveFlocks(c, layDay)) { const d = (snap.data.days || []).find((x) => x.flockId === f.id && x.date === layDay); const a = aliveAt(c, f, layDay); if (d && a > 0) { e += +d.eggsTotal || 0; h += a; } } return h ? (e / h) * 100 : null; })() : null;
     const t = layTrend(c); const st = storeOf(c); const ow = money ? owing(snap.data.finance) : null;
@@ -37,8 +37,8 @@ export default async function today(ctx) {
     return html`<div>${head}
       ${canLog ? html`<div class="card pad ly-daybox">${flocks.map((f) => { const d = dayOf(f); return html`<div class="ly-dayrow">
           <label for="eggs-${f.id}">${many ? f.name || f.breed || "Flock" : "Eggs today"}</label>
-          <input id="eggs-${f.id}" name="eggs-${f.id}" inputmode="numeric" pattern="[0-9]*" value="${d?.eggsTotal ?? ""}" placeholder="0" aria-label="Eggs today${many ? `, ${f.name || ""}` : ""}">
-          <button type="button" class="btn" data-save-day="${f.id}">${d ? "Update" : "Save"}</button></div>`; })}
+          <input id="eggs-${f.id}" name="eggs-${f.id}" inputmode="numeric" pattern="[0-9]*" value="${d && !(d.partial && !d.eggsTotal) ? d.eggsTotal : ""}" placeholder="0" aria-label="Eggs today${many ? `, ${f.name || ""}` : ""}">
+          <button type="button" class="btn" data-save-day="${f.id}">${d && !(d.partial && !d.eggsTotal) ? "Update" : "Save"}</button></div>`; })}
         <div class="ly-dayacts"><button type="button" class="text-btn" data-flow="death">${raw(icon("plus"))} a death</button><button type="button" class="text-btn" data-flow="eggsToday">Cracked, used or a note</button></div></div>` : ""}
       <div class="section"><div class="list">
         <div class="row no-lead"><span class="main"><span class="primary">Laying ${layNow == null ? "—" : `${n1(layNow)}%`}</span><span class="secondary">${t.drop != null && t.drop >= 5 ? html`<span class="due-ink">Down from ${n1(t.before)}% last week</span>` : layDay ? (layDay === snap.today ? "Today" : `Last counted ${dm(layDay)}`) : "Count today's eggs to start"}</span></span></div>

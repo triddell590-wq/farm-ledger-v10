@@ -1,6 +1,6 @@
 // Small-flock laying hens (design 2026-12-03): hens alive, lay %, and the farm's size band — which
 // decides the rules shown (under 50 · 50–349 · 350 and over). Pure. c = { data, today, s }.
-import { addDays } from "../../../core/dates.js";
+import { addDays, daysBetween } from "../../../core/dates.js";
 import { aliveAt, daysFor } from "./flock.js";
 
 export const BANDS = {
@@ -17,7 +17,9 @@ export function liveFlocks(c, date = c.today) {
 /** Hens alive at the end of `date`, every flock together. */
 export const hensNow = (c, date = c.today) => liveFlocks(c, date).reduce((t, f) => t + Math.max(0, aliveAt(c, f, date, { end: true })), 0);
 
-const dayOf = (c, f, date) => daysFor(c, f.id).find((d) => d.date === date) || null;
+// a day with only a death on it (eggs not counted yet) isn't a day of 0% laying
+const counted = (d) => d && !(d.partial && !(+d.eggsTotal));
+const dayOf = (c, f, date) => daysFor(c, f.id).find((d) => d.date === date && counted(d)) || null;
 /** Lay % for one flock on one day: eggs ÷ hens alive at the start of the day. null with no record or no hens. */
 export function layOn(c, f, date) {
   const d = dayOf(c, f, date); if (!d) return null;
@@ -49,4 +51,12 @@ export function sizeBand(c, override = c.s?.sizeBand) {
   let most = 0; for (let d = from; d <= c.today; d = addDays(d, 1)) most = Math.max(most, hensNow(c, d));
   if (override && BANDS[override]) return { key: override, most, byHand: true };
   return { key: most <= BANDS.small.max ? "small" : most <= BANDS.medium.max ? "medium" : "large", most, byHand: false };
+}
+/** Age in weeks from the hatch date, or the age when they arrived plus the weeks since; null when
+ *  neither is known (the old large-unit helper assumed 16 weeks at arrival — small flocks don't). */
+export function ageWeeks(f, date) {
+  if (!f || !date) return null;
+  if (f.hatchDate) return Math.floor(daysBetween(f.hatchDate, date) / 7);
+  if (f.ageAtPlacement != null && f.ageAtPlacement !== "" && f.placedDate) return +f.ageAtPlacement + Math.floor(daysBetween(f.placedDate, date) / 7);
+  return null;
 }

@@ -18,3 +18,7 @@ export function priceFor(prices, customerId) {
   return +own > 0 ? +own : +prices?.perDozen > 0 ? +prices.perDozen : null;
 }
 export function eggPricesOf(finance) { const r = (finance || []).find((e) => e.id === EGG_PRICES_ID && !e.deleted); return r ? { perDozen: r.perDozen ?? null, byCustomer: r.byCustomer || {}, rec: r } : { perDozen: null, byCustomer: {}, rec: null }; }
+import { canWrite } from "../../../core/policy.js";
+/** Selling writes both the egg record and the money record: owner and manager (not the accountant,
+ *  who can't write egg records, nor workers, who don't handle money). */
+export const canSell = (role) => canWrite(role, "finance") && canWrite(role, "eggSales");

@@ -2,6 +2,7 @@
 // same scripts the Playwright tests use, in-memory store, a fake FCM. Never touches Firebase.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { MAX_LATE_PUSHES } from "../../app/js/services/notify-core.js";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
@@ -62,7 +63,12 @@ test("a run at 07:30: late legal pushes (grouped when many), summaries, invite; 
   assert.equal(r1.people, 2); assert.equal(r1.devices, 2);
   const tom = f1.out.filter((x) => x.token === "fixture-token-tomPhone"), sean = f1.out.filter((x) => x.token === "fixture-token-seanPhone");
   assert.ok(tom.some((x) => x.msg.tag === "fl-summary" && /^Today on Drumlin Farm/.test(x.msg.title)));
-  assert.ok(tom.some((x) => /legal jobs are late$/.test(x.msg.title) && x.msg.url === "#/notifications"), "Tom: many late -> one grouped push");
+  // late legal pushes: one grouped push when there are more than MAX_LATE_PUSHES, otherwise one each
+  const late = tom.filter((x) => /^fl-late/.test(x.msg.tag || ""));
+  assert.ok(late.length >= 1, "Tom: a late legal push");
+  const grouped = late.filter((x) => /legal jobs are late$/.test(x.msg.title));
+  if (grouped.length) { assert.equal(grouped.length, 1); assert.equal(grouped[0].msg.url, "#/notifications"); assert.equal(late.length, 1, "grouped means one push"); }
+  else { assert.ok(late.length <= MAX_LATE_PUSHES, "a few late jobs go one by one"); assert.ok(late.every((x) => /^Late: /.test(x.msg.title))); }
   assert.ok(tom.some((x) => /joined Beef/.test(x.msg.title)), "invite accepted");
   assert.ok(sean.some((x) => x.msg.tag === "fl-summary"));
   assert.ok(sean.every((x) => !/£\s?\d/.test(x.msg.title + x.msg.body)), "no money to the worker");
@@ -123,4 +129,12 @@ test("send.mjs --dry-run prints what would be sent for the fixture farm", async 
   assert.equal(r.people, 2); assert.ok(r.sent.length >= 4);
   assert.ok(r.sent.some((s) => s.what === "summary") && r.sent.some((s) => s.what === "late") && r.sent.some((s) => s.what === "invite"));
   assert.ok(r.outbox.every((o) => o.message.token && o.message.data.title));
+});
+
+test("more than MAX_LATE_PUSHES late jobs make one grouped notification", async () => {
+  const { lateMessage } = await import("../../app/js/services/notify-core.js");
+  const items = Array.from({ length: MAX_LATE_PUSHES + 1 }, (_, i) => ({ id: `i${i}`, title: `Job ${i}`, href: "#/l/x" }));
+  const m = lateMessage(items);
+  assert.equal(m.title, `${MAX_LATE_PUSHES + 1} legal jobs are late`); assert.equal(m.url, "#/notifications"); assert.equal(m.tag, "fl-late-many");
+  assert.match(lateMessage(items.slice(0, 1)).title, /^Late: Job 0$/);
 });

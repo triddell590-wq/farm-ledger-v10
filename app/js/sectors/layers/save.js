@@ -5,7 +5,8 @@
 import { addRecord, updateRecord, softDelete, setMeta, asAction } from "../../services/records.js";
 import { auth } from "../../core/auth.js";
 import { canWrite } from "../../core/policy.js";
-import { aliveAt, weekOfAge } from "./model/flock.js";
+import { aliveAt } from "./model/flock.js";
+import { ageWeeks } from "./model/hens.js";
 import { EGG_PRICES_ID, eggPricesOf } from "./model/sales.js";
 
 export const me = () => auth.user?.displayName || auth.user?.email || "";
@@ -19,7 +20,7 @@ function saveDay_(snap, { flockId, date, eggs, cracked, usedHome, note }) {
   const f = snap.data.flocks.find((x) => x.id === flockId); const old = dayRec(snap, flockId, date);
   const data = clean({ eggsTotal: num(eggs) || 0, cracked: num(cracked), usedHome: num(usedHome), notes: note, partial: false, byName: me() });
   if (old) { updateRecord(snap.lid, "days", old, data); return old.id; }
-  return addRecord(snap.lid, "days", clean({ houseId: f.houseId, flockId, date, dead: 0, culled: 0, alive: aliveAt(snap.c, f, date), wk: weekOfAge(f, date) ?? undefined, source: "manual", ...data }));
+  return addRecord(snap.lid, "days", clean({ houseId: f.houseId, flockId, date, dead: 0, culled: 0, alive: aliveAt(snap.c, f, date), wk: ageWeeks(f, date) ?? undefined, source: "manual", ...data }));
 }
 /** A death (or a cull) merged into that day's record. */
 function addDeath_(snap, { flockId, date, n, cause }) {
@@ -28,7 +29,7 @@ function addDeath_(snap, { flockId, date, n, cause }) {
   const m = deaths.find((y) => y.cause === k); if (m) m.n = +m.n + (+n || 1); else deaths.push({ cause: k, n: +n || 1 });
   const dead = deaths.filter((x) => !/^Culled/.test(x.cause)).reduce((t, x) => t + +x.n, 0); const culled = deaths.filter((x) => /^Culled/.test(x.cause)).reduce((t, x) => t + +x.n, 0);
   if (old) { updateRecord(snap.lid, "days", old, { deaths, dead, culled }); return old.id; }
-  return addRecord(snap.lid, "days", clean({ houseId: f.houseId, flockId, date, eggsTotal: 0, deaths, dead, culled, alive: aliveAt(snap.c, f, date), wk: weekOfAge(f, date) ?? undefined, partial: true, byName: me() }));
+  return addRecord(snap.lid, "days", clean({ houseId: f.houseId, flockId, date, eggsTotal: 0, deaths, dead, culled, alive: aliveAt(snap.c, f, date), wk: ageWeeks(f, date) ?? undefined, partial: true, byName: me() }));
 }
 /** An egg sale, honesty-box take or eggs given away: the eggs always, the £ only for money roles. */
 function saveSale_(snap, { date, customerId, eggs, amount, paid = true, kind = "sale", sizes }) {
@@ -52,7 +53,12 @@ function saveEggPrices_(snap, { perDozen, byCustomer }) {
   return old ? updateRecord(snap.lid, "finance", old, data, { history: false }) : addRecord(snap.lid, "finance", { kind: "prices", category: "Egg prices", note: "Egg prices (not a money entry)", ...data }, EGG_PRICES_ID);
 }
 /** The farmer's "eggs in the store now" count: the store counts from here. */
-const setStoreFrom_ = (snap, { date, eggs }) => setMeta(snap.lid, "settings", { storeFrom: { date, eggs: num(eggs) || 0 } });
+const setStoreFrom_ = (snap, { date, eggs }) => {
+  // what was already logged and sold that day is in the count, so the store adds only what comes after
+  const dayEggs = (snap.data.days || []).filter((d) => !d.deleted && d.date === date).reduce((t, d) => t + (+d.eggsTotal || 0) - (+d.cracked || 0) - (+d.usedHome || 0), 0);
+  const daySold = (snap.data.eggSales || []).filter((x) => !x.deleted && x.date === date).reduce((t, x) => t + (+x.eggs || 0), 0);
+  return setMeta(snap.lid, "settings", { storeFrom: { date, eggs: num(eggs) || 0, dayEggs, daySold } });
+};
 const removeCustomer_ = (snap, c) => softDelete(snap.lid, "customers", c.id);
 
 export const saveDay = asAction(saveDay_);

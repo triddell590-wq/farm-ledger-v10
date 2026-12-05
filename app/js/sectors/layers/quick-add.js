@@ -3,6 +3,7 @@
 import { loadLayers } from "./data.js";
 import { quickAddSheet, focusFor } from "../generic.js";
 import { canWrite } from "../../core/policy.js";
+import { canSell } from "./model/sales.js";
 import { openMoneySheet } from "../../ui/money-sheet.js";
 
 const F = (file, fn = "default") => async (snap, extra) => (await import(`./flows/${file}.js`))[fn](snap, extra);
@@ -24,7 +25,7 @@ export default async function quickAdd(ctx) {
   const snap = await loadLayers(ctx.ledger);
   const money = canWrite(snap.role, "finance") ? [{ id: "money", label: "Money", icon: "money", run: () => openMoneySheet(snap.ledger) }] : [];
   if (!canWrite(snap.role, "days")) return quickAddSheet(ctx.ledger, money);
-  const ids = [...ORDER, ...(canWrite(snap.role, "finance") && FLOWS.sell ? ["sell"] : [])];
+  const ids = [...ORDER, ...(canSell(snap.role) ? ["sell"] : [])];
   return quickAddSheet(ctx.ledger, [...ids.map((id) => ({ id, label: FLOWS[id].label, icon: FLOWS[id].icon, run: () => FLOWS[id].run(snap) })), ...money]);
 }
 /** Run a flow by id with a fresh snapshot (buttons on screens, tests). */

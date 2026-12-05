@@ -17,7 +17,7 @@ export function dayLog(snap, { flockId = null, date = snap.today } = {}) {
   const flocks = liveFlocks(snap.c, date).filter((f) => !flockId || f.id === flockId); const many = flocks.length > 1;
   if (!flocks.length) { toast("Add your hens first"); return null; }
   const body = el(html`<form novalidate>${dateField("date", "Day", date)}${flocks.map((f) => { const d = dayOf(snap, f, date); return html`
-    ${many ? html`<p class="form-label">${nameOf(f, true)}</p>` : ""}<div class="form-group">${numField(`eggs-${f.id}`, "Eggs collected", d?.eggsTotal ?? "", { step: 1 })}
+    ${many ? html`<p class="form-label">${nameOf(f, true)}</p>` : ""}<div class="form-group">${numField(`eggs-${f.id}`, "Eggs collected", d && !(d.partial && !d.eggsTotal) ? d.eggsTotal : "", { step: 1 })}
     ${numField(`cracked-${f.id}`, "Cracked or dirty", d?.cracked ?? "", { step: 1, optional: true })}${numField(`used-${f.id}`, "Used at home or given away", d?.usedHome ?? "", { step: 1, optional: true })}</div>`; })}
     <div class="form-group">${textField({ name: "note", label: "Note", value: "", optional: true })}</div></form>`);
   return entrySheet({ title: "Eggs today", body, label: "Save", missing: (v) => (flocks.some((f) => v[`eggs-${f.id}`] !== "" && v[`eggs-${f.id}`] != null) ? null : "Add the eggs collected"),

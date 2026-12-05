@@ -9,7 +9,7 @@ import { moneyText } from "../../../ui/format.js";
 import { liveScreen, flowArg } from "./live.js";
 import { n0, n1 } from "../ui.js";
 import { storeOf } from "../model/store.js";
-import { owing, eggPricesOf } from "../model/sales.js";
+import { owing, eggPricesOf, canSell } from "../model/sales.js";
 import { markPaid } from "../save.js";
 
 const dm = (iso) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
@@ -18,7 +18,7 @@ const qty = (eggs) => (eggs % 12 ? `${n0(eggs)} eggs` : `${n0(eggs / 12)} dozen`
 
 export default async function eggs(ctx) {
   return liveScreen(ctx, { title: "Eggs", tab: "eggs", depth: 0, paint: (snap) => {
-    const st = storeOf(snap.c); const money = canRead(snap.role, "finance"); const sell = money && canWrite(snap.role, "finance");
+    const st = storeOf(snap.c); const money = canRead(snap.role, "finance"); const sell = canSell(snap.role);
     const customers = (snap.data.customers || []).filter((c) => !c.deleted).sort((a, b) => a.name.localeCompare(b.name));
     const byId = new Map(customers.map((c) => [c.id, c])); const ow = money ? owing(snap.data.finance) : null; const prices = money ? eggPricesOf(snap.data.finance) : null;
     const recent = [...(snap.data.eggSales || [])].filter((s) => !s.deleted).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12);
