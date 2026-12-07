@@ -16,6 +16,7 @@ import { storeOf } from "../model/store.js";
 import { owing } from "../model/sales.js";
 import { layerAlerts, todayTasks } from "../model/flock-alerts.js";
 import { saveDay, setStoreFrom } from "../save.js";
+const STARTED = new Set(); // ledgers whose empty store start has been written this visit (once only)
 import { layersMoneyCard } from "../today-money.js";
 
 const dm = (iso) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
@@ -26,11 +27,11 @@ export default async function today(ctx) {
     const c = snap.c; const flocks = liveFlocks(c); const money = canRead(snap.role, "finance"); const canLog = canWrite(snap.role, "days");
     const head = largeTitle("Laying hens", `${DOW[new Date(snap.today + "T12:00:00Z").getUTCDay()]} ${dm(snap.today)}${flocks.length ? ` · ${n0(hensNow(c))} hens` : ""}`);
     if (!flocks.length) return html`<div>${head}${emptyState({ sector: "layers", title: "Add your hens", body: "Tell us how many hens you have and when they arrived. Then it's one number a day.", action: canWrite(snap.role, "flocks") ? "Add your hens" : null, href: `#/l/${snap.lid}/hens` })}</div>`;
-    const many = flocks.length > 1; const dayOf = (f) => (snap.data.days || []).find((d) => d.flockId === f.id && d.date === snap.today);
+    const many = flocks.length > 1; const dayOf = (f) => (snap.data.days || []).find((d) => !d.deleted && d.flockId === f.id && d.date === snap.today);
     // lay: today's if logged, else the last day logged
-    const lastDay = [...(snap.data.days || [])].filter((d) => d.eggsTotal > 0).sort((a, b) => b.date.localeCompare(a.date))[0];
+    const lastDay = [...(snap.data.days || [])].filter((d) => !d.deleted && d.eggsTotal > 0).sort((a, b) => b.date.localeCompare(a.date))[0];
     const layDay = lastDay?.date;
-    const layNow = layDay ? (() => { let e = 0, h = 0; for (const f of liveFlocks(c, layDay)) { const d = (snap.data.days || []).find((x) => x.flockId === f.id && x.date === layDay); const a = aliveAt(c, f, layDay); if (d && a > 0) { e += +d.eggsTotal || 0; h += a; } } return h ? (e / h) * 100 : null; })() : null;
+    const layNow = layDay ? (() => { let e = 0, h = 0; for (const f of liveFlocks(c, layDay)) { const d = (snap.data.days || []).find((x) => !x.deleted && x.flockId === f.id && x.date === layDay); const a = aliveAt(c, f, layDay); if (d && a > 0) { e += +d.eggsTotal || 0; h += a; } } return h ? (e / h) * 100 : null; })() : null;
     const t = layTrend(c); const st = storeOf(c); const ow = money ? owing(snap.data.finance) : null;
     const needCount = !c.s.storeFrom && (snap.data.days || []).length && canWriteMeta(snap.role, "settings");
     const alerts = layerAlerts(c); const jobs = todayTasks(c);
@@ -59,6 +60,6 @@ export default async function today(ctx) {
     node.querySelectorAll("input[name^=eggs-]").forEach((i) => i.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); node.querySelector(`[data-save-day="${i.name.slice(5)}"]`)?.click(); } }));
     node.querySelector("[data-store-now]")?.addEventListener("click", () => { const v = node.querySelector("input[name=storeNow]").value.replace(/[^0-9]/g, ""); setStoreFrom(snap, { date: snap.today, eggs: +v || 0 }); toast("Store count saved"); });
     // a new ledger: the store starts today, empty
-    if (!snap.c.s.storeFrom && !(snap.data.days || []).length && canWriteMeta(snap.role, "settings")) setStoreFrom(snap, { date: snap.today, eggs: 0 });
+    if (!snap.c.s.storeFrom && !(snap.data.days || []).length && canWriteMeta(snap.role, "settings") && !STARTED.has(snap.lid)) { STARTED.add(snap.lid); setStoreFrom(snap, { date: snap.today, eggs: 0 }); }
   } });
 }

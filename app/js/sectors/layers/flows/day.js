@@ -20,6 +20,10 @@ export function dayLog(snap, { flockId = null, date = snap.today } = {}) {
     ${many ? html`<p class="form-label">${nameOf(f, true)}</p>` : ""}<div class="form-group">${numField(`eggs-${f.id}`, "Eggs collected", d && !(d.partial && !d.eggsTotal) ? d.eggsTotal : "", { step: 1 })}
     ${numField(`cracked-${f.id}`, "Cracked or dirty", d?.cracked ?? "", { step: 1, optional: true })}${numField(`used-${f.id}`, "Used at home or given away", d?.usedHome ?? "", { step: 1, optional: true })}</div>`; })}
     <div class="form-group">${textField({ name: "note", label: "Note", value: "", optional: true })}</div></form>`);
+  // a different day picked: show that day's figures (or blanks), not the first day's
+  const shown = (d) => ({ eggs: d && !(d.partial && !d.eggsTotal) ? d.eggsTotal : "", cracked: d?.cracked ?? "", used: d?.usedHome ?? "" });
+  body.querySelector("input[name=date]")?.addEventListener("change", (e) => { const day = e.target.value; if (!day) return;
+    for (const f of flocks) { const v = shown(dayOf(snap, f, day)); for (const k of ["eggs", "cracked", "used"]) { const i = body.querySelector(`input[name="${k}-${f.id}"]`); if (i) { i.value = v[k]; i.dispatchEvent(new Event("input", { bubbles: true })); } } } });
   return entrySheet({ title: "Eggs today", body, label: "Save", missing: (v) => (flocks.some((f) => v[`eggs-${f.id}`] !== "" && v[`eggs-${f.id}`] != null) ? null : "Add the eggs collected"),
     save(v, sh) { let total = 0; for (const f of flocks) { if (v[`eggs-${f.id}`] === "" || v[`eggs-${f.id}`] == null) continue; total += +v[`eggs-${f.id}`] || 0;
       saveDay(snap, { flockId: f.id, date: v.date || date, eggs: v[`eggs-${f.id}`], cracked: v[`cracked-${f.id}`], usedHome: v[`used-${f.id}`], note: v.note || undefined }); }

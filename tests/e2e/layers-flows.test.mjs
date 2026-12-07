@@ -35,6 +35,27 @@ test("Today: a death goes into the same day", async () => {
   assert.deepEqual(errors, []);
 });
 
+test("Eggs today form: a cleared box clears, another day shows that day, one record a day", async () => {
+  const open = async () => { await H.go(p, `/l/${lid}/today`); await p.locator('[data-flow="eggsToday"]').click(); await H.settle(p, 500); };
+  const f = (k) => p.locator(`.sheet input[name^="${k}-"]`).first();
+  await open(); await f("cracked").fill("4"); await p.locator(".sheet .sheet-foot .btn").click(); await H.settle(p, 500);
+  assert.equal((await todays())[0].cracked, 4);
+  await open(); assert.equal(await f("cracked").inputValue(), "4");
+  await f("cracked").fill(""); await p.locator(".sheet .sheet-foot .btn").click(); await H.settle(p, 500);
+  assert.equal((await todays())[0].cracked ?? null, null, "blank clears the old figure");
+  // pick a day 3 days back: the boxes show that day's eggs, not today's
+  const [T3, eggs3] = await p.evaluate(async (lid) => { const { addDays, todayStr } = await import("./js/core/dates.js"); const d = addDays(todayStr(), -3);
+    const r = (await (await import("./js/services/records.js")).listRecords(lid, "days")).find((x) => x.date === d && !x.deleted); return [d, r.eggsTotal]; }, lid);
+  await open(); assert.equal(await f("eggs").inputValue(), "98");
+  const [y, m, d] = T3.split("-"); const box = p.locator(".sheet .dp-text"); await box.fill(""); await box.pressSequentially(`${d}${m}${y}`); await box.press("Tab"); await H.settle(p, 300);
+  assert.equal(await f("eggs").inputValue(), String(eggs3));
+  await p.locator(".sheet .sheet-foot .btn").click(); await H.settle(p, 500); // saves that day as it was
+  assert.equal(await p.locator(".sheet").count(), 0);
+  const back = await p.evaluate(async ([lid, d]) => (await (await import("./js/services/records.js")).listRecords(lid, "days")).filter((x) => x.date === d && !x.deleted), [lid, T3]);
+  assert.equal(back.length, 1); assert.equal(back[0].eggsTotal, eggs3);
+  assert.deepEqual(errors, []);
+});
+
 const fin = () => p.evaluate(async (lid) => (await (await import("./js/services/records.js")).listRecords(lid, "finance")), lid);
 const storeEggs = async () => { await H.go(p, `/l/${lid}/eggs`); return +(await text()).match(/In the store\s*([\d,]+) eggs/)[1].replace(/,/g, ""); };
 const sheet = () => p.locator(".sheet").last();
@@ -85,6 +106,12 @@ test("Hens: add a second lot of hens", async () => {
   await sheet().locator("input[name=name]").fill("Bluebells"); await sheet().locator("input[name=placed]").fill("30");
   await sheet().locator(".sheet-foot .btn").click(); await H.settle(p, 600);
   assert.match(await text(), /Bluebells/);
+  // their first day of eggs gets the fixed flock+date record, so two phones offline share one record
+  const fid = await p.evaluate(async (lid) => (await (await import("./js/services/records.js")).listRecords(lid, "flocks")).find((f) => f.name === "Bluebells").id, lid);
+  await H.go(p, `/l/${lid}/today`); await p.locator(`input[name="eggs-${fid}"]`).fill("20"); await p.locator(`[data-save-day="${fid}"]`).click(); await H.settle(p, 500);
+  const mine = (await todays()).filter((d) => d.flockId === fid);
+  assert.equal(mine.length, 1); assert.equal(mine[0].id, `day_${fid}_${mine[0].date}`); assert.equal(mine[0].eggsTotal, 20);
+  await H.go(p, `/l/${lid}/hens`);
   assert.deepEqual(errors, []);
 });
 

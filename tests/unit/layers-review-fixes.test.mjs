@@ -39,3 +39,10 @@ test("age is unknown — not made up — when there's no hatch date or age at ar
 test("only the owner and manager sell eggs (the accountant can't write the egg records)", () => {
   assert.deepEqual(["owner", "manager", "worker", "viewer", "accountant"].map(canSell), [true, true, false, false, false]);
 });
+
+test("honesty-box takings with no egg count don't push up the price a dozen", async () => {
+  const { moneyFor } = await import("../../app/js/sectors/layers/model/money.js");
+  const fin = [{ kind: "revenue", source: "eggSale", amount: 30, eggs: 120, date: T }, { kind: "revenue", source: "eggSale", amount: 20, eggs: 0, date: T }];
+  const m = moneyFor({ today: T, s: {}, data: { finance: fin, days: [] } }, d(-7), T);
+  assert.equal(m.pricePerDozen, 3); assert.equal(m.sold, 50, "the takings still count as money in");
+});

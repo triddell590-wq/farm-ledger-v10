@@ -13,14 +13,18 @@ export const me = () => auth.user?.displayName || auth.user?.email || "";
 const clean = (o) => { const r = {}; for (const [k, v] of Object.entries(o)) if (v !== undefined && v !== "" && !(typeof v === "number" && Number.isNaN(v))) r[k] = v; return r; };
 const num = (v) => (v === "" || v == null || Number.isNaN(+String(v).replace(/,/g, "")) ? undefined : +String(v).replace(/,/g, ""));
 const canMoney = (snap) => canWrite(snap.role, "finance");
+// a day's record has a fixed id (flock + date), so two phones saving the same day offline land on
+// one record — their fields merge — instead of making two
+export const dayId = (flockId, date) => `day_${flockId}_${date}`;
 const dayRec = (snap, flockId, date) => (snap.data.days || []).find((d) => !d.deleted && d.flockId === flockId && d.date === date) || null;
 
 /** The day's eggs for one flock: updates that day's record if there is one. */
 function saveDay_(snap, { flockId, date, eggs, cracked, usedHome, note }) {
   const f = snap.data.flocks.find((x) => x.id === flockId); const old = dayRec(snap, flockId, date);
   const data = clean({ eggsTotal: num(eggs) || 0, cracked: num(cracked), usedHome: num(usedHome), notes: note, partial: false, byName: me() });
-  if (old) { updateRecord(snap.lid, "days", old, data); return old.id; }
-  return addRecord(snap.lid, "days", clean({ houseId: f.houseId, flockId, date, dead: 0, culled: 0, alive: aliveAt(snap.c, f, date), wk: ageWeeks(f, date) ?? undefined, source: "manual", ...data }));
+  // a box cleared back to blank clears the old figure
+  if (old) { updateRecord(snap.lid, "days", old, { ...data, cracked: num(cracked) ?? null, usedHome: num(usedHome) ?? null }); return old.id; }
+  return addRecord(snap.lid, "days", clean({ houseId: f.houseId, flockId, date, alive: aliveAt(snap.c, f, date), wk: ageWeeks(f, date) ?? undefined, source: "manual", ...data }), dayId(flockId, date), { merge: true });
 }
 /** A death (or a cull) merged into that day's record. */
 function addDeath_(snap, { flockId, date, n, cause }) {
@@ -29,7 +33,7 @@ function addDeath_(snap, { flockId, date, n, cause }) {
   const m = deaths.find((y) => y.cause === k); if (m) m.n = +m.n + (+n || 1); else deaths.push({ cause: k, n: +n || 1 });
   const dead = deaths.filter((x) => !/^Culled/.test(x.cause)).reduce((t, x) => t + +x.n, 0); const culled = deaths.filter((x) => /^Culled/.test(x.cause)).reduce((t, x) => t + +x.n, 0);
   if (old) { updateRecord(snap.lid, "days", old, { deaths, dead, culled }); return old.id; }
-  return addRecord(snap.lid, "days", clean({ houseId: f.houseId, flockId, date, eggsTotal: 0, deaths, dead, culled, alive: aliveAt(snap.c, f, date), wk: ageWeeks(f, date) ?? undefined, partial: true, byName: me() }));
+  return addRecord(snap.lid, "days", clean({ houseId: f.houseId, flockId, date, deaths, dead, culled, alive: aliveAt(snap.c, f, date), wk: ageWeeks(f, date) ?? undefined, partial: true, byName: me() }), dayId(flockId, date), { merge: true });
 }
 /** An egg sale, honesty-box take or eggs given away: the eggs always, the £ only for money roles. */
 function saveSale_(snap, { date, customerId, eggs, amount, paid = true, kind = "sale", sizes }) {

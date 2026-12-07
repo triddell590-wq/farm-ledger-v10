@@ -12,9 +12,11 @@ export function moneyFor(c, from, to) {
   const eggSales = fin.filter((e) => inRange(e, from, to) && e.kind === "revenue" && (e.source === "eggSale" || e.category === "Eggs"));
   const otherIn = fin.filter((e) => inRange(e, from, to) && e.kind === "revenue" && !eggSales.includes(e)).reduce((t, e) => t + n(e.amount), 0);
   const sold = eggSales.reduce((t, e) => t + n(e.amount), 0); const eggsSold = eggSales.reduce((t, e) => t + n(e.eggs), 0);
+  // price a dozen only from sales with an egg count (honesty-box takings without one would inflate it)
+  const counted = eggSales.filter((e) => n(e.eggs) > 0).reduce((t, e) => t + n(e.amount), 0);
   const costs = fin.filter((e) => inRange(e, from, to) && e.kind === "expense").reduce((t, e) => t + n(e.amount), 0);
   const dozens = (c.data.days || []).filter((d) => inRange(d, from, to)).reduce((t, d) => t + n(d.eggsTotal), 0) / 12;
-  return { sold, otherIn, costs, dozens, costPerDozen: dozens ? costs / dozens : null, pricePerDozen: eggsSold ? sold / (eggsSold / 12) : null, profit: sold + otherIn - costs, owing: owing(fin).total };
+  return { sold, otherIn, costs, dozens, costPerDozen: dozens ? costs / dozens : null, pricePerDozen: eggsSold ? counted / (eggsSold / 12) : null, profit: sold + otherIn - costs, owing: owing(fin).total };
 }
 
 /** One flock's share: its own costs and sales, plus the rest split by hen numbers at `to`. */

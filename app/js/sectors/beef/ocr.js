@@ -35,15 +35,36 @@ const LocalOCR = (() => {
     for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
     return out.buffer;
   }
+  // the reader holds tens of MB; let it go a minute after the last read so the phone has memory
+  // free for its own camera app next time
+  let idle = null;
+  const stop = () => { if (w) { try { w.terminate(); } catch (e) {} } w = null; ready = null; pending = {}; };
   return {
-    async recognize(dataUrl) { await start(); const buf = dataUrlBytes(dataUrl); return call({ type: "recognize", image: buf }, [buf]); },
+    async recognize(dataUrl) {
+      clearTimeout(idle);
+      try { await start(); const buf = dataUrlBytes(dataUrl); return await call({ type: "recognize", image: buf }, [buf]); }
+      finally { idle = setTimeout(stop, 60000); }
+    },
+    stop,
   };
 })();
+/** A phone photo can be 12+ megapixels; shrink it (long side 2400 px, plenty for reading text)
+ *  before handing it over, and free the decoded picture straight after. */
+async function smaller(file) {
+  if (!window.createImageBitmap) return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
+  const bm = await createImageBitmap(file, { imageOrientation: "from-image" });
+  try {
+    const k = Math.min(1, 2400 / Math.max(bm.width, bm.height)); const cv = document.createElement("canvas");
+    cv.width = Math.round(bm.width * k); cv.height = Math.round(bm.height * k);
+    cv.getContext("2d").drawImage(bm, 0, 0, cv.width, cv.height);
+    const url = cv.toDataURL("image/jpeg", 0.9); cv.width = cv.height = 0; return url;
+  } finally { bm.close && bm.close(); }
+}
 export async function readPhoto(file) {
-  const dataUrl = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
-  return LocalOCR.recognize(dataUrl);
+  return LocalOCR.recognize(await smaller(file));
 }
 /** Ask for a photo (camera on phones). Resolves with a File or null. */
-export function choosePhoto() {
-  return new Promise((res) => { const i = document.createElement("input"); i.type = "file"; i.accept = "image/*"; i.capture = "environment"; i.onchange = () => res(i.files[0] || null); i.click(); });
+export async function choosePhoto() {
+  const { pickFiles } = await import("../../services/photo-image.js"); // the same tidy picker as photos
+  return (await pickFiles({ camera: true, multiple: false }))[0] || null;
 }
