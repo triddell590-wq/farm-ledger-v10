@@ -11,6 +11,7 @@ import { liveScreen } from "./screen.js";
 import { mobRow, short, groupChip } from "./ui.js";
 import { activeMobs, ramSummary } from "./model/mobs.js";
 import { doses, lastLame, mobWithdrawal, fecDue } from "./model/health.js";
+import { mobFeedLine } from "./feeding.js";
 
 export function mobLines(snap, m) {
   const { data, today, cy } = snap; const out = [];
@@ -20,6 +21,7 @@ export function mobLines(snap, m) {
   const w = mobWithdrawal(data, m.id, today); const d = doses(data, m.id)[0]; const l = lastLame(data, m.id);
   const health = [w ? `Withdrawal to ${short(w.until)}` : d ? `Dosed ${short(d.date)}${d.wormerGroup ? ` (${d.wormerColour}${d.productName ? ", " + d.productName : ""})` : d.productName ? ` (${d.productName})` : ""}` : null, l ? `lame ${l.pct}%` : null, fecDue(data, m.id, today) && !["rams"].includes(m.class) ? "FEC due" : null].filter(Boolean).join(" · ");
   if (health) out.push(health);
+  const fed = mobFeedLine(snap, m); if (fed) out.push(fed); // Tom, 2 Dec: what the mob's fed
   return out;
 }
 
@@ -28,7 +30,7 @@ export default async function mobs(ctx) {
     const t = snap.totals; const list = activeMobs(snap.data); const write = canWrite(snap.role, "mobs");
     const closed = (snap.data.mobs || []).filter((m) => m.active === false);
     const ctxLine = `${plural(t.ewes, "ewe")} · ${plural(t.rams, "ram")} · ${plural(t.eweLambs, "ewe lamb")} · ${plural(t.lambs, "lamb")}${t.goats ? " · " + plural(t.goats, "goat") : ""}`;
-    return html`<div>${largeTitle("Mobs", ctxLine)}${viewPills(snap.lid, [["mobs", "Mobs"], ["worms", "Worm & fluke"]], "mobs", "Mob views")}
+    return html`<div>${largeTitle("Mobs", ctxLine)}${viewPills(snap.lid, [["mobs", "Mobs"], ["feeding", "Feeding"], ["worms", "Worm & fluke"]], "mobs", "Mob views")}
       ${write && list.length ? html`<div style="display:flex;justify-content:flex-end;margin-top:-4px"><button type="button" class="text-btn" data-flow="newMob">${raw(icon("plus"))} New mob</button></div>` : ""}
       <div class="field search-field card" style="display:flex;align-items:center;gap:8px;padding:0 14px;margin:8px 0 12px">${raw(icon("search"))}<input type="search" placeholder="Find a sheep: tag or last 5 digits" aria-label="Find a sheep by tag" data-q style="flex:1;border:0;background:transparent;font:inherit;min-height:48px;color:var(--ink);outline:none"></div><div data-hits></div>
       ${list.length ? html`<div class="list">${list.map((m) => mobRow(snap, m, { lines: mobLines(snap, m) }))}</div>`

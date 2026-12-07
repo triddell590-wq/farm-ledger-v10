@@ -14,14 +14,14 @@ const uid = () => auth.user.uid;
 const STAMP_KEYS = ["id", "history", "createdAt", "createdBy", "updatedAt", "updatedBy", "actionEffects"];
 
 /** Add a record. Returns its id immediately; the save carries on in the background. */
-export function addRecord(lid, coll, data, id) {
+export function addRecord(lid, coll, data, id, { merge = false } = {}) {
   const now = new Date();
   const rec = { ...data, createdAt: now, createdBy: uid(), updatedAt: now, updatedBy: uid() };
   delete rec.id;
   id = id || store.newId();
   const act = currentAction();
   if (act && !rec.actionId) { rec.actionId = act.id; act.created.push({ lid, coll, id }); }
-  store.bg(store.set(`${cpath(lid, coll)}/${id}`, rec), `add ${coll}`);
+  store.bg(merge ? store.set(`${cpath(lid, coll)}/${id}`, rec, { merge: true }) : store.set(`${cpath(lid, coll)}/${id}`, rec), `add ${coll}`);
   return id;
 }
 

@@ -31,5 +31,5 @@ export default async function register(ctx) {
   });
   wireRecordTaps(body, () => session.ledger(ctx.ledger.id)); // a register line opens its record
   await first;
-  return { el: body, title, tab: "more", destroy: stop };
+  return { el: body, title, tab: "paperwork", depth: 1, destroy: stop };
 }

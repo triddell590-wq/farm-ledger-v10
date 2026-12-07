@@ -41,19 +41,19 @@ export function groupCostLine(r) {
 }
 
 /** The full section: two headline cards, every group, and the invoices-against-feed check. */
-export function costSection(snap, k, { lid, title = "Feed cost and margin", showCheck = true } = {}) {
+export function costSection(snap, k, { lid, title = "Feed cost and margin", showCheck = true, groupsHref = `#/l/${lid}/groups`, setWhere = "Herd → Groups" } = {}) {
   if (!k) return "";
-  if (!k.rows.length) return html`<div class="section">${groupLabel(title, "this month")}<div class="card pad ink-2">Set what each group eats in Herd → Groups to see feed cost per head and margin per group.</div></div>`;
+  if (!k.rows.length) return html`<div class="section">${groupLabel(title, "this month")}<div class="card pad ink-2">Set what each group eats in ${setWhere} to see feed cost per head and margin per group.</div></div>`;
   if (!k.priced) return html`<div class="section">${groupLabel(title, "this month")}<a class="card pad fc-prompt" href="#/l/${lid}/feed#prices"><b>Add a meal price and a silage value</b><span>to see what each group's feed costs a head and its margin.</span>${raw(icon("chevron"))}</a></div>`;
   const ck = k.check;
   return html`<div class="section fc" id="costs">${groupLabel(title, `this month · ${k.days} day${k.days === 1 ? "" : "s"}`)}
     <div class="tiles">
       <div class="num-tile"><span class="label">Feed used</span><span class="value">${moneyText(k.cost)}</span><span class="delta">${p2(k.dayCost)} a day now${k.heads ? ` · ${p2(k.dayCost / k.heads)} a head` : ""}</span></div>
-      <div class="num-tile"><span class="label">Margin over feed</span><span class="value ${k.marginDay == null ? "" : k.marginDay >= 0 ? "ok-ink" : "late-ink"}">${k.marginDay == null ? "—" : `${signed(k.marginDay)}`}</span><span class="delta">${k.marginDay == null ? (k.valuePerKgLive ? "set an expected gain" : "add today's £/kg price") : k.estimated ? "a day · estimate" : "a day, from weighings"}</span></div></div>
-    <div class="list fc-groups" style="margin-top:12px">${k.rows.map((r) => html`<a class="row no-lead" href="#/l/${lid}/groups"><span class="main"><span class="primary">${r.group.name}</span>
-        <span class="secondary">${r.heads} head · ${r.headDay != null ? `${p2(r.headDay)} a head a day` : "no feed today"}${r.gain != null ? ` · ${r.gainSource === "weighed" ? "gaining" : "about"} ${num(r.gain, 2)} kg a day${{ weighed: " (weighed)", eye: " (by eye)", expected: " (your estimate)", target: " (target)" }[r.gainSource]}` : ""}</span>
+      <div class="num-tile"><span class="label">Margin over feed</span><span class="value ${k.marginDay == null ? "" : k.marginDay >= 0 ? "ok-ink" : "late-ink"}">${k.marginDay == null ? "—" : `${signed(k.marginDay)}`}</span><span class="delta">${k.marginDay == null ? (k.valuePerKgLive ? "set an expected gain" : "add today's £/kg price") : k.estimated ? "a day · estimate" : k.rows.some((r) => r.gainSource === "other") ? "a day" : "a day, from weighings"}</span></div></div>
+    <div class="list fc-groups" style="margin-top:12px">${k.rows.map((r) => html`<a class="row no-lead" href="${groupsHref}"><span class="main"><span class="primary">${r.group.name}</span>
+        <span class="secondary">${r.heads} head · ${r.headDay != null ? `${p2(r.headDay)} a head a day` : "no feed today"}${r.valueNote ? ` · ${r.valueNote}` : ""}${r.gain != null ? ` · ${r.gainSource === "weighed" ? "gaining" : "about"} ${num(r.gain, 2)} kg a day${{ weighed: " (weighed)", eye: " (by eye)", expected: " (your estimate)", target: " (target)" }[r.gainSource]}` : ""}</span>
         <span class="secondary">${moneyText(r.cost)} this month</span></span>
-        <span class="fc-v"><b class="${r.marginHeadDay == null ? "" : r.marginHeadDay >= 0 ? "ok-ink" : "late-ink"}">${r.marginHeadDay == null ? "—" : signed(r.marginHeadDay)}</b><span>${r.marginHeadDay == null ? (r.gain == null ? "no gain set" : "add a price") : r.gainSource === "weighed" ? "margin a head a day" : "margin a head a day (est.)"}</span></span></a>`)}</div>
+        <span class="fc-v"><b class="${r.marginHeadDay == null ? "" : r.marginHeadDay >= 0 ? "ok-ink" : "late-ink"}">${r.marginHeadDay == null ? "—" : signed(r.marginHeadDay)}</b><span>${r.marginHeadDay == null ? (r.gain == null ? "cost only" : "add a price") : ["weighed", "other"].includes(r.gainSource) ? "margin a head a day" : "margin a head a day (est.)"}</span></span></a>`)}</div>
     ${showCheck ? html`<div class="card pad fc-check" style="margin-top:12px"><b>Feed invoices against feed used</b>
       <span>Feed invoices this month (ex VAT): <b>${moneyText(ck.bought)}</b>${ck.invoices ? ` from ${ck.invoices} invoice${ck.invoices === 1 ? "" : "s"}` : ""}</span>
       ${ck.fed != null ? html`<span>Meal fed this month: <b>${moneyText(ck.fed)}</b></span>

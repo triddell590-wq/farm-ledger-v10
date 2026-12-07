@@ -56,11 +56,13 @@ export async function preparePhoto(file) {
   try { src = await decode(file); } catch (e) { const err = new Error("Couldn't read that picture"); err.code = "photo/unreadable"; throw err; }
   const { w: w0, h: h0 } = dims(src);
   if (!w0 || !h0) { const err = new Error("Couldn't read that picture"); err.code = "photo/unreadable"; throw err; }
-  const enc = encoder(src);
-  const big = await shrink(w0, h0, enc);
-  const t = fitSize(w0, h0, THUMB_SIDE);
-  const thumb = (await enc(t.w, t.h, THUMB_QUALITY)).dataUrl;
-  if (src.close) src.close();
+  let big, thumb;
+  try {
+    const enc = encoder(src);
+    big = await shrink(w0, h0, enc);
+    const t = fitSize(w0, h0, THUMB_SIDE);
+    thumb = (await enc(t.w, t.h, THUMB_QUALITY)).dataUrl;
+  } finally { if (src.close) src.close(); } // free the full-size picture even if shrinking fails
   const taken = file.lastModified ? new Date(file.lastModified) : new Date();
   const takenAt = Math.abs(Date.now() - taken.getTime()) < 400 * 86400000 ? taken.toISOString() : new Date().toISOString();
   return { b64: stripDataUrl(big.dataUrl), w: big.w, h: big.h, bytes: big.bytes, thumb, takenAt, mime: "image/jpeg", quality: big.quality };

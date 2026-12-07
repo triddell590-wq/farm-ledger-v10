@@ -14,6 +14,7 @@ const S = (name, extra = {}) => async (ctx) => { ensureCss(); const m = await im
 
 const routes = [
   { pattern: /^cow\/(?<id>[^/]+)$/, load: S("cow") },
+  { pattern: /^groups$/, load: S("groups") },
   { pattern: /^fertility\/(?<view>vet|sires|kpis)$/, load: S("fert-more") },
   { pattern: /^milk\/(?<seg>tank|quality|mastitis|cheques)$/, load: S("milk") },
   { pattern: /^paperwork$/, load: S("paperwork") },
@@ -36,20 +37,20 @@ const M = {
     { id: "cows", label: "Cows", icon: "dairy", roles: OPS },
     { id: "fertility", label: "Fertility", icon: "birth", roles: OPS },
     { id: "milk", label: "Milk", icon: "water", roles: OPS },
+    { id: "paperwork", label: "Paperwork", icon: "records", roles: OPS }, // its own tab like beef (Tom, 2 Dec): dosing and registers
     { id: "money", label: "Money", icon: "money", roles: ["accountant"] }, // accountants: cheques and money only (design/12 §15)
     { id: "more", label: "More", icon: "more" },
   ],
   routes,
   async screen(tab, ctx) {
     ensureCss();
-    const name = { milking: "milking", cows: "cows", fertility: "fertility", milk: "milk", money: "money" }[tab] || "milking";
+    const name = { milking: "milking", cows: "cows", fertility: "fertility", milk: "milk", paperwork: "paperwork", money: "money" }[tab] || "milking";
     const m = await import(`./screens/${name}.js`); return m.default({ ...ctx, tabId: tab });
   },
   fab(ctx) { ensureCss(); return import("./quick-add.js").then((m) => m.default(ctx)); },
   async moreRows(ctx) {
     const lid = ctx.ledger.id; const money = canRead(ctx.role, "finance"); const ops = OPS.includes(ctx.role);
     return [
-      ops && { label: "Paperwork and Red Tractor", sub: "Registers, Red Tractor check, slurry, training, disease report", icon: "records", href: `#/l/${lid}/paperwork` },
       money && { label: "Milk money", sub: "Milk cheques, MOPF, what if", icon: "money", href: `#/l/${lid}/money` },
       ops && { label: "Tools", sub: "Dates, cheque check, MOPF, cull ranking, weigh tape…", icon: "grid", href: `#/l/${lid}/tools` },
       ops && { label: "Dairy settings", sub: "Milking times, waiting period, processor, bands, imports", icon: "settings", href: `#/l/${lid}/dairy-settings` },

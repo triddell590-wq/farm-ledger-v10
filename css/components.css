@@ -591,3 +591,57 @@ html{scroll-padding-bottom:calc(var(--kb,0px) + 24px)}
 .fc-prompt{display:flex;flex-direction:column;gap:4px;color:var(--ink);text-decoration:none;position:relative;padding-right:44px}
 .fc-prompt svg{position:absolute;right:16px;top:50%;transform:translateY(-50%);color:var(--grass)}
 .fc-prompt span{color:var(--ink-2)}
+
+/* Feed kit (Tom, 2 Dec): silage pits, feed by group, rations and prices for beef, dairy and sheep.
+   The same rules as beef.css, here so every ledger has them. */
+.num-tile .value.late{color:var(--late-ink)} .num-tile .value.ok{color:var(--ok-ink)} .num-tile .value.due{color:var(--due-ink)}
+.num-tile .sub{font-size:15px;line-height:20px;color:var(--ink-2)}
+.num-tile .sub.late{color:var(--late-ink)} .num-tile .sub.ok{color:var(--ok-ink)}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 16px 6px;font-weight:700}
+.card-head a{font-weight:600;font-size:15px}
+.kv-row{min-height:52px}
+.kv-v{font-weight:700;text-align:right;white-space:nowrap}
+.kv-row .main{flex:1 1 40%;min-width:110px}
+.kv-row .kv-v{flex:0 1 auto;max-width:60%;white-space:normal}
+.kv-v.late{color:var(--late-ink)} .kv-v.due{color:var(--due-ink)} .kv-v.ok{color:var(--ok-ink)}
+.pit{display:grid;gap:2px;background:var(--surface-2);padding:6px;border-radius:var(--r-md);margin-top:8px}
+.pit i{display:block;aspect-ratio:1.6;background:var(--accent);opacity:.75;border-radius:2px}
+.pit i.used{background:var(--ink-3);opacity:.25}
+.tool-answer{font-size:44px;line-height:48px;font-weight:800;letter-spacing:-.02em;margin:4px 0}
+.feed-table .ft-v{flex:none;display:flex;flex-direction:column;align-items:flex-end;text-align:right;margin-left:12px}
+.feed-table .ft-v b{font-size:19px;white-space:nowrap}
+.feed-table .ft-v span{font-size:14px;color:var(--ink-2);white-space:nowrap}
+.feed-table .ft-total{background:color-mix(in srgb,var(--surface) 70%,var(--bg))}
+.feed-table .ft-total .primary{font-weight:700}
+.feed-table button.row[disabled]{cursor:default}
+/* ration form: whole-group amounts with per head and cost worked out (Tom, 10 Nov) */
+.ration-h{font-size:19px;line-height:24px;font-weight:800;margin:20px 4px 8px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.ration-h span{font-size:15px;font-weight:600;color:var(--ink-2)}
+.ration-guide{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.ration-guide .chip{justify-content:flex-start;height:auto;min-height:44px;padding:8px 14px;text-align:left;line-height:20px}
+.ration-form .seg-wrap{margin-bottom:8px}
+.ration-sum{margin-top:16px}
+.ration-sum .rs-head{font-weight:800;font-size:17px;margin-bottom:4px}
+.ration-sum .rs-line{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:6px 0;border-top:1px solid var(--hair)}
+.ration-sum .rs-line b{white-space:nowrap;text-align:right}
+.fc-prices{display:block;width:100%;text-align:left;margin-top:12px;padding-top:4px;padding-bottom:0;color:var(--ink)}
+.fc-prices .mc-line{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:10px 0;border-bottom:1px solid var(--hair)}
+.fc-prices .mc-open{display:flex;align-items:center;justify-content:space-between;min-height:48px;color:var(--grass);font-weight:600}
+.fc-prices[disabled]{opacity:1;cursor:default}
+.feed-kit .pit-card .pit{margin-top:10px}
+/* Herd → Groups: each group with what it eats (Tom, 5 Nov) */
+.grp-feedsum{display:block;color:var(--ink);text-decoration:none;margin-top:4px;padding-top:4px;padding-bottom:0}
+.grp-fs-line{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:10px 0;border-bottom:1px solid var(--hair)}
+.grp-fs-line>b{font-size:20px;white-space:nowrap}
+.grp-fs-open{display:flex;align-items:center;justify-content:space-between;min-height:48px;color:var(--grass);font-weight:600}
+.grp-list{margin-top:16px;display:flex;flex-direction:column;gap:12px}
+.grp-card{padding:0;overflow:hidden}
+.grp-card>.row{border-radius:0}
+.grp-card .grp-feed{width:100%;text-align:left;border-top:1px solid var(--hair);background:none}
+.grp-card .grp-feed .primary{font-weight:600}
+.grp-card .grp-feed[disabled]{cursor:default;opacity:1}
+/* Feed & silage: silage and meal by group, the same layout (Tom, 10 Nov) */
+/* six tabs (dairy, Tom 2 Dec): slightly smaller labels so "Paperwork" fits on a phone */
+.tabbar:has(.tab:nth-of-type(6)) .tab{font-size:11.5px;letter-spacing:-.02em}
+.tabbar:has(.tab:nth-of-type(6)) .tab span{padding:0}
+@media (min-width:1024px){ .side .tabbar:has(.tab:nth-of-type(6)) .tab{font-size:15px;letter-spacing:0} }
