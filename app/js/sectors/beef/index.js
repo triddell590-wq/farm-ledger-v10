@@ -51,7 +51,7 @@ const M = {
     { id: "herd", label: "Herd", icon: "beef", roles: OPS },
     { id: "breeding", label: "Breeding", icon: "birth", roles: OPS, when: beefBreeds },
     { id: "paperwork", label: "Paperwork", icon: "records", roles: OPS },
-    { id: "money", label: "Money", icon: "money", roles: ["accountant"] }, // accountants get money only (design/10 §18)
+    { id: "money", label: "Money", icon: "money", roles: ["owner", "manager", "accountant"] }, // every ledger has it (Tom, 24 Dec); hidden from workers and vets
     { id: "more", label: "More", icon: "more" },
   ],
   routes,
@@ -62,9 +62,8 @@ const M = {
   },
   fab(ctx) { ensureCss(); return import("./quick-add.js").then((m) => m.default(ctx)); },
   async moreRows(ctx) {
-    const lid = ctx.ledger.id; const money = canRead(ctx.role, "finance"); const ops = OPS.includes(ctx.role);
+    const lid = ctx.ledger.id; const ops = OPS.includes(ctx.role);
     return [
-      money && { label: "Money & margins", sub: "This ledger's money, cost per head, scheme payments", icon: "money", href: `#/l/${lid}/money` },
       ops && { label: "Tools", sub: beefBreeds(ctx.ledger) ? "Calving date, dose by weight, max bid, 200-day weight…" : "Finishing date, max bid, dose by weight, meal…", icon: "grid", href: `#/l/${lid}/tools` },
     ].filter(Boolean);
   },

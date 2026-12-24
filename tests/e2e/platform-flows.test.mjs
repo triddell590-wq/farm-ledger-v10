@@ -161,6 +161,7 @@ test("dirty sheet asks before discarding; reduced motion is honoured", async () 
   await p.locator("[data-sheet-cancel]").first().click(); await H.settle(p, 300);
   assert.match(await p.locator(".sheet-title-sm").last().textContent(), /Discard this entry\?/);
   await p.getByRole("button", { name: "Keep editing" }).click(); await H.settle(p, 300);
+  await p.getByLabel("Which part of the farm").selectOption({ label: "Whole farm (shared cost)" });
   await p.locator(".sheet-foot .btn").click(); await H.settle(p, 500);
   assert.match(await p.locator("main, body").first().textContent(), /£12\.50/);
   await p.ctx.close();

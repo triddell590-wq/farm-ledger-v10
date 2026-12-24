@@ -6,7 +6,6 @@ import { ensureCss, cowLabel } from "./ui.js";
 import { dairyAlerts } from "./model/alerts.js";
 import { todayTasks } from "./model/duties.js";
 import { onFarm, groupOf } from "./model/cows.js";
-import { canRead } from "../../core/policy.js";
 import { num } from "../../ui/format.js";
 
 const OPS = ["owner", "manager", "worker", "viewer"];
@@ -38,7 +37,7 @@ const M = {
     { id: "fertility", label: "Fertility", icon: "birth", roles: OPS },
     { id: "milk", label: "Milk", icon: "water", roles: OPS },
     { id: "paperwork", label: "Paperwork", icon: "records", roles: OPS }, // its own tab like beef (Tom, 2 Dec): dosing and registers
-    { id: "money", label: "Money", icon: "money", roles: ["accountant"] }, // accountants: cheques and money only (design/12 §15)
+    { id: "money", label: "Money", icon: "money", roles: ["owner", "manager", "accountant"] }, // every ledger has it (Tom, 24 Dec); hidden from workers and vets
     { id: "more", label: "More", icon: "more" },
   ],
   routes,
@@ -49,9 +48,8 @@ const M = {
   },
   fab(ctx) { ensureCss(); return import("./quick-add.js").then((m) => m.default(ctx)); },
   async moreRows(ctx) {
-    const lid = ctx.ledger.id; const money = canRead(ctx.role, "finance"); const ops = OPS.includes(ctx.role);
+    const lid = ctx.ledger.id; const ops = OPS.includes(ctx.role);
     return [
-      money && { label: "Milk money", sub: "Milk cheques, MOPF, what if", icon: "money", href: `#/l/${lid}/money` },
       ops && { label: "Tools", sub: "Dates, cheque check, MOPF, cull ranking, weigh tape…", icon: "grid", href: `#/l/${lid}/tools` },
       ops && { label: "Dairy settings", sub: "Milking times, waiting period, processor, bands, imports", icon: "settings", href: `#/l/${lid}/dairy-settings` },
     ].filter(Boolean);

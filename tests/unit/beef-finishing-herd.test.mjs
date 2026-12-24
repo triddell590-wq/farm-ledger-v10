@@ -27,7 +27,7 @@ test("which herds breed", () => {
 });
 test("a finishing herd has no Breeding tab; others keep it", () => {
   const ids = (t) => ledgerTabs(ledger(t), beef).map((x) => x.id);
-  assert.deepEqual(ids(["Finishing"]), ["today", "herd", "paperwork", "more"]);
+  assert.deepEqual(ids(["Finishing"]), ["today", "herd", "paperwork", "money", "more"]);
   assert.ok(ids(["Suckler", "Finishing"]).includes("breeding")); assert.ok(ids(null).includes("breeding"));
 });
 test("a finishing herd gets no breeding notices or jobs, but keeps a calf's legal ones", () => {

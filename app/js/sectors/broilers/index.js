@@ -41,7 +41,7 @@ const M = {
     { id: "growth", label: "Growth", icon: "chart", roles: OPS },
     { id: "crops", label: "Crops", icon: "broilers", roles: OPS },
     { id: "paperwork", label: "Paperwork", icon: "records", roles: OPS },
-    { id: "money", label: "Money", icon: "money", roles: ["accountant"] }, // accountants: settlements and energy money only (§18)
+    { id: "money", label: "Money", icon: "money", roles: ["owner", "manager", "accountant"] }, // every ledger has it (Tom, 24 Dec); hidden from workers and vets
     { id: "more", label: "More", icon: "more" },
   ],
   routes,

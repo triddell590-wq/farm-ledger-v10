@@ -1,7 +1,8 @@
 // Where Beef keeps £ (design/01 §15 + §15.2): ONLY in the finance collection, which Workers and
 // Vet/Advisers cannot read. Sale and purchase records keep weights, grade, lot and buyer; the
 // linked finance entry carries the copied lines with prices. Two finance docs are not money
-// entries (kind "prices", skipped by every total): "beef-prices" (today's £/kg dead, meal £/t)
+// entries (kind "prices", skipped by every total): "beef-prices" (today's £/kg dead, meal £/t,
+// mealPrices [{ id, name, perTonne }] for named meals)
 // and "v9-prices" (prices moved out of Tom's v9 animals/purchases by the migration).
 export const MARKET_ID = "beef-prices";
 export const V9_PRICES_ID = "v9-prices";
@@ -26,7 +27,7 @@ export function priceBook(finance = []) {
 }
 
 /** Fields that must never appear on a non-finance record (unit-tested). */
-export const MONEY_KEYS = ["price", "pricePerKg", "total", "cost", "amount", "value", "perKgDead", "pricePerTonne"];
+export const MONEY_KEYS = ["price", "pricePerKg", "total", "cost", "amount", "value", "perKgDead", "pricePerTonne", "perTonne", "mealPrices"];
 export function moneyKeysIn(obj, path = "") {
   const out = [];
   if (Array.isArray(obj)) obj.forEach((x, i) => out.push(...moneyKeysIn(x, `${path}[${i}]`)));

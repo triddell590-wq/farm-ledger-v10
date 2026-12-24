@@ -649,3 +649,10 @@ html{scroll-padding-bottom:calc(var(--kb,0px) + 24px)}
 .tabbar:has(.tab:nth-of-type(6)) .tab{font-size:11.5px;letter-spacing:-.02em}
 .tabbar:has(.tab:nth-of-type(6)) .tab span{padding:0}
 @media (min-width:1024px){ .side .tabbar:has(.tab:nth-of-type(6)) .tab{font-size:15px;letter-spacing:0} }
+/* seven tabs (dairy with Money) */
+.tabbar:has(.tab:nth-of-type(7)) .tab{flex:1 1 auto;font-size:10.5px;letter-spacing:-.03em}
+.tabbar:has(.tab:nth-of-type(7)) .tab span{overflow:visible}
+@media (min-width:1024px){ .side .tabbar:has(.tab:nth-of-type(7)) .tab{font-size:15px;letter-spacing:0;padding:0 10px} }
+/* Money tab: the ledger's money, then the sector's own margins as a second part of the page */
+.money-extra{margin-top:28px;border-top:1px solid var(--hair);padding-top:8px}
+.money-extra .large-title h1{font-size:24px;line-height:30px}

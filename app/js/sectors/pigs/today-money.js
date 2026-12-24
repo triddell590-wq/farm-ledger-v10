@@ -7,7 +7,7 @@ import { moneyFigures } from "./model/money.js";
 
 export function pigsMoneyCard(snap) {
   if (!canRead(snap.role, "finance")) return "";
-  const href = `#/l/${snap.lid}/pigs-money`; const from = addDays(snap.today, -365);
+  const href = `#/l/${snap.lid}/money`; const from = addDays(snap.today, -365);
   const rows = (snap.data.finance || []).filter((f) => !f.deleted && f.date > from);
   const contract = snap.s.contract?.on ? snap.s.contract : null;
   const m = moneyFigures(rows, { contract });

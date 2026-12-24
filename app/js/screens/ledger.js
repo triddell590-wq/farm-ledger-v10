@@ -47,7 +47,7 @@ export default async function ledgerScreen({ params }) {
   // `where` tells the + button which screen it was tapped on (tab id or deeper route).
   const ctx = { ledger, role: ledger.role, params, mod, where: rest || (tab ? tab.id : "") };
   if (tab && tab.id === "more") s = await moreTab(ledger, mod, ctx);
-  else if (tab) s = await mod.screen(tab.id, ctx);
+  else if (tab) { s = await mod.screen(tab.id, ctx); if (tab.id === "money") s = await (await import("../sectors/ledger-money.js")).withLedgerMoney(ledger, s); }
   else {
     const r = (mod.routes || []).find((x) => x.pattern.test(rest));
     if (!r) { go(`/l/${ledger.id}`, { replace: true }); s = await mod.screen(tabs[0].id, ctx); }

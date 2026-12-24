@@ -25,7 +25,7 @@ test("dairy: Paperwork is a tab; Feed and silage has the fodder budget; Cows →
   const { p, lid, errors } = await farm("dairy", seedDairy);
   await H.go(p, `/l/${lid}/milking`);
   const tabs = await p.locator(".tabbar .tab").allTextContents();
-  assert.deepEqual(tabs.map((t) => t.trim()), ["Milking", "Cows", "Fertility", "Milk", "Paperwork", "More"]);
+  assert.deepEqual(tabs.map((t) => t.trim()), ["Milking", "Cows", "Fertility", "Milk", "Paperwork", "Money", "More"]);
   await H.go(p, `/l/${lid}/paperwork`); assert.match(await text(p), /Medicine/);
   assert.equal(await p.locator(".screen:last-child .back-link").count(), 0, "a tab has no back link");
   await H.go(p, `/l/${lid}/groups`); assert.match(await text(p), /Milking/);

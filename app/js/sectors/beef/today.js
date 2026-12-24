@@ -25,7 +25,7 @@ import { breedingFemales, dueInfo, scStatus, notSeenBulling, replacementHeifers,
 import { deadlineAnimals, finishingFacts } from "./model/finishing.js";
 import { beefAlerts, todayTasks, weekTasks, tbNext } from "./model/duties.js";
 import { mealToday } from "./model/feed.js";
-import { costsFor, costTodayCard } from "./feed-cards.js";
+import { costsFor, costTodayCard, beefMeals } from "./feed-cards.js";
 import { tickGenerated } from "./actions.js";
 import { beefBanner } from "./model/region.js";
 
@@ -167,13 +167,13 @@ function seasonBlock(mode, snap, money) {
   }
   // winter feeding
   const sil = snap.silage; const meal = mealToday(data.feedGroups, data.feedAdjust, data, today);
-  const price = +s.meal.pricePerTonne || null; const tb = tbNext(snap.c);
+  const mealCost = beefMeals(snap).cost(meal.byMeal); const tb = tbNext(snap.c);
   const fort = data.medicines.filter((m) => !m.notUsed && m.date >= addDays(today, -14));
   const reasons = {}; fort.forEach((m) => { if (m.reason) reasons[m.reason] = (reasons[m.reason] || 0) + 1; });
   const topR = Object.entries(reasons).sort((a, b) => b[1] - a[1])[0];
   return html`<a class="num-tile hero" href="${L("feed")}"><span class="label">Silage</span>
       ${sil && sil.runOut ? html`<span class="value">Lasts until ${listDate(sil.runOut).slice(4)}</span>${sil.short != null ? html`<span class="sub ${sil.short > 0 ? "late" : "ok"}">${sil.short > 0 ? `${sil.short} days short of turnout` : `${-sil.short} days spare before turnout`}</span>` : html`<span class="sub">Add a turnout date to see if it'll last</span>`}` : html`<span class="value" style="font-size:24px">No silage recorded</span><span class="sub">Measure your pit to see how long it'll last</span>`}</a>
-    ${numTile({ label: "Meal today", value: `${num(meal.kg)} kg`, delta: money && price ? moneyText((meal.kg / 1000) * price) : `${meal.rows.length} feed group${meal.rows.length === 1 ? "" : "s"}`, href: L("feed") })}
+    ${numTile({ label: "Meal today", value: `${num(meal.kg)} kg`, delta: money && mealCost.total && !mealCost.unpriced.length ? moneyText(mealCost.total) : `${meal.rows.length} feed group${meal.rows.length === 1 ? "" : "s"}`, href: L("feed") })}
     ${numTile({ label: "TB test", value: tb ? (daysBetween(today, tb) >= 0 ? `in ${daysBetween(today, tb)} d` : "Overdue") : "—", delta: tb ? listDate(tb) : "Add your last test", href: L("paperwork/tb"), tone: tb && daysBetween(today, tb) < 0 ? "late" : "" })}
     ${numTile({ hero: true, label: "Treatments this fortnight", value: num(fort.length), delta: topR ? `${topR[1]} ${topR[0].toLowerCase()}` : "None recorded", href: L("paperwork/medicine") })}`;
 }

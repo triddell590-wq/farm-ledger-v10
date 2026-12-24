@@ -118,7 +118,7 @@ test("Hens: add a second lot of hens", async () => {
 test("Money tab: eggs sold, cost a dozen, profit; last month too", async () => {
   await H.go(p, `/l/${lid}/money`); let t = await text();
   assert.match(t, /Eggs sold/); assert.match(t, /Cost a dozen/); assert.match(t, /Price a dozen/); assert.match(t, /Profit/); assert.match(t, /Owed to you/);
-  await p.locator('.screen:last-child [data-value="last"]').click(); await H.settle(p, 400);
+  await p.locator('.screen:last-child .money-extra [data-value="last"]').click(); await H.settle(p, 400);
   assert.match(await text(), /Last month/);
   assert.deepEqual(errors, []);
 });
