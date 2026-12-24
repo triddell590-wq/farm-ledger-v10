@@ -35,7 +35,7 @@ function paint(snap, isTab) {
   const waiting = ops && money ? ix.crops.filter((c) => c.clearedDate && !settles.some((f) => f.cropId === c.id)).slice(-4) : [];
   const energy = ops && money ? ix.crops.filter((c) => c.clearedDate).slice(-6).map((c) => { const r = cropResults(ix, c); const cost = energyCost(energyUse(ix.energy.get(c.id), s), prices, r.sold || +c.placed, r.kg); return { c, cost }; }).filter((x) => x.cost) : [];
   return html`<div>${isTab ? "" : backLink(L("more"), "More")}
-    ${largeTitle(isTab ? "Money" : money ? "Contract and payment" : "Processor", ops ? [s.processor || "Add your processor", s.processorPlant].filter(Boolean).join(" · ") : "Crop payments and energy")}
+    ${largeTitle(isTab ? "Crop payments" : money ? "Contract and payment" : "Processor", ops ? [s.processor || "Add your processor", s.processorPlant].filter(Boolean).join(" · ") : "Crop payments and energy")}
     ${ops ? html`<div class="section">${groupLabel("Contract")}${kvRows([
       ["Processor", s.processor || "—"], s.processorPlant ? ["Plant", s.processorPlant] : null,
       ["Started", s.contractStart ? d2(s.contractStart) + " " + s.contractStart.slice(0, 4) : "—"],

@@ -39,7 +39,7 @@ const M = {
     { id: "mobs", label: "Mobs", icon: "people", roles: OPS },
     { id: "year", label: "Sheep year", icon: "today", roles: OPS },
     { id: "paperwork", label: "Paperwork", icon: "document", roles: OPS },
-    { id: "money", label: "Money", icon: "money", roles: ["accountant"] }, // accountants: money only (§16)
+    { id: "money", label: "Money", icon: "money", roles: ["owner", "manager", "accountant"] }, // every ledger has it (Tom, 24 Dec); hidden from workers and vets
     { id: "more", label: "More", icon: "more" },
   ],
   routes,
@@ -50,9 +50,8 @@ const M = {
   },
   fab(ctx) { ensureCss(); return import("./quick-add.js").then((m) => m.default(ctx)); },
   async moreRows(ctx) {
-    const lid = ctx.ledger.id; const money = canRead(ctx.role, "finance"); const ops = OPS.includes(ctx.role);
+    const lid = ctx.ledger.id; const ops = OPS.includes(ctx.role);
     return [
-      money && { label: "Money per ewe", sub: "Gross margin, price per lamb, cost per kg", icon: "money", href: `#/l/${lid}/money` },
       ops && { label: "Tools", sub: "Lambing dates, meal planner, dose, draft value…", icon: "grid", href: `#/l/${lid}/tools` },
       // like Dairy, Pigs, Layers and Broilers (review B #28)
       ["owner", "manager"].includes(ctx.role) && { label: "Sheep settings", sub: "Rams in, raddle colours, draft weight, FEC threshold", icon: "settings", href: `#/l/${lid}/targets` },

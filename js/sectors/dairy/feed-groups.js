@@ -8,7 +8,8 @@ import { vatOf } from "../../services/vat.js";
 import { setMeta } from "../../services/records.js";
 import { mealToday, feedEaten, silageStock, pitGeom, silageList } from "../beef/model/feed.js";
 import { groupCosts, feedCheck } from "../beef/model/feed-costs.js";
-import { feedPricesOf, feedFor } from "../feed-kit.js";
+import { mealFedCost } from "../beef/feed-cards.js";
+import { feedPricesOf, patchFeedPrices, feedFor } from "../feed-kit.js";
 import { onFarm, groupOf, GROUP_NAMES } from "./model/cows.js";
 
 export const FEED_GROUPS = ["milking", "dry", "heifer", "calf", "bull"];
@@ -40,13 +41,13 @@ export function dairyFeed(snap) {
   const stock = silageList(sil).length || (sil.bales || []).length ? silageStock(sil, { feedGroups, adjust: data.feedAdjust || [], data, today, opts }) : null;
   const day = mealToday(feedGroups, data.feedAdjust || [], data, today, blockKg, opts);
   const winter = feedEaten(feedGroups, data.feedAdjust || [], data, winterStart(today), today, blockKg, opts);
-  const prices = money ? feedPricesOf(data.finance) : { meal: null, silage: null };
+  const prices = feedPricesOf(money ? data.finance : [], feedGroups);
   const milk = money ? milkPerCowDay(data.finance) : null;
-  const costs = money ? groupCosts({ feedGroups, adjust: data.feedAdjust || [], data, ix: null, today, blockKg, mealPrice: +prices.meal || 0, silagePrice: +prices.silage || 0,
+  const costs = money ? groupCosts({ feedGroups, adjust: data.feedAdjust || [], data, ix: null, today, blockKg, meals: prices.meals, silagePrice: +prices.silage || 0,
     headsOf, membersOf: (g) => members[key(g)] || [], outputOf: (g) => (key(g) === "milking" ? milk || { value: null } : null) }) : null;
-  const check = costs ? feedCheck(data.finance, { from: costs.from, today, mealFedKg: costs.meal, mealPrice: +prices.meal || 0 }, (e) => vatOf(e).net) : null;
+  const check = costs ? feedCheck(data.finance, { from: costs.from, today, mealFedCost: mealFedCost(costs) }, (e) => vatOf(e).net) : null;
   if (costs) Object.assign(costs, { check, byGroup: new Map(costs.rows.map((r) => [r.group.id, r])), valuePerKgLive: 0 });
-  const k = { lid, today, silage: sil, saveSilage: (c) => setMeta(lid, "silage", c), canSil: canWriteMeta(role, "silage"), canFeed: canWrite(role, "feedGroups"), money, canPrices: money && canWrite(role, "finance") };
+  const k = { lid, today, silage: sil, saveSilage: (c) => setMeta(lid, "silage", c), canSil: canWriteMeta(role, "silage"), canFeed: canWrite(role, "feedGroups"), money, canPrices: money && canWrite(role, "finance"), savePrices: (c) => patchFeedPrices(lid, data.finance, c) };
   const groups = FEED_GROUPS.filter((g) => counts[g] || feedFor(feedGroups, `dairy:${g}`)).map((g) => ({ key: g, id: `dairy:${g}`, name: GROUP_NAMES[g], heads: counts[g] || 0, fg: feedFor(feedGroups, `dairy:${g}`) }));
   return { k, counts, feedGroups, stock, day, winter, prices, costs, groups, blockKg, rowOf: new Map(day.rows.map((r) => [r.group.id, r])) };
 }

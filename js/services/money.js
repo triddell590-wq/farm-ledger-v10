@@ -1,9 +1,9 @@
 // Money entries: ledgers/{lid}/finance/{id} = { kind: 'revenue'|'expense', category, amount (£),
 // date 'YYYY-MM-DD', note, vat?, lines?, source?, split? } — v9's shape, so Tom's records move as-is.
 // Where an entry lives (Builder decision, see ARCHITECTURE.md §3): in the ledger it belongs to;
-// "Whole farm" entries (rates, insurance, shared diesel) in the farm space. A whole-farm entry
-// may carry split: [{ ledgerId, pct }] and then shows pro-rata in each ledger's Money tab.
-import { listRecords, getRecord, addRecord, updateRecord } from "./records.js";
+// "Whole farm" entries (rates, insurance, shared diesel) in the farm space. Overview → Money adds
+// them all up; each ledger's Money tab shows its own (sectors/ledger-money.js).
+import { listRecords, watchRecords, getRecord, addRecord, updateRecord } from "./records.js";
 import { canRead } from "../core/policy.js";
 import { farmSpace } from "./ledger-data.js";
 import { VAT_SETTINGS_ID, vatPeriods, vatReturn } from "./vat.js";
@@ -40,6 +40,17 @@ export async function moneyFor(ledgers, [from, to]) {
   }
   rows.sort((a, b) => String(b.date).localeCompare(String(a.date)));
   return { rows, byLedger: [...byLedger.values()], byCat: [...byCat.entries()].sort((a, b) => b[1] - a[1]), totalIn, totalOut };
+}
+
+/** Call `cb` (once for a burst of changes) whenever money in any of these ledgers changes, on this
+ *  phone or someone else's. Returns stop(). */
+export function watchMoney(ledgers, cb) {
+  let t = null; const first = new Set();
+  const subs = ledgers.filter((l) => canRead(l.role, "finance")).map((l) => watchRecords(l.id, "finance", {}, () => {
+    if (!first.has(l.id)) { first.add(l.id); return; } // the list as it already stands
+    clearTimeout(t); t = setTimeout(cb, 60);
+  }, () => {}));
+  return () => { clearTimeout(t); subs.forEach((u) => typeof u === "function" && u()); };
 }
 
 // The farm's VAT set-up, shared by everyone who sees the money (so it lives in the farm space's

@@ -13,14 +13,19 @@ import { photoStrip } from "./photo-strip.js";
 import { isThisRight } from "./sanity.js";
 import { checkMoney, checkDate } from "../core/sanity.js";
 
-export function openMoneySheet(ledger, existing = null, { onSaved } = {}) {
+/** choose: ledgers to pick from (the overview) — the farmer says which one the entry belongs to, so
+ *  it lands in that ledger's Money tab as well; `ledger` is then only a starting point. */
+export function openMoneySheet(ledger, existing = null, { onSaved, choose = null } = {}) {
+  const pick = !existing && choose && choose.length > 1 ? choose : null; if (!existing && choose?.length === 1) ledger = choose[0];
+  const placeName = (l) => (l.type === "farm" ? "Whole farm (shared cost)" : l.name);
   const r = existing || { kind: "expense", date: todayStr(), category: "Feed", amount: "", note: "" };
   // VAT (Tom, 3 Nov): the rate follows the category until the farmer picks one; older "No VAT" entries show as 0%
   const rateNow = r.vatRate ?? (r.vat === "none" ? 0 : usualRate(r.kind, r.category)); let ratePicked = r.vatRate != null;
   const cats = (k) => (k === "revenue" ? REVENUE_CATEGORIES : EXPENSE_CATEGORIES).map((c) => ({ value: c, label: c }));
   const body = el(html`<form novalidate>
     ${segmented("kind", [{ value: "expense", label: "Money out" }, { value: "revenue", label: "Money in" }], r.kind)}
-    <div class="form-group" style="margin-top:16px">
+    ${pick ? html`<div class="form-group" style="margin-top:16px">${selectField({ name: "ledgerId", label: "Which part of the farm", value: "", options: [{ value: "", label: "Choose…" }, ...pick.map((l) => ({ value: l.id, label: placeName(l) }))] })}</div>` : ""}
+    <div class="form-group" style="margin-top:16px" data-main>
       ${textField({ name: "amount", label: "Amount (£)", value: r.amount, inputmode: "decimal", placeholder: "e.g. 120.00", autofocus: !existing })}
       <div data-cat>${selectField({ name: "category", label: "Category", value: r.category, options: cats(r.kind) })}</div>
       ${textField({ name: "date", label: "Date", type: "date", value: r.date })}
@@ -40,15 +45,16 @@ export function openMoneySheet(ledger, existing = null, { onSaved } = {}) {
   // Receipts, invoices, statements: money photos — seen only by owner, manager and accountant.
   const label = (v) => `Money · ${v.category || ""}${v.note ? " · " + v.note : ""}`;
   const strip = photoStrip({ lid: ledger.id, role: ledger.role, parent: { coll: "finance", id: existing?.id, label: label(r) }, title: "Receipt or invoice photos" });
-  body.querySelector(".form-group").after(strip.node);
+  body.querySelector("[data-main]").after(strip.node);
   const btn = el(html`<button type="button" class="btn">Save</button>`);
   const f = wireForm(body); const start = JSON.stringify(f.values());
-  const missing = () => { const v = f.values(); const a = parseFloat(String(v.amount).replace(/[£,]/g, "")); if (!(a > 0)) return "Add the amount to save"; if (!v.date) return "Add the date to save"; return null; };
+  const missing = () => { const v = f.values(); const a = parseFloat(String(v.amount).replace(/[£,]/g, "")); if (!(a > 0)) return "Add the amount to save"; if (!v.date) return "Add the date to save"; if (pick && !v.ledgerId) return "Choose which part of the farm"; return null; };
   const vatLine = () => { const v = f.values(); const a = parseFloat(String(v.amount).replace(/[£,]/g, "")); const x = vatOf({ kind: v.kind, category: v.category, amount: a > 0 ? a : 0, vat: v.vat, vatRate: v.vatRate, eu: v.eu });
     body.querySelector("[data-vatline]").textContent = !(a > 0) ? "" : x.vat ? `Net ${moneyText(x.net, true)} · VAT ${moneyText(x.vat, true)} · Total ${moneyText(x.gross, true)}` : v.eu && v.kind === "expense" && Number(v.vatRate) ? "No VAT on the invoice: the VAT return adds it in boxes 2 and 4" : "No VAT on this"; };
   const setRate = (k, c) => body.querySelector("[data-rate] select").value = String(usualRate(k, c));
   vatSettings(ledger).then((s) => { if (s.registered === "no") { body.querySelector("[data-vatbox]").hidden = true; body.querySelector("[data-vatline]").hidden = true; } }).catch(() => {});
   f.onChange((name) => {
+    if (name === "ledgerId") { const l = pick.find((x) => x.id === f.values().ledgerId); if (l) { ledger = l; strip.setLid?.(l.id); } }
     if (name === "vatRate") ratePicked = true;
     if (name === "category" && !ratePicked) setRate(f.values().kind, f.values().category);
     if (name === "kind") { const k = f.values().kind; body.querySelector("[data-exp]").hidden = k === "revenue"; body.querySelector("[data-cat]").replaceChildren(el(selectField({ name: "category", label: "Category", value: k === "revenue" ? "Livestock Sales" : "Feed", options: cats(k) }))); if (!ratePicked) setRate(k, f.values().category); }
@@ -68,7 +74,7 @@ export function openMoneySheet(ledger, existing = null, { onSaved } = {}) {
     Object.assign(data, vatFields({ ...data, vatRate: /^\d+$/.test(v.vatRate) ? +v.vatRate : v.vatRate }));
     if (existing) updateRecord(ledger.id, "finance", existing, data); else strip.commit(addRecord(ledger.id, "finance", data), label(data));
     sh.close(true, { force: true });
-    toast(`${data.kind === "revenue" ? "Money in" : "Money out"} ${moneyText(data.amount, true)} saved`);
+    toast(`${data.kind === "revenue" ? "Money in" : "Money out"} ${moneyText(data.amount, true)} saved${pick ? ` to ${ledger.type === "farm" ? "the whole farm" : ledger.name}` : ""}`);
     onSaved && onSaved();
   };
   const del = body.querySelector("[data-del]");

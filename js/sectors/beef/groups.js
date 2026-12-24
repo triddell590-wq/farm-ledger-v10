@@ -12,17 +12,12 @@ import { liveSnap } from "./data.js";
 import { onFarm, CLASS_NAMES } from "./model/animals.js";
 import { feedForGroup, rationOn, mealToday, pitGeom, silageList } from "./model/feed.js";
 import { costsFor, groupCostLine } from "./feed-cards.js";
+import { rationLines as kitLines } from "../feed-kit.js";
 
 const plural = (n, one, many) => `${num(n)} ${n === 1 ? one : many}`;
 const kgT = (v) => `${num(v, v < 10 ? 1 : 0)} kg`;
 /** Group line (Tom, 10 Nov): what the whole group gets a day, then what each head gets. */
-export function rationLines(row) {
-  if (!row || !row.ration) return null;
-  const blocksOnly = row.blocks && !row.silage;
-  const group = [row.meal ? `${kgT(row.meal)} meal` : "", blocksOnly ? `${num(row.blocks, 1)} silage block${row.blocks === 1 ? "" : "s"}` : row.silage ? `${kgT(row.silage)} silage` : ""].filter(Boolean);
-  const head = [row.meal ? `${kgT(row.perHead)} meal` : "", row.silage ? `${kgT(row.silageHead)} silage` : ""].filter(Boolean);
-  return { group: group.length ? `${group.join(" + ")} a day` : "No meal or silage", head: row.heads ? (head.length ? `${head.join(" + ")} a head` : "") : "No cattle in the group" };
-}
+export const rationLines = (row) => kitLines(row, "No cattle in the group");
 
 export default async function groups(ctx) {
   const body = el(html`<div class="beef-page"></div>`);

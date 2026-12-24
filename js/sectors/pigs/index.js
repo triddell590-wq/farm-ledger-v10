@@ -12,7 +12,6 @@ import { pigSettings, tabSetFor } from "./model/settings.js";
 import { weekLabel } from "./model/weeks.js";
 import { roomFacts } from "./model/facts.js";
 import { moreState } from "./model/more.js";
-import { canRead } from "../../core/policy.js";
 import { session } from "../../services/session.js";
 
 const OPS = ["owner", "manager", "worker", "viewer"];
@@ -59,7 +58,7 @@ const M = {
   get tabs() {
     return [
       ...TABSETS[currentSet()].map(([id, label, icon]) => ({ id, label, icon, roles: OPS })),
-      { id: "money", label: "Money", icon: "money", roles: ["accountant"] }, // accountants: money only (design/13 §16)
+      { id: "money", label: "Money", icon: "money", roles: ["owner", "manager", "accountant"] }, // every ledger has it (Tom, 24 Dec); hidden from workers and vets
       { id: "more", label: "More", icon: "more" },
     ];
   },
@@ -71,13 +70,12 @@ const M = {
   },
   fab(ctx) { ensureCss(); return import("./quick-add.js").then((m) => m.default(ctx)); },
   async moreRows(ctx) {
-    const lid = ctx.ledger.id; const money = canRead(ctx.role, "finance"); const ops = OPS.includes(ctx.role);
+    const lid = ctx.ledger.id; const ops = OPS.includes(ctx.role);
     const set = currentSet(); const L = (h) => `#/l/${lid}/${h}`;
     let st = {};
     if (ops) { try { st = moreState(await loadPigs(ctx.ledger)); } catch (e) { st = {}; } }
     return [
       ops && set === "breeding" && { label: "Paperwork and Red Tractor", sub: "Registers, visitors, alarm tests, vet visits, eMB, disease report", icon: "records", href: L("pigs-paperwork") },
-      money && { label: "Money per pig", sub: "Feed cost per kg gain, margin per pig", icon: "money", href: L("pigs-money") },
       ops && { label: "Tools", sub: "Space per pen, farrowing planner, feed bins…", icon: "scale", href: L("tools") },
       ops && { label: "Pig settings and targets", sub: st.system || "System, batch interval, lactation, weights, contract, rooms", icon: "settings", href: L("pigs-settings") },
     ].filter(Boolean);
