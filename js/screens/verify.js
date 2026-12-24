@@ -2,10 +2,10 @@
 import { html, raw } from "../core/html.js";
 import { el } from "../ui/dom.js";
 import { icon } from "../ui/icons.js";
-import { openSheet } from "../ui/sheet.js";
+import { openSheet, sheetDepth } from "../ui/sheet.js";
 import { textField, wireForm, guardButton, fieldError, EMAIL_RE } from "../ui/form.js";
 import { auth } from "../core/auth.js";
-import { go } from "../core/router.js";
+import { currentPath, refresh } from "../core/router.js";
 import { toast } from "../ui/toast.js";
 import { RESEND_WAIT_S } from "../config.js";
 import { makeScreen } from "./common.js";
@@ -13,6 +13,25 @@ import { makeScreen } from "./common.js";
 let lastSent = Date.now();
 export function resendWaitLeft() { return Math.max(0, RESEND_WAIT_S - Math.floor((Date.now() - lastSent) / 1000)); }
 export async function resendVerification() { await auth.sendVerification(); lastSent = Date.now(); }
+
+// Firebase only tells the phone the email is confirmed when it is asked again. The link opens
+// in the mail app or Safari, so ask each time the person comes back to Farm Ledger.
+let asking = false;
+export async function checkConfirmed() {
+  if (asking || !auth.user || auth.user.emailVerified || !navigator.onLine) return;
+  asking = true;
+  try {
+    const u = await auth.reload();
+    if (!u || !u.emailVerified) return;
+    toast("Your email is confirmed.");
+    // redraw only screens that show the notice and hold no half-typed form
+    if (!sheetDepth() && ["/farm/today", "/settings", "/settings/data"].includes(currentPath().split("?")[0])) refresh();
+  } catch (e) { console.warn("email check", e); } finally { asking = false; }
+}
+export function watchConfirmed() {
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkConfirmed(); });
+  addEventListener("focus", checkConfirmed); addEventListener("online", checkConfirmed);
+}
 
 export default async function verify() {
   const u = auth.user;
