@@ -1,0 +1,60 @@
+// Sheep → Mobs → Feeding (Tom, 2 Dec): what each mob eats, entered for the whole mob a day, with
+// cost a head and — for lambs — margin over feed. The same as beef's Groups and Feed & silage.
+import { viewPills } from "../../ui/view-pills.js";
+import { html, raw } from "../../core/html.js";
+import { el } from "../../ui/dom.js";
+import { icon } from "../../ui/icons.js";
+import { num } from "../../ui/format.js";
+import { largeTitle, emptyState, groupLabel } from "../../screens/common.js";
+import { liveScreen } from "./screen.js";
+import { sheepFeed, LAMB_GAIN } from "./feed-groups.js";
+import { feedTable, pricesCard, pricesSheet, rationSheet, rationLines, saveGroupFeed, stopGroupFeed, saveFeedPrices } from "../feed-kit.js";
+import { costSection, groupCostLine } from "../beef/feed-cards.js";
+
+const kgT = (v) => (v >= 1000 ? `${num(v / 1000, 2)} t` : `${num(v, v < 10 ? 1 : 0)} kg`);
+const p2 = (v) => `${v < 0 ? "−" : ""}£${Math.abs(v).toFixed(2)}`;
+
+/** One line under a mob on the Mobs list: what it's fed. */
+export function mobFeedLine(snap, m) {
+  const fg = (snap.data.feedGroups || []).find((f) => !f.deleted && f.groupId === `sheep:${m.id}`); if (!fg) return null;
+  const r = (fg.rations || []).filter((x) => x.from <= snap.today).sort((a, b) => b.from.localeCompare(a.from))[0]; if (!r) return null;
+  const meal = r.mealGroup ?? (+r.meal || 0) * (snap.counts.get(m.id) || 0); const sil = r.silageGroup ?? (+r.silage || 0) * (snap.counts.get(m.id) || 0);
+  return `Fed ${[+meal ? `${kgT(+meal)} meal` : "", +sil ? `${kgT(+sil)} silage` : ""].filter(Boolean).join(" + ") || "nothing"} a day`;
+}
+
+export function openMobFeed(snap, f, g) {
+  rationSheet(f.k, { title: `${g.name}: feed`, groupName: g.name, heads: g.heads, fg: g.fg, prices: f.prices, money: f.k.money, blockKg: 0,
+    gain: g.growing ? { target: LAMB_GAIN, valueKg: f.valueKg } : null,
+    note: `Feeds every sheep in ${g.name} — ${g.heads === 1 ? "1 head" : `${num(g.heads)} head`} now. The count follows lambing, sales, deaths and moves.`,
+    save: (rec) => saveGroupFeed(snap.lid, f.feedGroups, { groupId: g.id, name: g.name }, rec), remove: () => stopGroupFeed(snap.lid, f.feedGroups, g.id) });
+}
+
+export default async function feeding(ctx) {
+  let f = null;
+  return liveScreen(ctx, { title: "Feeding", tab: "mobs", depth: 0, paint: (snap) => {
+    f = sheepFeed(snap); const k = f.costs; const lid = snap.lid;
+    return html`<div class="feed-kit">${largeTitle("Feeding", "What each mob eats, its cost a head and the margin")}${viewPills(lid, [["mobs", "Mobs"], ["feeding", "Feeding"], ["worms", "Worm & fluke"]], "feeding", "Mob views")}
+      ${f.groups.length ? html`<div class="card pad grp-feedsum">
+          <span class="grp-fs-line"><span>Meal a day</span><b>${kgT(f.day.kg)}</b></span>
+          ${f.day.silage ? html`<span class="grp-fs-line"><span>Silage a day</span><b>${kgT(f.day.silage)}</b></span>` : ""}
+          ${k && k.priced && k.rows.length ? html`<span class="grp-fs-line"><span>Feed cost</span><b>${p2(k.dayCost)} a day</b></span>
+            ${k.marginDay != null ? html`<span class="grp-fs-line"><span>Margin over feed (lambs, est.)</span><b class="${k.marginDay >= 0 ? "ok-ink" : "late-ink"}">${p2(k.marginDay)} a day</b></span>` : ""}` : ""}</div>
+        <div class="grp-list">${f.groups.map((g) => { const L = g.fg ? rationLines(f.rowOf.get(g.fg.id)) : null; const c = g.fg && k ? k.byGroup.get(g.fg.id) : null;
+          return html`<div class="card grp-card">
+            <div class="row"><a class="main" href="#/l/${lid}/mob/${g.mob.id}"><span class="primary">${g.name}</span><span class="secondary">${num(g.heads)} head</span></a></div>
+            <button type="button" class="row grp-feed" data-mobfeed="${g.mob.id}" ${f.k.canFeed ? "" : "disabled"}><span class="tile neutral">${raw(icon("feed"))}</span><span class="main">
+              <span class="primary">${L ? L.group : "Feed not set"}</span>
+              <span class="secondary">${L ? L.head : f.k.canFeed ? "Tap to set what this mob eats" : "Nobody has set this mob's feed"}</span>
+              ${c && k.priced ? html`<span class="secondary grp-cost">${groupCostLine(c)}</span>` : ""}</span>${f.k.canFeed ? html`<span class="chev">${raw(icon("chevron"))}</span>` : ""}</button></div>`; })}</div>
+        ${feedTable(f.day, f.winter, "silage", { canFeed: f.k.canFeed, where: "above" })}
+        ${feedTable(f.day, f.winter, "meal", { price: f.k.money ? +f.prices.meal || 0 : 0, canFeed: f.k.canFeed, where: "above" })}
+        ${f.k.money ? html`<div class="section">${groupLabel("Prices")}${pricesCard(f.k, f.prices, { valueLabel: "Lamb price", valueText: +f.prices.lambPpk ? `${num(+f.prices.lambPpk)}p a kg dead` : "" })}</div>` : ""}
+        ${f.k.money ? costSection(snap, k, { lid, groupsHref: `#/l/${lid}/feeding`, setWhere: "Mobs → Feeding" }) : ""}`
+        : emptyState({ sector: "sheep", title: "No mobs yet", body: "Add your mobs first, then set what each one eats." })}</div>`;
+  }, after: (node, snap) => {
+    node.querySelectorAll("[data-mobfeed]").forEach((b) => (b.onclick = () => { const g = f.groups.find((x) => x.mob.id === b.dataset.mobfeed); if (g && f.k.canFeed) openMobFeed(snap, f, g); }));
+    node.querySelectorAll("[data-fg]").forEach((b) => (b.onclick = () => { const fg = f.feedGroups.find((x) => x.id === b.dataset.fg); const g = fg && f.groups.find((x) => x.id === fg.groupId); if (g && f.k.canFeed) openMobFeed(snap, f, g); }));
+    node.querySelector("[data-prices]")?.addEventListener("click", () => f.k.canPrices && pricesSheet(f.prices, (v) => saveFeedPrices(snap.lid, snap.data.finance, v), {
+      extra: [{ name: "lambPpk", label: "Lamb price (pence a kg dead)", value: f.prices.lambPpk ?? "", hint: "The lamb price is only used for the lambs' margin over feed: their gain × the price × 46% kill-out." }] }));
+  } });
+}
