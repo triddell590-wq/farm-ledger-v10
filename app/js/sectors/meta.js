@@ -13,7 +13,7 @@ import { SECTOR_NAMES, OLD_DEFAULT_NAMES } from "../core/policy.js";
 // Farmer words for each ledger type (review A #42). noun: "herd"/"flock" in "People on this herd";
 // settings: the More row for the ledger's own settings; start: the empty-home card (A #19, B #6).
 export const WORDS = {
-  beef: { noun: "herd", settings: "Herd settings", start: "Add your herd", startBody: "Import your herd list from NIFAIS (a CSV), or add one animal to start." },
+  beef: { noun: "herd", settings: "Herd settings", start: "Add your herd", startBody: "Take a photo of each page of your NIFAIS herd list, or add one animal to start." },
   sheep: { noun: "flock", settings: "Flock settings", start: "Add your flock", startBody: "Add your first mob of ewes — a count is enough. Tags come later at tagging or move-off." },
   dairy: { noun: "herd", settings: "Herd settings", start: "Add your herd", startBody: "Import your herd list (NIFAIS or milk recording CSV), or add one cow to start." },
   pigs: { noun: "herd", settings: "Herd settings", start: "Add your pigs", startBody: "Add your rooms and sows, or a batch of growing pigs, to start." },
@@ -79,7 +79,7 @@ export const SETUP_FIELDS = {
 };
 // A line under a sector's setup fields saying where its animals come from.
 export const SETUP_NOTES = {
-  beef: "Your cattle come from your herd list — import it from NIFAIS (a CSV) on the Beef herd's home screen, or add them one by one.",
+  beef: "Your cattle come from your herd list — take photos of the NIFAIS printout on the Beef herd's home screen, or add them one by one.",
   dairy: "Your cows come from your herd list — import it from NIFAIS or milk recording (a CSV) on the Dairy herd's home screen.",
   layers: "We'll set up your hens from the number you give. Then it's one egg count a day.",
   broilers: "We'll set up each house. You start a crop when the chicks arrive.",

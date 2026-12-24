@@ -76,7 +76,7 @@ test("onboarding uses its numbers: a hen house with the hens, broiler houses; be
   // empty homes: one start card, no zero tiles (A #19, B #6)
   await H.go(p, `/l/${L.beef}`); await H.settle(p, 500);
   assert.equal(await p.locator("[data-start-home=beef]").count(), 1);
-  assert.match(await p.locator(".start-card").textContent(), /Import your herd list/);
+  assert.match(await p.locator(".start-card").textContent(), /Read your herd list/);
   assert.equal(await p.locator(".num-tile, .tile-row, .herd-strip").count(), 0);
   await H.go(p, `/l/${L.dairy}`); await H.settle(p, 500);
   assert.equal(await p.locator("[data-start-home=dairy]").count(), 1);

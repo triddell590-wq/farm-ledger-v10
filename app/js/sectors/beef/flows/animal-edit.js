@@ -11,9 +11,7 @@ import { canWrite } from "../../../core/policy.js";
 import { entrySheet, opt } from "./common.js";
 import { addAnimal, updateAnimal, recordRetag, softDelete } from "../actions.js";
 import { parseTag, normTag, DAERA_BREEDS, DAERA_COLOURS, breedCode, breedName, colourName, colourCode } from "../model/tags.js";
-import { parseHerdList } from "../model/docket.js";
 import { kvRows, animalLabel } from "../ui.js";
-import { readTextSheet } from "./read-text.js";
 import { bvdWord } from "../animal.js";
 import { nifaisDays } from "../model/duties.js";
 
@@ -22,6 +20,7 @@ const colourOpts = [{ value: "", label: "Choose" }, ...DAERA_COLOURS.map(([c, n]
 const sexOpts = opt([["", "Choose"], ["Cow"], ["Heifer"], ["Steer"], ["Bull"]]);
 export const BVD_OPTS = opt([["", "No result yet"], ["BVDN", "Negative (BVDN)"], ["INDNEG", "Indirect negative"], ["BVDU", "Untested"], ["BVDI", "Inconclusive"], ["BVDP", "Positive (BVDP)"]]);
 
+const fqasWord = (n) => (n.fqas === "Y" ? "Yes" : n.fqas === "N" ? "No" : `${n.fqas} days to go on ${shortDate(n.listDate)}`);
 function tagProblem(snap, t, selfId) {
   if (!t) return "Add the tag number to save";
   const p = parseTag(t);
@@ -64,25 +63,8 @@ export function addAnimalSheet(snap) {
   form.onChange((n) => { if (n === "origin") body.querySelector("[data-bought]").hidden = form.values().origin !== "bought"; });
 }
 
-/** Import a herd list: photo (OCR) or paste; check the rows; save the new ones. */
-export async function importHerdSheet(snap) {
-  const text = await readTextSheet({ title: "Import a herd list", hint: "Take a photo of your NIFAIS herd list or a mart docket, or paste the text (or a CSV). We'll read the tags and you check them." });
-  if (!text) return;
-  const rows = parseHerdList(text).map((r) => ({ ...r, tag: parseTag(r.tag)?.formatted || r.tag, have: !!snap.ix.byTag.get(normTag(parseTag(r.tag)?.formatted || r.tag)) }));
-  if (!rows.length) { toast("No tags found. Check the photo or type them in one at a time."); return; }
-  const fresh = rows.filter((r) => !r.have);
-  const body = el(html`<div data-sector="beef"><p class="hint" style="margin-top:0">${rows.length} found · ${fresh.length} new${rows.length - fresh.length ? ` · ${rows.length - fresh.length} already in your herd` : ""}. Untick any that are wrong.</p>
-    <div class="form-group">${rows.map((r, i) => checkRow(`r${i}`, `${r.tag}`, !r.have, `${r.sex || "?"} · ${breedName(r.breed) || "breed?"} · born ${r.dob ? shortDate(r.dob) : "?"}${r.have ? " · already in herd" : ""}${parseTag(r.tag) && !parseTag(r.tag).valid ? " · check digit looks wrong" : ""}`))}</div></div>`);
-  const btn = el(html`<button type="button" class="btn">Add ${fresh.length} cattle</button>`);
-  const sh = openSheet({ title: "Check the cattle", body, footer: btn });
-  const count = () => rows.filter((r, i) => body.querySelector(`[data-check=r${i}]`).getAttribute("aria-checked") === "true").length;
-  body.addEventListener("click", () => setTimeout(() => { const n = count(); btn.textContent = n ? `Add ${n} cattle` : "Tick at least one"; btn.disabled = !n; }, 0));
-  btn.onclick = () => {
-    const pick = rows.filter((r, i) => body.querySelector(`[data-check=r${i}]`).getAttribute("aria-checked") === "true" && !r.have);
-    pick.forEach((r) => addAnimal(snap.lid, { tag: r.tag, dob: r.dob, sex: r.sex, breed: breedCode(r.breed) || r.breed, colour: "", bornInHerd: null, bvd: { status: "" }, importedOn: todayStr() }));
-    sh.close(true, { force: true }); toast(`${pick.length} cattle added. Add colour and dam or moved-on details for the register.`);
-  };
-}
+/** Import a herd list: photos of the pages, or pasted text (flows/herd-list.js). */
+export const importHerdSheet = async (snap) => (await import("./herd-list.js")).default(snap);
 
 /** Edit identity. The tag itself changes only through Replace a tag (keeps the old number). */
 export function editIdentitySheet(snap, a) {
@@ -171,7 +153,7 @@ export function sectionSheet(snap, a, sec) {
   }
   if (sec === "nifais") {
     const flags = ["NNO", "IDQ", "DOBQ", "BT21", "BVD"];
-    const body = el(html`<form novalidate>${kvRows([a.reg && ["Birth notified", a.reg.nifais ? shortDate(a.reg.nifais) : "Not yet"], a.onDate && ["Moved on", shortDate(a.onDate)], a.offDate && ["Moved off / died", `${shortDate(a.offDate)} · ${a.offTo || ""}`]])}
+    const body = el(html`<form novalidate>${kvRows([a.reg && ["Birth notified", a.reg.nifais ? shortDate(a.reg.nifais) : "Not yet"], a.onDate && ["Moved on", shortDate(a.onDate)], a.nifais?.fqas && ["Farm quality (FQAS)", fqasWord(a.nifais)], a.nifais?.residencies && ["Residencies", String(a.nifais.residencies)], a.nifais?.progeny && ["Last progeny", shortDate(a.nifais.progeny)], a.nifais?.status && ["Status code", a.nifais.status], a.nifais?.listDate && ["From the herd list added", shortDate(a.nifais.listDate)], a.offDate && ["Moved off / died", `${shortDate(a.offDate)} · ${a.offTo || ""}`]])}
       <p class="form-label">Status flags on NIFAIS</p>${chipGroup("flags", flags.map((f) => ({ value: f, label: f })), (a.flags || []).filter((f) => flags.includes(f)))}
       <p class="hint">NNO = birth notified late; IDQ = identity query; DOBQ = date of birth query; BT21 = born to a dam in a TB-restricted herd; BVD = BVD restriction.</p></form>`);
     if (!canEdit) { openSheet({ title: "NIFAIS", body, cancelText: "Done" }); return; }

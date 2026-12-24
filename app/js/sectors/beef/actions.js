@@ -201,6 +201,12 @@ export const createTbTest = (lid, t) => addRecord(lid, "tbTests", clean({ stage:
 export const updateTbTest = (lid, old, ch) => updateRecord(lid, "tbTests", old, ch, { history: false });
 export { softDelete, restore, setMeta };
 // Each of these is one action: the records it adds share an actionId (services/linked.js).
+/** A herd list: new cattle added, gaps filled on cattle already here. One action. -> new ids */
+function importHerdList_(lid, { add = [], fill = [] }) {
+  const ids = add.map((a) => addAnimal(lid, a)); for (const { animal, changes } of fill) updateAnimal(lid, animal, changes);
+  return ids;
+}
+export const importHerdList = asAction(importHerdList_);
 export const recordCalving = asAction(recordCalving_);
 export const recordTreatment = asAction(recordTreatment_);
 export const recordSale = asAction(recordSale_);
