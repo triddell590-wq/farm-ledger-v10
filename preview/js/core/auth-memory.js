@@ -13,6 +13,9 @@ export function createMemoryAuth(store, opts = {}) {
   const save = () => { try { if (key) localStorage.setItem(key, JSON.stringify({ users, current })); } catch (e) { /* ignore */ } };
   const pub = () => { const u = current && users[current]; return u ? { uid: u.uid, email: u.email, displayName: u.displayName, emailVerified: u.emailVerified } : null; };
   const changed = () => { store.uid = current ? users[current].uid : null; save(); const u = pub(); subs.forEach((cb) => cb(u)); return u; };
+  // like Firebase, a clicked link is only noticed on reload() or when the app starts
+  const learn = (u) => { if (u.clicked) { u.emailVerified = true; delete u.clicked; } };
+  if (current && users[current]) learn(users[current]);
   store.uid = current && users[current] ? users[current].uid : null;
   const A = {
     name: "memory",
@@ -34,7 +37,7 @@ export function createMemoryAuth(store, opts = {}) {
     },
     async signOut() { current = null; changed(); },
     async sendVerification() { if (current) A.lastEmail = { to: users[current].email, kind: "verify" }; },
-    async reload() { return changed(); },
+    async reload() { if (current) { learn(users[current]); } return changed(); },
     async resetPassword(email) { if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw err("auth/invalid-email"); A.lastEmail = { to: email, kind: "reset" }; },
     async updateName(name) { if (current) users[current].displayName = name; changed(); },
     async changeEmail(email) {
@@ -46,7 +49,7 @@ export function createMemoryAuth(store, opts = {}) {
     async reauthenticate(password) { if (!current || users[current].password !== password) throw err("auth/wrong-password"); },
     async deleteUser() { if (current) { delete users[current]; current = null; changed(); } },
     // test hooks
-    verifyEmail(email) { const u = users[email.toLowerCase()]; if (u) u.emailVerified = true; save(); },
+    verifyEmail(email) { const u = users[email.toLowerCase()]; if (u) u.clicked = true; save(); },
     addUser(email, password, displayName, uid, verified = true) { users[email.toLowerCase()] = { uid: uid || randomId(28), email, password, displayName, emailVerified: verified }; save(); return users[email.toLowerCase()].uid; },
   };
   return A;
