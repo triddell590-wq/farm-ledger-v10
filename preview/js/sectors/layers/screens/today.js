@@ -7,6 +7,7 @@ import { toast } from "../../../ui/toast.js";
 import { canRead, canWrite, canWriteMeta } from "../../../core/policy.js";
 import { largeTitle, groupLabel, emptyState } from "../../../screens/common.js";
 import { alertCard } from "../../../screens/overview-today.js";
+import { uncleared } from "../../../services/cleared.js";
 import { moneyText } from "../../../ui/format.js";
 import { liveScreen } from "./live.js";
 import { n0, n1 } from "../ui.js";
@@ -34,7 +35,7 @@ export default async function today(ctx) {
     const layNow = layDay ? (() => { let e = 0, h = 0; for (const f of liveFlocks(c, layDay)) { const d = (snap.data.days || []).find((x) => !x.deleted && x.flockId === f.id && x.date === layDay); const a = aliveAt(c, f, layDay); if (d && a > 0) { e += +d.eggsTotal || 0; h += a; } } return h ? (e / h) * 100 : null; })() : null;
     const t = layTrend(c); const st = storeOf(c); const ow = money ? owing(snap.data.finance) : null;
     const needCount = !c.s.storeFrom && (snap.data.days || []).length && canWriteMeta(snap.role, "settings");
-    const alerts = layerAlerts(c); const jobs = todayTasks(c);
+    const alerts = uncleared(snap.lid, layerAlerts(c)); const jobs = todayTasks(c);
     return html`<div>${head}
       ${canLog ? html`<div class="card pad ly-daybox">${flocks.map((f) => { const d = dayOf(f); return html`<div class="ly-dayrow">
           <label for="eggs-${f.id}">${many ? f.name || f.breed || "Flock" : "Eggs today"}</label>

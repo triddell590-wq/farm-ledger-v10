@@ -12,6 +12,7 @@ import { ADD_LEDGER } from "../sectors/meta.js";
 import { canEditLedger } from "../core/policy.js";
 import { alertLevel } from "../services/today-rules.js";
 import { todayStr } from "../core/dates.js";
+import { uncleared } from "../services/cleared.js";
 import { go } from "../core/router.js";
 import { openFarmPicker } from "./farm-picker.js";
 
@@ -21,7 +22,7 @@ const RANK = { late: 0, due: 1 };
 export async function ledgerStatus(l, today = todayStr()) {
   if (l.role === "accountant") return { text: "Money only", level: "" };
   const mod = await sectorModule(l.type);
-  const alerts = mod.alerts ? await mod.alerts(l, l.role).catch(() => []) : [];
+  const alerts = mod.alerts ? uncleared(l.id, await mod.alerts(l, l.role).catch(() => [])) : [];
   const top = alerts.map((a) => ({ ...a, level: alertLevel(a, today) })).filter((a) => a.level in RANK)
     .sort((a, b) => RANK[a.level] - RANK[b.level] || (b.legal ? 1 : 0) - (a.legal ? 1 : 0))[0];
   if (top) return { text: top.title, level: top.level };

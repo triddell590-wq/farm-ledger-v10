@@ -62,9 +62,10 @@ const REST = ["calving", "treatment", "weigh", "sale", "purchase", "move", "bull
 export default async function quickAdd(ctx) {
   const snap = await loadBeef(ctx.ledger);
   if (!canWrite(snap.role, "animals")) return quickAddSheet(ctx.ledger, canWrite(snap.role, "finance") ? [{ id: "money", label: "Money", icon: "money", run: () => openMoneySheet(snap.ledger) }] : []);
-  const first = ORDER[modeFor(snap)] || ORDER.calving;
-  const ids = [...first, ...REST.filter((k) => !first.includes(k))].filter((k) => k !== "money" || canWrite(snap.role, "finance"));
+  const breeds = snap.s.breeds !== false; const ok = (k) => breeds || !["bull", "scan", "calving", "register"].includes(k);
+  const first = (ORDER[modeFor(snap)] || ORDER.calving).filter(ok);
+  const ids = [...first, ...REST.filter((k) => !first.includes(k) && ok(k)), ...(breeds ? [] : ["calving", "register"])].filter((k) => k !== "money" || canWrite(snap.role, "finance"));
   const all = [...ids, "medPurchase", "disposal", "vetop"];
-  const focus = focusFor(FOCUS, ctx.where) || first;
+  const focus = (focusFor(FOCUS, ctx.where) || first).filter((k) => ok(k) || /^(breeding|paperwork\/calvings)/.test(ctx.where || ""));
   return quickAddSheet(ctx.ledger, all.map((id) => ({ id, label: ITEMS[id].label, icon: ITEMS[id].icon, run: () => ITEMS[id].run(snap) })), { focus });
 }

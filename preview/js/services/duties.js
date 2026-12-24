@@ -7,6 +7,7 @@ import { sectorModule } from "../sectors/ui.js";
 import { todaysTasks } from "./tasks.js";
 import { todayStr } from "../core/dates.js";
 import { itemsFrom } from "./notify-core.js";
+import { isCleared } from "./cleared.js";
 
 /** Items for one sector ledger ({ ...ledger, role }). Errors in one sector never stop the rest. */
 export async function ledgerItems(ledger, { today = todayStr() } = {}) {
@@ -18,7 +19,7 @@ export async function ledgerItems(ledger, { today = todayStr() } = {}) {
     todaysTasks([ledger]).catch(() => []),
   ]);
   const tasks = [...gen.map((t) => ({ ...t, key: t.id })), ...manual.filter((t) => !t.done).map((t) => ({ ...t, key: `task:${t.id}` }))];
-  return itemsFrom(ledger, alerts, tasks, today);
+  return itemsFrom(ledger, alerts, tasks, today).filter((i) => !isCleared(ledger.id, i, { today }));
 }
 
 /** Items for many ledgers, in the ledgers' order. */

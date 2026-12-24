@@ -22,7 +22,7 @@ export function sheepAlerts(c, { money = false } = {}) {
   if (r) out.push({ level: "late", key: "restricted", title: `Flock restricted (${r.disease}) since ${short(r.date)}`, body: "Moves are stopped until your vet confirms in writing.", href: A("paperwork/disease"), action: "Add vet's letter", legal: true });
   for (const mob of activeMobs(data)) {
     const w = mobWithdrawal(data, mob.id, today);
-    if (w) out.push({ level: "late", key: `wd:${mob.id}`, title: `${mob.name} under withdrawal`, body: `Don't sell for meat until ${short(w.until)}.`, href: A(`mob/${mob.id}`), action: "See mob", legal: true });
+    if (w) out.push({ level: "late", key: `wd:${mob.id}`, title: `${mob.name} under withdrawal`, body: `Don't sell for meat until ${short(w.until)}.`, href: A(`mob/${mob.id}`), action: "See mob", legal: true, marks: [w.until] });
   }
   const tg = cropTagging(data, cy, s);
   if (tg.untagged && tg.tagBy) {

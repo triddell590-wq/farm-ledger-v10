@@ -17,6 +17,7 @@ import { canRead, canWrite } from "../../core/policy.js";
 import { plural } from "../../ui/format.js";
 import { largeTitle, groupLabel, emptyState } from "../../screens/common.js";
 import { alertCard } from "../../screens/overview-today.js";
+import { uncleared } from "../../services/cleared.js";
 import { liveSnap } from "./data.js";
 import { yearStrip, funnelView, banner, num, short } from "./ui.js";
 import { board, wireFlows } from "./boards.js";
@@ -60,7 +61,7 @@ async function paint(body, snap) {
   const by = { uid: auth.user?.uid, name: auth.user?.displayName || auth.user?.email };
   const gen = todayTasks(snap.c, snap.doneKeys).map((t) => ({ id: t.key, title: t.title, due: t.due, href: t.href, legal: t.legal, generated: true, done: false, ledger: snap.ledger, tick: (d) => tickGenerated(lid, snap, t, d, by) }));
   const stored = (await todaysTasks([snap.ledger])).filter((t) => !t.sourceRef || t.done);
-  const dd = homeDedupe(all.filter((a) => !a.banner && a.key !== "restricted"), [...gen, ...stored]); const tasks = dd.tasks;
+  const dd = homeDedupe(uncleared(lid, all).filter((a) => !a.banner && a.key !== "restricted"), [...gen, ...stored]); const tasks = dd.tasks;
   const alerts = dd.alerts.map((a) => ({ ...a, level: alertLevel(a, snap.today) })).sort((a, b) => LV[a.level] - LV[b.level]);
   const f = shownFunnel(snap.data, snap.cy, cycleFor(snap.s, addDays(snap.cy.ramsIn, -1), snap.data.events), snap.today).main; const t = snap.totals; const mobs = activeMobs(snap.data);
   const morning = overnight(snap.c);

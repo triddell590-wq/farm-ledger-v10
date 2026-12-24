@@ -14,6 +14,7 @@ import { todaysTasks } from "../../../services/tasks.js";
 import { canWrite } from "../../../core/policy.js";
 import { largeTitle, groupLabel, emptyState } from "../../../screens/common.js";
 import { alertCard } from "../../../screens/overview-today.js";
+import { uncleared } from "../../../services/cleared.js";
 import { homeBanners } from "../../../content/region-rules.js";
 import { liveScreen, flowArg } from "./live.js";
 import { cropBar, n0, pc, dm, when, hm, okCard, plural } from "../ui.js";
@@ -45,7 +46,7 @@ async function taskSection(snap, node) {
   const gen = todayTasks(snap.c).filter((t) => t.kind !== "check").map((t) => ({ id: t.key, title: t.title, due: t.due, sub: t.sub, href: t.href, legal: t.legal, generated: true, done: false, ledger: snap.ledger, tick: (d) => tickGenerated(snap.lid, snap, t, d) }));
   const checks = todayTasks(snap.c).filter((t) => t.kind === "check").map((t) => ({ id: t.key, title: t.title, due: t.due, sub: t.sub, href: t.href, legal: true, generated: true, done: false, ledger: snap.ledger, tick: () => {} }));
   const stored = (await todaysTasks([snap.ledger])).filter((t) => !t.sourceRef || t.done);
-  const tasks = homeDedupe(broilerAlerts(snap.c).filter((a) => a.level === "late" && a.kind !== "mortality" && !a.key.startsWith("check:")).slice(0, 3), [...checks, ...gen, ...stored]).tasks; // late alerts stay at the top
+  const tasks = homeDedupe(uncleared(snap.lid, broilerAlerts(snap.c)).filter((a) => a.level === "late" && a.kind !== "mortality" && !a.key.startsWith("check:")).slice(0, 3), [...checks, ...gen, ...stored]).tasks; // late alerts stay at the top
   tb.replaceChildren(el(groupLabel("To do today", nowCount(tasks, snap.today) || "")));
   const list = tasks.length ? taskList(tasks, { max: 10, onChange: () => {}, today: snap.today }) : el(okCard("Nothing else to do today."));
   // AM / PM rows open the check sheet rather than being ticked off
@@ -59,7 +60,7 @@ function paint(snap) {
   if (!ix.houses.length) return html`<div>${largeTitle(title, contextLine(snap))}${emptyState({ sector: "broilers", title: "Add your houses", body: "Each house needs its usable floor area — it drives the density planner.", action: canWrite(snap.role, "houses") ? "Add a house" : null, actAttr: `data-flow="house"` })}</div>`;
   const alerts = broilerAlerts(snap.c);
   const mort = alerts.filter((a) => a.kind === "mortality");
-  const late = alerts.filter((a) => a.level === "late" && a.kind !== "mortality" && !a.key.startsWith("check:")).slice(0, 3);
+  const late = uncleared(lid, alerts).filter((a) => a.level === "late" && a.kind !== "mortality" && !a.key.startsWith("check:")).slice(0, 3);
   const banners = homeBanners(snap.ledger.region || "NI", ["broilers"], today);
   const up = comingUp(snap.c, 3);
   return html`<div>

@@ -47,7 +47,7 @@ function render(snap, st, repaint) {
 
 function calving(snap) {
   const { data, s, ix, today, lid } = snap;
-  const fem = breedingFemales(data, ix, today).concat(replacementHeifers(data, ix, today));
+  const fem = breedingFemales(data, ix, today).concat(replacementHeifers(data, ix, today, s));
   const rows = fem.map((c) => ({ c, d: dueInfo(data, s, ix, c) })).map((x) => ({ ...x, dd: x.d.date || x.d.from })).filter((x) => x.dd && !(lastCalving(ix, x.c) && lastCalving(ix, x.c).date > addDays(x.dd, -200))).sort((a, b) => a.dd.localeCompare(b.dd));
   const over = rows.filter((x) => daysBetween(today, x.d.date || x.d.to || x.dd) < 0);
   const week = rows.filter((x) => !over.includes(x) && daysBetween(today, x.dd) <= 7);
@@ -127,9 +127,9 @@ function register(snap) {
 
 function heifers(snap) {
   const { data, s, ix, today, lid } = snap;
-  const list = replacementHeifers(data, ix, today).map((h) => ({ h, w: heiferWindow(data, s, ix, h, today) })).filter((x) => x.w).sort((a, b) => a.w.serveTo.localeCompare(b.w.serveTo));
+  const list = replacementHeifers(data, ix, today, s).map((h) => ({ h, w: heiferWindow(data, s, ix, h, today) })).filter((x) => x.w).sort((a, b) => a.w.serveTo.localeCompare(b.w.serveTo));
   const tl = toolLinks(lid, `/l/${lid}/breeding/heifers`, "Heifers", [["heifer", "Heifer breeding window"]]);
-  if (!list.length) return el(html`<div>${emptyState({ sector: "beef", title: "No replacement heifers", body: "Heifers 9 months and older that haven't calved show here with their breeding window." })}${tl}</div>`);
+  if (!list.length) return el(html`<div>${emptyState({ sector: "beef", title: "No replacement heifers", body: "Heifers 9 months and older that haven't calved show here with their breeding window." + (s.finishes ? " Your herd also finishes cattle, so tick “Keep as a replacement heifer” on the ones you'll breed from (her page → Identity)." : "") })}${tl}</div>`);
   return el(html`<div><div class="list">${list.map(({ h, w }) => { const lw = lastWeight(ix, h); const lvl = { open: "due", served: "neutral", inCalf: "ok", young: "neutral", missed: "late" }[w.status];
     return html`<a class="row no-lead" href="#/l/${lid}/animal/${h.id}"><span class="main"><span class="primary">${animalLabel(h)} · ${ageText(h, today)}${lw ? ` · ${lw.kg} kg${lw.kg < s.heiferServeKg ? ` (target ${s.heiferServeKg})` : ""}` : ""}</span>
       <span class="secondary">Serve ${listDate(w.serveFrom).slice(4)} – ${listDateY(w.serveTo).slice(4)} to calve between 21 and ${w.maxM} months</span><span class="secondary">Best: serve by ${listDate(w.best).slice(4)} to calve at 24 months</span>
