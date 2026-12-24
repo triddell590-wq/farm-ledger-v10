@@ -25,6 +25,26 @@ test("sign up -> check email -> onboarding -> Overview with one card per ledger,
   await p.ctx.close();
 });
 
+test("clicking the email link is noticed on coming back to the app, without a restart", async () => {
+  const p = await H.phone(env);
+  await H.signUp(p, { email: "link@x.test" });
+  await H.onboard(p, { types: ["beef"] });
+  const notice = p.getByText("Confirm your email so you can invite people");
+  assert.equal(await notice.count(), 1);
+  const comeBack = () => p.evaluate(() => { document.dispatchEvent(new Event("visibilitychange")); });
+  await comeBack(); await H.settle(p, 700);
+  assert.equal(await notice.count(), 1, "still asks when the link has not been clicked");
+  await p.evaluate(() => window.__fl.auth.verifyEmail("link@x.test"));
+  assert.equal(await notice.count(), 1);
+  await comeBack(); await H.settle(p, 900);
+  assert.equal(await notice.count(), 0);
+  assert.equal(await p.getByText("Your email is confirmed.").count(), 1);
+  await H.go(p, "/settings/data");
+  assert.equal(await p.getByText("Confirm your email first").count(), 0);
+  assert.deepEqual(p.errors, []);
+  await p.ctx.close();
+});
+
 test("required fields: Save says what is missing; onboarding needs a farm name and a type", async () => {
   const p = await H.phone(env);
   await p.getByRole("button", { name: "Create an account" }).click(); await H.settle(p);
