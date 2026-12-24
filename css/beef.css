@@ -190,3 +190,10 @@ body:has(.select-bar) .fab{display:none}
 .fc-prices .mc-open{display:flex;align-items:center;justify-content:space-between;min-height:48px;color:var(--grass);font-weight:600}
 .fc-prices[disabled]{opacity:1;cursor:default}
 .grp-card .grp-cost{color:var(--ink);font-weight:600}
+
+/* herd list check: a tick on the left, the rest of the row opens the animal */
+.hl-row{padding:0;align-items:stretch}
+.hl-row .hl-tick{flex:none;width:52px;min-height:56px;padding:0;justify-content:center}
+.hl-row .hl-main{border:0;background:none;font:inherit;color:inherit;text-align:left;padding:10px 14px 10px 0;cursor:pointer;min-width:0}
+.hl-row .hl-main .secondary{white-space:normal}
+.hl-edit .field > label{max-width:36%}.hl-edit .field input[type=text],.hl-edit .field input:not([type]){letter-spacing:0} /* room for a whole tag */

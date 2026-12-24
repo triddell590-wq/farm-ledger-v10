@@ -52,7 +52,7 @@ export default async function today(ctx) {
 async function paint(body, snap) {
   if (!snap.data.animals.length) { // empty herd: one start card, no zero tiles (A #19)
     const w = canWrite(snap.role, "animals");
-    body.replaceChildren(el(startHome({ type: "beef", title: "Today", context: contextLine(snap), actions: w ? [{ id: "import", label: "Import your herd list (NIFAIS CSV)" }, { id: "add", label: "Add one animal" }] : [] })));
+    body.replaceChildren(el(startHome({ type: "beef", title: "Today", context: contextLine(snap), actions: w ? [{ id: "import", label: "Read your herd list (photo or paste)" }, { id: "add", label: "Add one animal" }] : [] })));
     const b = (id) => body.querySelector(`[data-start="${id}"]`);
     if (b("import")) b("import").onclick = () => import("./flows/animal-edit.js").then((m) => m.importHerdSheet(snap));
     if (b("add")) b("add").onclick = () => import("./flows/animal-edit.js").then((m) => m.addAnimalSheet(snap));

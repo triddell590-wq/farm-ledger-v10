@@ -1,4 +1,4 @@
-// build fl10-86f75aa5c646
+// build fl10-5c773579d122
 // Farm Ledger 10 service worker: keeps a full copy of the app on the phone so it opens with no
 // signal. The page and every other app file come from the saved copy first (refreshed behind);
 // satellite map tiles are cached as you look at them. Firebase traffic is left to Firebase's
@@ -8,6 +8,8 @@ importScripts("./asset-list.js");
 const TAG = new URL(self.registration.scope).pathname.endsWith("/preview/") ? "-preview" : "";
 const CACHE = self.CACHE_VERSION + TAG;
 const TILE_CACHE = "fl10-tiles-v1";
+// The photo text reader (ocr/, ~9 MB used): saved once and kept across updates. Bump if ocr/ changes.
+const OCR_CACHE = "fl10-ocr-v1";
 const TILE_MAX = 4000;
 const TILE_HOSTS = ["server.arcgisonline.com", "services.arcgisonline.com"];
 
@@ -29,7 +31,7 @@ self.addEventListener("install", (e) => {
   self.skipWaiting();
 });
 self.addEventListener("activate", (e) => {
-  const old = (k) => k !== CACHE && k !== TILE_CACHE && k.startsWith("fl10-") && k.endsWith("-preview") === !!TAG;
+  const old = (k) => k !== CACHE && k !== TILE_CACHE && k !== OCR_CACHE && k.startsWith("fl10-") && k.endsWith("-preview") === !!TAG;
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter(old).map((k) => caches.delete(k)))));
   self.clients.claim();
 });
@@ -53,6 +55,10 @@ self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET") return;
   const url = new URL(e.request.url);
   if (!TAG && url.pathname.startsWith(new URL("preview/", self.registration.scope).pathname)) return; // the test app has its own worker
+  if (url.origin === self.location.origin && url.pathname.includes("/ocr/")) {
+    e.respondWith(caches.open(OCR_CACHE).then((c) => c.match(e.request).then((hit) => hit || fetch(e.request).then((res) => { if (res && res.ok) c.put(e.request, res.clone()); return res; }))));
+    return;
+  }
   if (url.origin === self.location.origin && e.request.mode !== "navigate" && !/\/(index\.html)?$/.test(url.pathname)) {
     e.respondWith(caches.open(CACHE).then((c) => c.match(e.request, { ignoreSearch: true }).then((hit) => hit || fetch(e.request).then((res) => {
       if (res && res.ok) c.put(e.request, res.clone());

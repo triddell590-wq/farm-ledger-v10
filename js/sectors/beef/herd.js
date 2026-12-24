@@ -88,6 +88,7 @@ function render(snap, st, repaint) {
       ${active.length ? html`<div class="chips active-filters" aria-label="Showing">${active.map(([k, label]) => html`<button type="button" class="chip" aria-pressed="true" data-clear="${k}" aria-label="${label}, remove">${label} ${raw(icon("close", { size: 16 }))}</button>`)}</div>` : ""}
       </div>` : ""}
     <div data-list></div>
+    ${snap.data.animals.length && canEdit ? html`<button type="button" class="btn secondary" style="margin-top:16px" data-import>${raw(icon("camera"))}Read a NIFAIS herd list</button>` : ""}
     ${snap.data.animals.length ? toolLinks(snap.lid, `/l/${snap.lid}/herd`, "Herd", [["dose", "Dose by weight"], ["wean", "200-day weight"]]) : ""}
   </div>`);
   const box = node.querySelector("[data-list]");
@@ -105,7 +106,7 @@ function render(snap, st, repaint) {
   node.querySelector("[data-filter]")?.addEventListener("click", () => filterSheet(snap, st, repaint));
   node.querySelectorAll("[data-clear]").forEach((b) => (b.onclick = () => { const k = b.dataset.clear; if (k === "cls") st.cls = "all"; if (k === "f") st.filter = ""; if (k === "sort") { st.sort = "tag"; try { localStorage.setItem(LS, "tag"); } catch (e) { /* blocked */ } } repaint(); }));
   const sb = node.querySelector("[data-select]"); if (sb) sb.onclick = () => { st.select = !st.select; st.sel.clear(); repaint(); };
-  node.querySelector("[data-import]")?.addEventListener("click", () => import("./flows/animal-edit.js").then((m) => m.importHerdSheet(snap)));
+  node.querySelectorAll("[data-import]").forEach((b) => b.addEventListener("click", () => import("./flows/animal-edit.js").then((m) => m.importHerdSheet(snap))));
   node.querySelector("[data-add]")?.addEventListener("click", () => import("./flows/animal-edit.js").then((m) => m.addAnimalSheet(snap)));
   if (st.select) {
     box.addEventListener("click", (e) => { const r = e.target.closest("[data-aid]"); if (!r) return; const id = r.dataset.aid; st.sel.has(id) ? st.sel.delete(id) : st.sel.add(id); r.setAttribute("aria-checked", String(st.sel.has(id))); paintBar(snap, st, repaint); });

@@ -22,6 +22,7 @@ const ITEMS = {
   purchase: { label: "Purchase", icon: "truck", run: F("purchase") },
   silage: { label: "Silage used", icon: "feed", run: (snap) => { location.hash = `#/l/${snap.lid}/feed`; } },
   add: { label: "Add an animal", icon: "plus", run: F("animal-edit", "addAnimalSheet") },
+  herdList: { label: "Herd list (NIFAIS)", icon: "camera", run: F("herd-list") },
   btv: { label: "BTV-3 vaccine", icon: "syringe", run: (snap) => import("./flows/treatment.js").then((m) => m.default(snap, { reason: "BTV-3 vaccine" })) },
   money: { label: "Money", icon: "money", run: (snap) => openMoneySheet(snap.ledger) },
   medPurchase: { label: "Medicine bought", icon: "syringe", run: F("medicine-records", "medPurchaseSheet") },
@@ -44,7 +45,7 @@ const FOCUS = {
   "paperwork/movements": ["purchase", "sale", "move"],
   "paperwork/deaths": ["death"],
   "paperwork/calvings": ["calving"],
-  "paperwork/register": ["add", "register", "purchase"],
+  "paperwork/register": ["add", "herdList", "register", "purchase"],
   "paperwork/vetops": ["vetop"],
   "paperwork/feedrecords": ["silage"],
   money: ["money"],
@@ -56,7 +57,7 @@ const ORDER = {
   sales: ["sale", "weigh", "treatment", "housing", "purchase", "note"],
   winter: ["treatment", "silage", "weigh", "calving", "death", "note"],
 };
-const REST = ["calving", "treatment", "weigh", "sale", "purchase", "move", "bull", "scan", "death", "btv", "add", "register", "housing", "silage", "note", "money"];
+const REST = ["calving", "treatment", "weigh", "sale", "purchase", "move", "bull", "scan", "death", "btv", "add", "herdList", "register", "housing", "silage", "note", "money"];
 
 export default async function quickAdd(ctx) {
   const snap = await loadBeef(ctx.ledger);
