@@ -13,6 +13,7 @@ import { emit, on } from "../core/bus.js";
 import { session } from "./session.js";
 import { allItems } from "./duties.js";
 import { todayStr } from "../core/dates.js";
+import { loadCleared } from "./cleared.js";
 import { saveDevice, removeDevice, getDevice, getLog, writeLog } from "./devices.js";
 import { FCM_VAPID_KEY } from "../config.js";
 import { fbApp } from "../core/channel.js";
@@ -147,6 +148,7 @@ export function refreshItems({ force = false } = {}) {
   if (!force && Date.now() - cur.at < 60000) return Promise.resolve(cur.items);
   cur.loading = (async () => {
     try {
+      await loadCleared(auth.user.uid).catch(() => {}); // cleared on another phone
       const items = await allItems(myLedgers());
       cur = { items, at: Date.now(), loading: null };
       setBadge(badgeCount(items, todayStr()));
@@ -194,6 +196,7 @@ export function startNotify() {
   if (started) return; started = true;
   let t = null; const soon = (force) => { clearTimeout(t); t = setTimeout(() => refreshItems({ force }).catch(() => {}), 1200); };
   on("session:ledgers", () => soon(true));
+  on("notices:changed", async () => { if (!auth.user) return; await cur.loading?.catch?.(() => {}); refreshItems({ force: true }).catch(() => {}); });
   on("auth:change", (u) => { if (!u) { cur = { items: [], at: 0, loading: null }; setBadge(0); emit("notify:items", []); } });
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { soon(false); refreshDevice().catch(() => {}); } });
   if (auth.user) { soon(true); refreshDevice().catch(() => {}); }

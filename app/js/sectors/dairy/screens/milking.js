@@ -17,6 +17,7 @@ import { addDays } from "../../../core/dates.js";
 import { num } from "../../../ui/format.js";
 import { largeTitle, groupLabel } from "../../../screens/common.js";
 import { alertCard } from "../../../screens/overview-today.js";
+import { uncleared } from "../../../services/cleared.js";
 import { liveSnap } from "../data.js";
 import { numTile, dIcon, cowLabel, sectionOf } from "../ui.js";
 import { onFarm, groupOf, dim, listOf } from "../model/cows.js";
@@ -88,7 +89,7 @@ async function paint(body, snap) {
   const q = snap.data.milkQuality; const scc = rolling(q, "scc"); const tbc = rolling(q, "tbc");
   const sccSt = qualityStatus("scc", scc?.value, s); const tbcSt = qualityStatus("tbc", tbc?.value, s);
   const notes = [...snap.data.handover].sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 2);
-  const all0 = dairyAlerts(snap.c).filter((a) => a.key !== "withheld" && !a.key.startsWith("release:") && a.level !== "info");
+  const all0 = uncleared(lid, dairyAlerts(snap.c)).filter((a) => a.key !== "withheld" && !a.key.startsWith("release:") && a.level !== "info");
   const banner = bannerLine(snap); const disease = diseaseBanner(s.region).filter((b) => newsworthy(b, today));
   const gen = todayTasks(snap.c).filter((t) => !t.key.startsWith("release:")).map((t) => ({ id: t.key, title: t.title, due: t.due, sub: t.sub, href: t.href, legal: t.legal, generated: true, done: false, ledger: snap.ledger, tick: (d) => tickGenerated(lid, snap, t, d) }));
   const stored = (await todaysTasks([snap.ledger])).filter((t) => !t.sourceRef || t.done);

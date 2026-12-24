@@ -42,7 +42,7 @@ const months = ["January", "February", "March", "April", "May", "June", "July", 
 export const SETUP_FIELDS = {
   beef: [
     { key: "herdNo", label: "Herd number", kind: "text", inputmode: "numeric" },
-    { key: "beefTypes", label: "Mainly", kind: "chips", options: ["Suckler", "Store", "Finishing", "Pedigree"] },
+    { key: "beefTypes", label: "Mainly", kind: "chips", options: ["Suckler", "Store", "Finishing", "Pedigree"], help: "Pick all that apply. With only Store or Finishing picked, the Breeding tab and the heat and serving notices are left out." },
     { key: "calvingSeason", label: "Calving season", kind: "chip", options: ["Spring", "Autumn", "All year"] },
   ],
   sheep: [

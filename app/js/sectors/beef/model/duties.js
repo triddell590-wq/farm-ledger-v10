@@ -86,7 +86,7 @@ export function generatedTasks(c) {
   }
   for (const t of data.tbTests) if (!t.deleted && t.stage === "presented" && t.readingDate) out.push({ key: `tbread:${t.id}`, title: `TB reading: ${ddmmyy(t.readingDate)}`, show: addDays(t.readingDate, -1), due: t.readingDate, href: A(`tb/${t.id}`) });
   if (s.calfChecks) for (const when of ["morning", "evening"]) out.push({ key: `calfcheck:${today}:${when}`, title: `Calf check (${when})`, show: today, due: today });
-  for (const h of replacementHeifers(data, ix, today)) {
+  for (const h of replacementHeifers(data, ix, today, s)) {
     const w = heiferWindow(data, s, ix, h, today);
     if (w && w.status === "open" && w.daysLeft <= 60) out.push({ key: `heifer:${h.id}:${w.serveTo}`, title: `Heifer ${tagShort(h)}: serve by ${ddmmyy(w.serveTo)} to calve by ${w.maxM} months`, show: addDays(w.serveTo, -60), due: w.serveTo, animalId: h.id });
   }
@@ -108,11 +108,11 @@ export function tbNext(c) {
   return null;
 }
 
-/** Alerts, most urgent first. Legal ones can't be snoozed. */
+/** Alerts, most urgent first. Any can be cleared (services/cleared.js); late legal ones come back after a week. */
 export function beefAlerts(c, { money = true } = {}) {
   const { data, s, ix, today, lid } = c; const out = []; const A = (h) => `#/l/${lid}/${h}`;
   const inWd = data.animals.filter((a) => onFarm(a) && withdrawal(ix, a, today));
-  if (inWd.length) { const last = inWd.map((a) => withdrawal(ix, a, today).until).sort().pop(); out.push({ key: "wd", level: "late", legal: true, title: `${inWd.length} ${inWd.length === 1 ? "animal" : "cattle"} under withdrawal`, body: `Don't sell for meat until ${ddmmyy(inWd.length === 1 ? last : inWd.map((a) => withdrawal(ix, a, today).until).sort()[0])}${inWd.length > 1 ? ` (last clears ${ddmmyy(last)})` : ""}.`, href: A("herd?f=withdrawal"), action: "See them" }); }
+  if (inWd.length) { const last = inWd.map((a) => withdrawal(ix, a, today).until).sort().pop(); out.push({ key: "wd", level: "late", legal: true, title: `${inWd.length} ${inWd.length === 1 ? "animal" : "cattle"} under withdrawal`, body: `Don't sell for meat until ${ddmmyy(inWd.length === 1 ? last : inWd.map((a) => withdrawal(ix, a, today).until).sort()[0])}${inWd.length > 1 ? ` (last clears ${ddmmyy(last)})` : ""}.`, href: A("herd?f=withdrawal"), action: "See them", marks: inWd.map((a) => `${a.id}:${withdrawal(ix, a, today).until}`) }); }
   // NAP slurry closed period (design/10 §3.4): info from 1 Oct until it starts (region pack dates).
   const y = today.slice(0, 4); const closed = `${y}-${NAP.slurryClosedFrom}`;
   if (today >= `${y}-${NAP.slurryWarnFrom}` && today < closed) out.push({ key: `nap:${y}`, level: "info", title: `Slurry closed period starts ${ddmmyy(closed)}`, body: "Spread before then if ground allows." });
@@ -149,13 +149,14 @@ export function beefAlerts(c, { money = true } = {}) {
       out.push({ key: `dl:${a.id}:${d.kind}`, level: lv === "late" ? "due" : lv, title: `${tagShort(a)} reaches ${d.kind === "bcrs" ? `${f.bcrs.months} months on ${ddmmyy(d.date)} — BCRS${money ? ` £${BCRS_PAYMENT}` : ""}` : `your processor's ${s.processor.maxAgeMonths}-month limit on ${ddmmyy(d.date)}`}`, body: d.left === 0 ? "That's today." : `${d.left} days left.`, href: A(`animal/${a.id}`), group: "deadline" });
     }
   }
-  for (const cow of breedingFemales(data, ix, today)) {
+  const cows = s.breeds === false ? [] : breedingFemales(data, ix, today); // a finishing herd's cows aren't bred
+  for (const cow of cows) {
     const st = scStatus(data, s, ix, cow, today);
     if (st && st.status === "risk") out.push({ key: `sc:${cow.id}`, level: "due", title: `${tagShort(cow)} must calve by ${ddmmyy(st.deadline)} to count${money ? ` (£${SC_PAYMENT})` : ""}`, body: dueInfo(data, s, ix, cow).basis ? "Not scanned in calf yet." : "Not seen bulling yet.", href: A("breeding/board"), group: "sc" });
   }
-  const nsb = breedingFemales(data, ix, today).filter((cow) => notSeenBulling(data, ix, cow, today));
+  const nsb = cows.filter((cow) => notSeenBulling(data, ix, cow, today));
   if (nsb.length) out.push({ key: "nsb", level: "info", title: `${nsb.length} cow${nsb.length > 1 ? "s" : ""} calved over 6 weeks ago with no heat seen`, body: "Cows should cycle 35–42 days after calving.", href: A("breeding/board?f=nsb") });
-  for (const h of replacementHeifers(data, ix, today)) { const w = heiferWindow(data, s, ix, h, today); if (w && w.status === "open" && w.daysLeft <= 14) out.push({ key: `hw:${h.id}`, level: "due", title: `Heifer ${tagShort(h)}: breeding window closes ${ddmmyy(w.serveTo)}`, body: `Serve by then to calve by ${w.maxM} months.`, href: A("breeding/heifers") }); }
+  for (const h of replacementHeifers(data, ix, today, s)) { const w = heiferWindow(data, s, ix, h, today); if (w && w.status === "open" && w.daysLeft <= 14) out.push({ key: `hw:${h.id}`, level: "due", title: `Heifer ${tagShort(h)}: breeding window closes ${ddmmyy(w.serveTo)}`, body: `Serve by then to calve by ${w.maxM} months.`, href: A("breeding/heifers") }); }
   for (const [k, label] of [["hparDate", "Health, performance & antibiotic review"], ["healthPlanSigned", "Animal health plan review"]]) {
     const d = c.ms?.[k]; if (!d) continue; const due = addDays(d, 365); const left = daysBetween(today, due);
     if (left <= 30) out.push({ key: `plan:${k}`, level: left < 0 ? "late" : "due", title: `${label} ${left < 0 ? "overdue" : `due ${ddmmyy(due)}`}`, body: "Book it with your vet.", href: A("paperwork") });

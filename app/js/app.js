@@ -89,6 +89,7 @@ async function boot() {
   endSplash();
   import("./screens/verify.js").then((v) => v.watchConfirmed()).catch((e) => console.warn("verify", e));
   // Bell count, app badge, "became late" notice, push token refresh (services/notify.js).
+  import("./ui/clear-notice.js").then((c) => c.startClearing()).catch((e) => console.warn("clear", e));
   import("./services/notify.js").then((n) => n.startNotify()).catch((e) => console.warn("notify", e));
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost") && qs.get("sw") !== "0") {
     // updateViaCache "none" + a check each time the app comes back to the front, so phones pick up

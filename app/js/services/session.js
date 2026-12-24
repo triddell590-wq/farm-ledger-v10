@@ -6,6 +6,7 @@ import { listMine, groupByFarm } from "./ledgers.js";
 import { ensureProfile } from "./profile.js";
 import { SECTORS } from "../core/policy.js";
 import { friendlyName } from "../sectors/meta.js";
+import { loadCleared, useCleared } from "./cleared.js";
 
 // Old default names ("Beef", "Poultry – Layers") show as the farmer words ("Beef herd", "Laying
 // hens") everywhere; names people typed are kept as they are (review A #42).
@@ -38,12 +39,14 @@ export const session = {
     if (S.loading && !force) return S.loading;
     S.loading = (async () => {
       try { S.profile = await ensureProfile(); } catch (e) { console.warn("profile", e); }
+      const cleared = loadCleared(auth.user.uid).catch(() => {}); // notices this person cleared
       try { S.ledgers = named(await listMine()); } catch (e) { console.warn("ledgers", e); S.ledgers = S.ledgers || []; }
+      await cleared;
       emit("session:ledgers", S.ledgers);
     })();
     try { await S.loading; } finally { S.loading = null; }
   },
-  reset() { S.ledgers = null; S.profile = null; S.farmId = null; },
+  reset() { S.ledgers = null; S.profile = null; S.farmId = null; useCleared([]); },
   /** Server-side use (build/notify/send.mjs): set one person's ledgers so sector loaders find their farm space. */
   useLedgers(list) { S.ledgers = named(list); S.farmId = null; },
   setProfileLocal(p) { S.profile = { ...(S.profile || {}), ...p }; },

@@ -109,6 +109,16 @@ test("quiet hours hold back a late push until they end; prefs switch kinds off",
   assert.ok(!f3.out.some((x) => x.token === "fixture-token-seanPhone"));
 });
 
+test("a notice cleared in the app isn't pushed, for that person only", async () => {
+  await store.set(`ledgers/${fx.ids.beef}/tasks/fx-late3`, { title: "Notify NIFAIS of a death: UK9 012345 00997", due: "2001-01-01", legal: true, done: false });
+  const now = new Date(londonToday(7, 30).getTime() + 2 * 3600000); const nk = "task:fx-late3";
+  await store.set(`users/${fx.users.tom}/notifyLog/${logId(`clear:${fx.ids.beef}:${nk}`)}`, { key: `clear:${fx.ids.beef}:${nk}`, kind: "cleared", sentAt: now, ledgerId: fx.ids.beef, noticeKey: nk, level: "late", legal: true, n: null, marks: [] });
+  await store.update(`users/${fx.users.sean}/devices/seanPhone`, { prefs: { summaryTime: "07:00", kinds: { legal: true } } });
+  const f = fakeFcm(); await runSender({ send: f.send, now });
+  const got = (t) => f.out.filter((x) => x.token === t).map((x) => `${x.msg.title} ${x.msg.body}`).join(" | ");
+  assert.ok(!/00997/.test(got("fixture-token-tomPhone"))); assert.match(got("fixture-token-seanPhone"), /00997|legal jobs are late/);
+});
+
 test("dead tokens are removed; old log entries pruned", async () => {
   await store.set(`users/${fx.users.tom}/devices/oldPhone`, { token: "dead-token", tz: TZ, prefs: { summaryTime: "07:00" }, createdAt: new Date(), lastSeen: new Date() });
   await store.set(`users/${fx.users.tom}/notifyLog/late-old`, { key: "late:x:y", sentAt: new Date(Date.now() - 61 * 86400000) });

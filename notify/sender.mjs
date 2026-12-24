@@ -16,6 +16,7 @@
 import { store } from "../app/js/core/store.js";
 import { session } from "../app/js/services/session.js";
 import { allItems } from "../app/js/services/duties.js";
+import { useCleared } from "../app/js/services/cleared.js";
 import { LEDGER_TYPES } from "../app/js/core/policy.js";
 import {
   normPrefs, localParts, inQuiet, summaryDue, filterForPrefs, lateLegal, summaryMessage, lateMessage, inviteMessage,
@@ -68,6 +69,7 @@ export async function runSender({ send, now = new Date(), log = () => {} } = {})
     for (const e of await store.query(`users/${uid}/notifyLog`).catch(() => [])) {
       if (isStale(e, now)) { await store.remove(`users/${uid}/notifyLog/${e.id}`).catch(() => {}); report.pruned++; } else logs.set(e.id, e);
     }
+    useCleared([...logs.values()]); // notices this person cleared in the app are left out
     const logged = (key) => logs.has(logId(key));
     const mark = async (key, extra = {}) => { const id = logId(key); const e = { key, sentAt: now, ...extra }; logs.set(id, e); await store.set(`users/${uid}/notifyLog/${id}`, e); };
     const cache = new Map();

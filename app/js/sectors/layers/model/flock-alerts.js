@@ -20,7 +20,7 @@ export function layerAlerts(c) {
   if (deadOn(today) >= 3 || (hens && week > hens * 0.02)) out.push({ key: "deaths", level: "late", title: `${week} hens dead this week`, body: "More than usual — worth a look, and the vet if it carries on.", href: L(c, "hens") });
   const st = storeOf(c);
   if (st.over) out.push({ key: "store-old", level: "due", title: `Eggs in the store laid ${dm(st.oldestLay)}`, body: `Over 21 days from lay — sell or use them first; best before ${dm(addDays(st.oldestLay, 28))}.`, href: L(c, "eggs") });
-  for (const f of liveFlocks(c)) { const w = eggWithheld(c, f.houseId); if (w) out.push({ key: `withheld:${f.id}`, level: "late", title: `Don't sell eggs until ${dm(w.until)}`, body: `${w.product || "A medicine"} — egg withdrawal.`, href: L(c, "hens"), legal: true }); }
+  for (const f of liveFlocks(c)) { const w = eggWithheld(c, f.houseId); if (w) out.push({ key: `withheld:${f.id}`, level: "late", title: `Don't sell eggs until ${dm(w.until)}`, body: `${w.product || "A medicine"} — egg withdrawal.`, href: L(c, "hens"), legal: true, marks: [w.until] }); }
   return out;
 }
 

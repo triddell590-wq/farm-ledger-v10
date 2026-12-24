@@ -14,7 +14,7 @@ import { liveSnap } from "./data.js";
 import { tagHtml, pill, numTile, kvRows } from "./ui.js";
 import { onFarm, classOf, describe, ageLong, withdrawal, lastWeight, dlwg, shortName, ordinal } from "./model/animals.js";
 import { breedName, colourName, sexCode, tagParts } from "./model/tags.js";
-import { dueInfo, scStatus, SC_WORDS, SC_LEVEL, lastCalving, birthsToRegister, heiferWindow, HEIFER_WORDS } from "./model/breeding.js";
+import { dueInfo, scStatus, SC_WORDS, SC_LEVEL, lastCalving, birthsToRegister, heiferWindow, HEIFER_WORDS, keptForBreeding } from "./model/breeding.js";
 import { finishingFacts } from "./model/finishing.js";
 import { adj200 } from "./model/finishing.js";
 import { timelineFor } from "./model/timeline.js";
@@ -107,6 +107,7 @@ function tiles(snap, a, cls, lw, gain, target) {
 
 function box(snap, a, cls, f) {
   const { data, s, ix, today } = snap;
+  if (cls === "cow" && !s.breeds) return "";
   if (cls === "cow") {
     const lc = lastCalving(ix, a); const due = dueInfo(data, s, ix, a); const sc = scStatus(data, s, ix, a, today);
     const n = (ix.calvings.get(a.id) || []).length; const prev = (ix.calvings.get(a.id) || []).slice(-2);
@@ -124,7 +125,7 @@ function box(snap, a, cls, f) {
     const ft = a.pedigree?.fertilityTest;
     return html`<div class="card" style="margin-top:12px"><div class="card-head">Fertility</div>${kvRows([["Fertility test", ft?.date ? `${listDateY(ft.date).slice(4)} (${ft.result || "?"}${ft.vet ? `, ${ft.vet}` : ""})` : "Not recorded"]])}</div>`;
   }
-  if (cls === "heifer" && (a.replacement || sexCode(a.sex) === "F")) {
+  if (cls === "heifer" && sexCode(a.sex) === "F" && keptForBreeding(data, s, ix, a, today)) {
     const w = heiferWindow(data, s, ix, a, today);
     if (w && !f?.deadlines.length) return html`<div class="card" style="margin-top:12px"><div class="card-head">Breeding window</div>${kvRows([["Status", HEIFER_WORDS[w.status], w.status === "missed" ? "late" : w.status === "open" ? "due" : ""], ["Serve between", `${listDate(w.serveFrom).slice(4)} – ${listDateY(w.serveTo).slice(4)}`], ["Best: serve by", `${listDate(w.best).slice(4)} (calve at 24 months)`]])}</div>`;
   }
@@ -151,9 +152,9 @@ function sections(snap, a) {
 export const bvdWord = (s) => ({ BVDN: "Negative (BVDN)", INDNEG: "Indirect negative", BVDP: "Positive (BVDP)", BVDI: "Inconclusive", BVDU: "Untested" }[s] || s);
 
 function moreSheet(snap, a, cls) {
-  const female = sexCode(a.sex) === "F";
+  const female = sexCode(a.sex) === "F"; const breeds = female && snap.s.breeds;
   const items = [
-    female && ["calving", "Record a calving", "birth"], female && ["service", "Bull in or AI", "beef"], female && ["scan", "Scan result", "search"], female && ["heat", "Seen bulling", "clock"],
+    female && ["calving", "Record a calving", "birth"], breeds && ["service", "Bull in or AI", "beef"], breeds && ["scan", "Scan result", "search"], breeds && ["heat", "Seen bulling", "clock"],
     ["bvd", "BVD result", "syringe"], ["retag", "Replace a tag", "tag"], ["vetop", "Castration or disbudding", "syringe"], ["edit", "Edit identity", "edit"],
     ["death", "Record a death", "alert"],
     ["delete", "Delete this animal (added by mistake)", "trash"],

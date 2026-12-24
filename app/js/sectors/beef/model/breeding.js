@@ -102,10 +102,19 @@ export function heiferWindow(data, s, ix, a, today) {
 }
 export const HEIFER_WORDS = { open: "Window open", served: "Served", inCalf: "In calf", young: "Too young", missed: "Missed" };
 
-/** Replacement heifers: females not calved, 9 months+, not marked for finishing. */
-export function replacementHeifers(data, ix, today) {
-  return data.animals.filter((a) => onFarm(a) && sexCode(a.sex) === "F" && !(ix.calvings.get(a.id) || []).length && (ageMonths(a, today) ?? 0) >= 9
-    && classOf(ix, a, today) !== "finisher" && (a.replacement || classOf(ix, a, today) === "heifer"));
+/** Is this heifer kept for breeding? Never in a store or finishing herd, nor in a finishing group;
+ *  in a herd that breeds and finishes, only once marked as a replacement, served or scanned. */
+export function keptForBreeding(data, s, ix, a, today) {
+  if (s && s.breeds === false) return false;
+  if (classOf(ix, a, today) === "finisher") return false;
+  if (a.replacement) return true;
+  if (classOf(ix, a, today) !== "heifer") return false;
+  if (!s || !s.finishes) return true;
+  const { svc, scans } = breedingSince(data, a, null); return svc.length > 0 || scans.length > 0;
+}
+/** Replacement heifers: females not calved, 9 months+, kept for breeding. */
+export function replacementHeifers(data, ix, today, s) {
+  return data.animals.filter((a) => onFarm(a) && sexCode(a.sex) === "F" && !(ix.calvings.get(a.id) || []).length && (ageMonths(a, today) ?? 0) >= 9 && keptForBreeding(data, s, ix, a, today));
 }
 
 /** Deadline days for a calf's registration steps. registerMode 'nifais' = NIFAIS used as the herd register. */

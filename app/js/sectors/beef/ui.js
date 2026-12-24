@@ -39,7 +39,7 @@ export function urgentPill(snap, a) {
     const f = finishingFacts(snap.data, snap.s, ix, a, today); const n = f.nearest;
     if (n && n.left >= 0 && n.left <= 30) return ["due", `${n.kind === "bcrs" ? "BCRS" : "Spec"} · ${n.left} d`];
   }
-  if (cls === "cow") { const d = dueInfo(snap.data, snap.s, ix, a); const dd = d.date || d.from; if (dd && daysBetween(today, dd) <= 7 && daysBetween(today, dd) >= -14) return ["due", daysBetween(today, dd) < 0 ? `${-daysBetween(today, dd)} d over` : `Due ${listDate(dd).slice(0, 3)}`]; }
+  if (cls === "cow" && snap.s.breeds) { const d = dueInfo(snap.data, snap.s, ix, a); const dd = d.date || d.from; if (dd && daysBetween(today, dd) <= 7 && daysBetween(today, dd) >= -14) return ["due", daysBetween(today, dd) < 0 ? `${-daysBetween(today, dd)} d over` : `Due ${listDate(dd).slice(0, 3)}`]; }
   return null;
 }
 export function animalRow(snap, a, { selectable = false, selected = false, href = true, extra = "", best = false } = {}) {

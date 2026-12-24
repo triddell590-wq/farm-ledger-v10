@@ -16,9 +16,10 @@ import { addDays, daysBetween, ddmmyy } from "../../core/dates.js";
 import { listDate, num, plural, moneyText } from "../../ui/format.js";
 import { largeTitle, groupLabel, emptyState } from "../../screens/common.js";
 import { alertCard } from "../../screens/overview-today.js";
+import { uncleared } from "../../services/cleared.js";
 import { liveSnap } from "./data.js";
 import { numTile, sparkBars, tagHtml, animalLabel } from "./ui.js";
-import { autoMode, MODE_NAMES, scLimitDays } from "./model/rules.js";
+import { autoMode, finishingMode, MODE_NAMES, scLimitDays } from "./model/rules.js";
 import { onFarm, classOf, CLASS_NAMES, CLASS_ONE, ageMonths, lastWeight } from "./model/animals.js";
 import { breedingFemales, dueInfo, scStatus, notSeenBulling, replacementHeifers, heiferWindow, birthsToRegister, lastCalving, calvingSeason, calvedInSeason } from "./model/breeding.js";
 import { deadlineAnimals, finishingFacts } from "./model/finishing.js";
@@ -31,9 +32,11 @@ import { beefBanner } from "./model/region.js";
 const LS = (lid) => `fl10-beef-mode-${lid}`;
 function savedMode(lid) { try { return localStorage.getItem(LS(lid)) || "auto"; } catch (e) { return "auto"; } }
 
+const byDate = (snap) => (snap.s.breeds ? autoMode(snap.s.calvingSeason, snap.today) : finishingMode(snap.today));
+const modesFor = (snap) => (snap.s.breeds ? ["calving", "breeding", "sales", "winter"] : ["sales", "winter"]);
 export function modeFor(snap) {
   const m = savedMode(snap.lid);
-  return m === "auto" ? autoMode(snap.s.calvingSeason, snap.today) : m;
+  return m === "auto" || !modesFor(snap).includes(m) ? byDate(snap) : m;
 }
 export function contextLine(snap) {
   const herdNo = snap.meta.keeper?.herdNo || snap.s.herdNo;
@@ -59,15 +62,15 @@ async function paint(body, snap) {
     return;
   }
   const { lid, today } = snap; const money = canRead(snap.role, "finance");
-  const mode = modeFor(snap); const auto = savedMode(lid) === "auto";
+  const mode = modeFor(snap); const auto = !modesFor(snap).includes(savedMode(lid));
   const by = { uid: auth.user?.uid, name: auth.user?.displayName || auth.user?.email };
   const gen = todayTasks(snap.c, snap.doneKeys).map((t) => ({ id: t.key, title: t.title, due: t.due, href: t.href, legal: t.legal, generated: true, done: false, ledger: snap.ledger, tick: (d) => tickGenerated(lid, snap, t, d, by) }));
   const stored = (await todaysTasks([snap.ledger])).filter((t) => !t.sourceRef || t.done);
-  const dd = homeDedupe(beefAlerts(snap.c, { money }), [...gen, ...stored]); const tasks = dd.tasks;
+  const dd = homeDedupe(uncleared(lid, beefAlerts(snap.c, { money })), [...gen, ...stored]); const tasks = dd.tasks;
   const week = weekTasks(snap.c, snap.doneKeys);
   const LV = { late: 0, due: 1, info: 2 };
   const alerts = dd.alerts.map((a) => ({ ...a, level: alertLevel(a, today) })).sort((a, b) => LV[a.level] - LV[b.level]);
-  const dueSoon = breedingFemales(snap.data, snap.ix, today).some((c) => { const d = dueInfo(snap.data, snap.s, snap.ix, c); const dd = d.date || d.from; return dd && daysBetween(today, dd) <= 14 && daysBetween(today, dd) >= -21; });
+  const dueSoon = snap.s.breeds && breedingFemales(snap.data, snap.ix, today).some((c) => { const d = dueInfo(snap.data, snap.s, snap.ix, c); const dd = d.date || d.from; return dd && daysBetween(today, dd) <= 14 && daysBetween(today, dd) >= -21; });
   const blocks = [mode]; if (dueSoon && mode !== "calving") blocks.unshift("calving");
   const head = snap.data.animals.filter(onFarm);
   const scrollY = window.scrollY;
@@ -104,9 +107,9 @@ function herdStrip(snap, head) {
 function modeSheet(snap, after) {
   const cur = savedMode(snap.lid);
   const body = el(html`<div><p class="sheet-title-sm">Season mode</p>${radioGroup("mode", [
-    { value: "auto", label: "Automatic (by date)", help: `${snap.s.calvingSeason} calving · now ${MODE_NAMES[autoMode(snap.s.calvingSeason, snap.today)]}` },
-    ...["calving", "breeding", "sales", "winter"].map((m) => ({ value: m, label: `${MODE_NAMES[m]} mode` })),
-  ], cur)}<p class="hint">Modes only change the order of the Today screen. Nothing is hidden.</p></div>`);
+    { value: "auto", label: "Automatic (by date)", help: `${snap.s.breeds ? `${snap.s.calvingSeason} calving · ` : ""}now ${MODE_NAMES[byDate(snap)]}` },
+    ...modesFor(snap).map((m) => ({ value: m, label: `${MODE_NAMES[m]} mode` })),
+  ], modesFor(snap).includes(cur) ? cur : "auto")}<p class="hint">Modes only change the order of the Today screen. Nothing is hidden.</p></div>`);
   const f = wireForm(body);
   const sh = openSheet({ size: "small", body, label: "Season mode", auto: true });
   f.onChange(() => { try { localStorage.setItem(`fl10-beef-mode-${snap.lid}`, f.values().mode); } catch (e) { /* blocked */ } sh.close(true, { force: true }); after(); });
@@ -115,7 +118,7 @@ function modeSheet(snap, after) {
 function seasonBlock(mode, snap, money) {
   const { data, s, ix, today, lid } = snap; const L = (h) => `#/l/${lid}/${h}`;
   if (mode === "calving") {
-    const cows = breedingFemales(data, ix, today).concat(replacementHeifers(data, ix, today));
+    const cows = breedingFemales(data, ix, today).concat(replacementHeifers(data, ix, today, s));
     const dues = cows.map((c) => ({ c, d: dueInfo(data, s, ix, c) })).map((x) => ({ ...x, dd: x.d.date || x.d.from })).filter((x) => x.dd && daysBetween(today, x.dd) >= -21 && !(lastCalving(ix, x.c) && lastCalving(ix, x.c).date > addDays(x.dd, -200)));
     const week = dues.filter((x) => daysBetween(today, x.dd) <= 7).sort((a, b) => a.dd.localeCompare(b.dd));
     const bars = Array.from({ length: 14 }, (_, i) => dues.filter((x) => x.dd === addDays(today, i)).length);
@@ -137,7 +140,7 @@ function seasonBlock(mode, snap, money) {
     const sc = cows.map((c) => scStatus(data, s, ix, c, today)).filter(Boolean);
     const okN = sc.filter((x) => x.status === "ok" || x.status === "open").length;
     const nsb = cows.filter((c) => notSeenBulling(data, ix, c, today)).length;
-    const heif = replacementHeifers(data, ix, today).filter((h) => heiferWindow(data, s, ix, h, today)?.status === "open").length;
+    const heif = replacementHeifers(data, ix, today, s).filter((h) => heiferWindow(data, s, ix, h, today)?.status === "open").length;
     let hero;
     if (bull) {
       const outD = bull.bullOut || bull.plannedOut || addDays(bull.bullIn, 63); const len = daysBetween(bull.bullIn, outD); const day = daysBetween(bull.bullIn, today) + 1;
@@ -159,7 +162,7 @@ function seasonBlock(mode, snap, money) {
     return html`<a class="num-tile hero" href="${L("finishing")}"><span class="label">Finishing</span><span class="value">${num(finishers.length || fin.length)}</span>
         <span class="sub">${month} at a deadline this month</span>${n ? html`<span class="sub">Next: ${tagHtml(n.a.tag)} — ${n.f.nearest.kind === "bcrs" ? `BCRS ${n.f.bcrs.months} months` : "processor spec"} on ${listDate(n.f.nearest.date)} (${n.f.nearest.left} d)</span>` : ""}</a>
       ${numTile({ label: "Weigh due", value: num(unweighed), delta: `not weighed in ${s.weighEveryDays} days`, href: L("herd?f=unweighed"), tone: unweighed ? "due" : "" })}
-      ${numTile({ label: "Weanlings", value: num(weanlings), delta: "calves 6 months+ on cows", href: L("herd?f=calf") })}
+      ${s.breeds && numTile({ label: "Weanlings", value: num(weanlings), delta: "calves 6 months+ on cows", href: L("herd?f=calf") })}
       ${numTile({ hero: true, label: "Housing", value: housing ? listDate(housing) : "Not planned", delta: spaces ? `shed spaces ${spaces} for ${snap.data.animals.filter(onFarm).length} head` : "Set housing date and shed spaces in Targets", href: L("targets"), tone: spaces && spaces < snap.data.animals.filter(onFarm).length ? "late" : "" })}`;
   }
   // winter feeding

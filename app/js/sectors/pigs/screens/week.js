@@ -13,6 +13,7 @@ import { canRead, canWrite, canWriteMeta } from "../../../core/policy.js";
 import { addDays, daysBetween } from "../model/dates.js";
 import { largeTitle, groupLabel, emptyState } from "../../../screens/common.js";
 import { alertCard } from "../../../screens/overview-today.js";
+import { uncleared } from "../../../services/cleared.js";
 import { homeBanners } from "../../../content/region-rules.js";
 import { liveSnap } from "../data.js";
 import { numTile, roomTile, dm, d2, n0, pctText, pounds, headRow, okCard, plural } from "../ui.js";
@@ -129,7 +130,7 @@ function deathsLine(snap) {
 async function taskSection(snap, node) {
   const gen = todayTasks(snap.c).map((t) => ({ id: t.key, title: t.title, due: t.due, sub: t.sub, href: t.href, legal: t.legal, generated: true, done: false, ledger: snap.ledger, tick: (d) => tickGenerated(snap.lid, snap, t, d) }));
   const stored = (await todaysTasks([snap.ledger])).filter((t) => !t.sourceRef || t.done);
-  const tasks = homeDedupe(pigAlerts(snap.c).filter((a) => a.level === "late").slice(0, 3), [...gen, ...stored]).tasks; // late alerts stay at the top
+  const tasks = homeDedupe(uncleared(snap.lid, pigAlerts(snap.c)).filter((a) => a.level === "late").slice(0, 3), [...gen, ...stored]).tasks; // late alerts stay at the top
   const tb = node.querySelector("[data-tasks]");
   tb.append(el(groupLabel("To do today", nowCount(tasks, snap.today) || "")));
   tb.append(tasks.length ? taskList(tasks, { max: 12, onChange: () => {}, today: snap.today }) : el(okCard("Nothing else to do today.")));
@@ -145,7 +146,7 @@ async function paint(body, snap) {
     return;
   }
   const rf = roomFacts(snap.c);
-  const alerts = pigAlerts(snap.c).filter((a) => a.level === "late").slice(0, 3);
+  const alerts = uncleared(lid, pigAlerts(snap.c)).filter((a) => a.level === "late").slice(0, 3);
   const board = [...rf].sort((a, b) => ({ late: 0, due: 1 }[a.tile.level] ?? 2) - ({ late: 0, due: 1 }[b.tile.level] ?? 2)).slice(0, 6);
   const allEmpty = rf.every((x) => !x.batch && !x.sowsIn.length && !x.litters.length);
   const banners = homeBanners(snap.ledger.region || "NI", ["pigs"], snap.today);

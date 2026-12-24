@@ -7,7 +7,7 @@
 //     legal, kind, title, body, href, due }
 // Kinds a person can switch on/off: legal · withdrawal · sampling · tasks · invites.
 
-import { inferDue, sameObligation, bellCount, SOON_DAYS } from "./today-rules.js";
+import { inferDue, sameObligation, alertLevel, bellCount, SOON_DAYS } from "./today-rules.js";
 import { daysBetween } from "../core/dates.js";
 
 export const KINDS = ["legal", "withdrawal", "sampling", "tasks", "invites"];
@@ -120,7 +120,7 @@ export function itemsFrom(ledger, alerts = [], tasks = [], today) {
     if (twin) used.add(twin.key);
     const due = a.date || a.due || (twin && twin.due) || (a.level === "due" ? inferDue(`${a.title} ${a.body || ""}`, today) : null);
     const lvl = twin && twin.due && today && twin.due < today && a.level !== "info" ? "late" : levelFor(a.level || "info", due, today);
-    raw.push({ ...base, source: "alert", id: `${ledger.id}|a|${key}`, key, level: lvl, legal: !!(a.legal || (twin && twin.legal)), title: String(a.title), body: String(a.body || ""), href: a.href || `#/l/${ledger.id}`, due: due || null });
+    raw.push({ ...base, source: "alert", id: `${ledger.id}|a|${key}`, key, level: lvl, legal: !!(a.legal || (twin && twin.legal)), title: String(a.title), body: String(a.body || ""), href: a.href || `#/l/${ledger.id}`, due: due || null, clearLevel: alertLevel(a, today), marks: a.marks || [] });
   }
   const seen = new Set(raw.map((x) => x.key));
   const titles = new Set(raw.map((x) => x.title.toLowerCase()));
@@ -128,7 +128,7 @@ export function itemsFrom(ledger, alerts = [], tasks = [], today) {
     if (used.has(t.key) || seen.has(t.key) || titles.has(String(t.title).toLowerCase())) continue;
     seen.add(t.key); titles.add(String(t.title).toLowerCase());
     const lvl = t.due && today && t.due < today ? "late" : levelFor("due", t.due, today);
-    raw.push({ ...base, source: "task", id: `${ledger.id}|t|${t.key}`, key: t.key, level: lvl, legal: !!t.legal, title: String(t.title), body: String(t.sub || t.note || ""), href: t.href || `#/l/${ledger.id}`, due: t.due || null });
+    raw.push({ ...base, source: "task", id: `${ledger.id}|t|${t.key}`, key: t.key, level: lvl, legal: !!t.legal, title: String(t.title), body: String(t.sub || t.note || ""), href: t.href || `#/l/${ledger.id}`, due: t.due || null, clearLevel: lvl });
   }
   const out = raw.map((it) => { it.kind = classify(it); return forRole(it); });
   return out.sort((a, b) => LEVEL[a.level] - LEVEL[b.level] || (b.legal - a.legal) || String(a.due || "").localeCompare(String(b.due || "")));
