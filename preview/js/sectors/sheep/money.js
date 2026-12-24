@@ -78,12 +78,12 @@ export default async function moneyScreen(ctx) {
         <p class="form-label">Deductions this year</p>${kvRows([["Levy", moneyText(m.deductions.levy)], ["Haulage", moneyText(m.deductions.haulage)], ["Commission", moneyText(m.deductions.commission)]])}</div>
       <div class="section">${groupLabel("Sales", m.sales.length)}<div class="list">${m.sales.slice().reverse().map((f) => html`<div class="row no-lead"><span class="main"><span class="primary">${f.note || "Sale"}</span><span class="secondary">${short(f.date)}${f.gross && f.gross !== f.amount ? ` · gross ${moneyText(f.gross)}` : ""}${(f.lines || []).map((l) => l.grade).filter(Boolean).length ? ` · grade ${(f.lines || []).map((l) => l.grade).filter(Boolean).join(", ")}` : ""}</span></span><span class="kv-v">${moneyText(f.amount)}</span></div>`)}</div></div>`
         : emptyState({ sector: "sheep", title: "No sheep sales this year", body: "Sales appear here when you draft and sell lambs, with the price per lamb and the deductions." })}
-      ${canWrite(ledger.role, "finance") ? html`<button type="button" class="btn secondary" data-add style="margin-top:16px">${raw(icon("plus"))} Add income or a cost</button>` : ""}
+      ${!isTab && canWrite(ledger.role, "finance") ? html`<button type="button" class="btn secondary" data-add style="margin-top:16px">${raw(icon("plus"))} Add income or a cost</button>` : ""}
       <p class="foot-note">Costs are the money lines in this Sheep ledger. Wool, scheme payments and cull ewe sales are recognised from their category or note.</p></div>`);
     body.replaceChildren(node);
     const f = wireForm(node); f.onChange(() => { st.year = +f.values().year; paint(); });
     node.querySelector("[data-add]")?.addEventListener("click", () => openMoneySheet(ledger, null, { onSaved: paint }));
   };
   await paint();
-  return { el: body, title: "Money per ewe", depth: isTab ? 0 : 1, tab: isTab ? "money" : "more" };
+  return { el: body, refresh: paint, title: "Money per ewe", depth: isTab ? 0 : 1, tab: isTab ? "money" : "more" };
 }

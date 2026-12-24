@@ -132,14 +132,17 @@ export default async function today(farm, params) {
   fill().catch((e) => { console.error("today", e); tb.querySelector("[data-checking]")?.replaceWith(el(html`<p class="t-callout ink-2">Couldn't work out today's jobs. Open Today again to retry.</p>`)); });
 
   const writable = ledgers.filter((l) => canWrite(l.role, "tasks"));
+  const payers = [...ledgers, farm?.space].filter((l) => l && canWrite(l.role, "finance"));
   const fab = writable.length ? async () => {
     let target = writable[0];
     if (writable.length > 1) {
-      const b = el(html`<div><p class="sheet-title-sm">Add to which?</p><div class="list">${writable.map((l) => html`<button type="button" class="row" data-l="${l.id}" data-sector="${l.type}">${sectorTile(l.type)}<span class="main"><span class="primary">${l.name}</span></span></button>`)}</div></div>`);
+      const b = el(html`<div><p class="sheet-title-sm">Add to which?</p><div class="list">${writable.map((l) => html`<button type="button" class="row" data-l="${l.id}" data-sector="${l.type}">${sectorTile(l.type)}<span class="main"><span class="primary">${l.name}</span></span></button>`)}</div>
+        ${payers.length ? html`<div class="list" style="margin-top:12px"><button type="button" class="row" data-l="money"><span class="tile neutral">${raw(icon("money"))}</span><span class="main"><span class="primary">Money in or out</span><span class="secondary">A bill or a sale, for any part of the farm</span></span></button></div>` : ""}</div>`);
       const sh = openSheet({ size: "small", body: b, label: "Add to which?", auto: true });
-      target = await new Promise((r) => { b.addEventListener("click", (e) => { const x = e.target.closest("[data-l]"); if (x) { sh.close(undefined, { force: true }); r(writable.find((l) => l.id === x.dataset.l)); } }); sh.done.then(() => r(null)); });
+      target = await new Promise((r) => { b.addEventListener("click", (e) => { const x = e.target.closest("[data-l]"); if (x) { sh.close(undefined, { force: true }); r(x.dataset.l === "money" ? "money" : writable.find((l) => l.id === x.dataset.l)); } }); sh.done.then(() => r(null)); });
       if (!target) return;
       await new Promise((r) => setTimeout(r, 200));
+      if (target === "money") return (await import("../ui/money-sheet.js")).openMoneySheet(payers[0], null, { choose: payers });
     }
     const mod = await sectorModule(target.type);
     return mod.fab && mod.fab({ ledger: target, role: target.role, where: (mod.tabs && mod.tabs[0] && mod.tabs[0].id) || "" });

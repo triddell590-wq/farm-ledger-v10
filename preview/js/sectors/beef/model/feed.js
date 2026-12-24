@@ -106,7 +106,7 @@ export function rationDay(r, heads, blockKg) {
 /** opts.headsOf(g, day): head count for groups that aren't lists of animals (a sheep mob's count,
  *  a dairy group) — shared with dairy and sheep (Tom, 2 Dec). */
 export function mealToday(feedGroups, adjust, data, today, blockKg = 0, opts = {}) {
-  let kg = 0, silage = 0; const rows = [];
+  let kg = 0, silage = 0; const rows = []; const byMeal = {};
   const live = new Set((data.animals || []).filter(onFarm).map((a) => a.id));
   for (const g of feedGroups || []) {
     if (g.deleted) continue;
@@ -116,10 +116,10 @@ export function mealToday(feedGroups, adjust, data, today, blockKg = 0, opts = {
     const adj = (adjust || []).find((x) => !x.deleted && x.groupId === g.id && x.date === today);
     if (adj && has(adj.meal)) meal = n(adj.meal);
     let sil = day.silage; if (adj && has(adj.silage)) sil = n(adj.silage);
-    kg += meal; silage += sil;
-    rows.push({ group: g, ration: r || null, heads, perHead: heads ? meal / heads : 0, meal, silage: sil, silageHead: heads ? sil / heads : 0, blocks: r && n(r.blocks) > 0 ? n(r.blocks) / (n(r.every) > 1 ? n(r.every) : 1) : 0 });
+    kg += meal; silage += sil; const mealId = r?.mealId || ""; if (meal) byMeal[mealId] = (byMeal[mealId] || 0) + meal;
+    rows.push({ group: g, ration: r || null, mealId, heads, perHead: heads ? meal / heads : 0, meal, silage: sil, silageHead: heads ? sil / heads : 0, blocks: r && n(r.blocks) > 0 ? n(r.blocks) / (n(r.every) > 1 ? n(r.every) : 1) : 0 });
   }
-  return { kg, silage, rows };
+  return { kg, silage, rows, byMeal };
 }
 
 /** Meal calculator (design/10 §8.3): editable table, kg/head/day for a 500 kg steer. Guide only. */
@@ -134,9 +134,10 @@ export function rationSilageKg(r, heads, blockKg) {
   return n(r.silage) * heads;
 }
 export const silageEatenKg = (feedGroups, adjust, data, from, today, blockKg, opts) => feedEaten(feedGroups, adjust, data, from, today, blockKg, opts).silage;
-/** Meal and silage kg fed by the groups from `from` to `today` inclusive (v9 rations + day adjustments). */
+/** Meal and silage kg fed by the groups from `from` to `today` inclusive (v9 rations + day adjustments);
+ *  byMeal splits the meal by which one was fed ({ mealId: kg }, "" = no name). */
 export function feedEaten(feedGroups, adjust, data, from, today, blockKg, opts = {}) {
-  const out = { meal: 0, silage: 0 }; if (!from) return out;
+  const out = { meal: 0, silage: 0, byMeal: {} }; if (!from) return out;
   const adj = new Map((adjust || []).filter((a) => !a.deleted).map((a) => [a.groupId + "|" + a.date, a]));
   for (const g of feedGroups || []) {
     if (g.deleted) continue; const ids = new Set(feedMembers(g, data));
@@ -148,7 +149,7 @@ export function feedEaten(feedGroups, adjust, data, from, today, blockKg, opts =
       const day = rationDay(r, heads, blockKg); let sil = day.silage, meal = day.meal; const a = adj.get(g.id + "|" + d);
       if (a && a.silage != null && a.silage !== "") sil = n(a.silage);
       if (a && a.meal != null && a.meal !== "") meal = n(a.meal);
-      out.silage += sil; out.meal += meal;
+      out.silage += sil; out.meal += meal; if (meal) out.byMeal[r.mealId || ""] = (out.byMeal[r.mealId || ""] || 0) + meal;
     }
   }
   return out;

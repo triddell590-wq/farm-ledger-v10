@@ -3,11 +3,11 @@ import { html, raw } from "../core/html.js";
 import { el } from "../ui/dom.js";
 import { icon } from "../ui/icons.js";
 import { canRead, canWrite } from "../core/policy.js";
-import { moneyFor, periodRange, vatPeriodFor } from "../services/money.js";
+import { moneyFor, periodRange, vatPeriodFor, watchMoney } from "../services/money.js";
 import { vatOf, rateText } from "../services/vat.js";
-import { shortDate } from "../core/dates.js";
 import { segmented, wireForm } from "../ui/form.js";
-import { money, moneyText } from "../ui/format.js";
+import { moneyText } from "../ui/format.js";
+import { PERIODS, moneySum, moneyRows } from "../ui/money-list.js";
 import { openMoneySheet, openMoneyEntry } from "../ui/money-sheet.js";
 import { toCSV } from "../services/export.js";
 import { download } from "../ui/download.js";
@@ -18,33 +18,27 @@ let period = "month"; let shown = 40;
 export default async function moneyTab(farm) {
   const ledgers = farm ? [farm.space, ...farm.ledgers].filter((l) => l && canRead(l.role, "finance")) : [];
   const body = el(html`<div>${largeTitle("Money")}
-    <div data-seg>${segmented("period", [{ value: "month", label: "This month" }, { value: "ytd", label: "Year to date" }, { value: "last", label: "Last year" }], period)}</div>
+    <div data-seg>${segmented("period", PERIODS, period)}</div>
     <div data-out></div></div>`);
   const vb = el(html`<div data-vat></div>`); // VAT card: kept across repaints, shown just under the in/out totals
   const out = body.querySelector("[data-out]");
   const paint = async () => {
     if (!ledgers.length) { out.replaceChildren(el(emptyState({ iconName: "lock", title: "Money is hidden for your role", body: "Ask the farm's owner if you need to see it." }))); return; }
     const range = periodRange(period); const m = await moneyFor(ledgers, range);
-    const left = m.totalIn - m.totalOut; const margin = m.totalIn ? Math.round((left / m.totalIn) * 100) : null;
+    // every ledger is listed, with or without entries, so its Money tab is always one tap away
+    const places = [...m.byLedger, ...ledgers.filter((l) => l.type !== "farm" && !m.byLedger.some((x) => x.ledger.id === l.id)).map((ledger) => ({ ledger, in: 0, out: 0 }))];
     const max = Math.max(1, ...m.byLedger.map((x) => Math.max(x.in, x.out)));
     out.replaceChildren(el(html`<div>
-      <div class="card pad" style="margin-top:16px"><div class="money-sum">
-        <span class="ink-2">Money in</span><span class="v">${money(m.totalIn)}</span>
-        <span class="ink-2">Money out</span><span class="v">${money(m.totalOut)}</span>
-        <span class="ink-2">Left over</span><span class="v">${money(left)}${margin != null ? html` <span class="t-callout ink-2">${margin}%</span>` : ""}</span></div></div>
+      ${moneySum(m)}
       <div class="section">${groupLabel("By herd and flock")}
-        ${m.byLedger.length ? html`<div class="list">${m.byLedger.map((x) => html`<a class="row" href="${x.ledger.type === "farm" ? "#/farm/money" : `#/l/${x.ledger.id}/money`}" data-sector="${x.ledger.type === "farm" ? "" : x.ledger.type}">
+        ${places.length ? html`<div class="list">${places.map((x) => html`<a class="row" href="${x.ledger.type === "farm" ? "#/farm/money" : `#/l/${x.ledger.id}/money`}" data-sector="${x.ledger.type === "farm" ? "" : x.ledger.type}">
           ${x.ledger.type === "farm" ? html`<span class="tile neutral">${raw(icon("farm"))}</span>` : sectorTile(x.ledger.type)}
           <span class="main"><span class="primary">${x.ledger.type === "farm" ? "Whole farm (not one ledger)" : x.ledger.name}</span>
           <span class="secondary">In ${moneyText(x.in)} · Out ${moneyText(x.out)}</span>
           <span class="bar-track" style="margin-top:6px;height:6px"><span style="width:${(x.in / max) * 100}%;${x.ledger.type === "farm" ? "background:var(--ink-3)" : ""}"></span></span></span></a>`)}</div>`
           : html`<div class="card pad t-callout ink-2">No money entries in this period.</div>`}</div>
       ${m.byCat.length ? html`<p class="t-callout ink-2" style="margin:16px 4px 0">Biggest costs: ${m.byCat.slice(0, 3).map(([c, v]) => `${c} ${moneyText(v)}`).join(" · ")}</p>` : ""}
-      ${m.rows.length ? html`<div class="section">${groupLabel("Entries", m.rows.length)}<div class="list">${m.rows.slice(0, shown).map((r, i) => html`<button type="button" class="row no-lead" data-i="${i}">
-        <span class="main"><span class="primary">${r.category || (r.kind === "revenue" ? "Money in" : "Money out")}${r.note ? html` <span class="ink-2">· ${r.note}</span>` : ""}</span>
-        <span class="secondary">${shortDate(r.date)} · ${r.ledger.type === "farm" ? "Whole farm" : r.ledger.name}${vatOf(r).vat ? ` · VAT ${moneyText(vatOf(r).vat, true)}` : ""}</span></span>
-        <span class="value">${r.kind === "revenue" ? "+" : "−"}${moneyText(r.amount, true)}</span><span class="chev">${raw(icon("chevron"))}</span></button>`)}</div>
-        ${m.rows.length > shown ? html`<button type="button" class="text-btn" data-more>Show all ${m.rows.length}</button>` : ""}</div>` : ""}
+      ${moneyRows(m.rows, shown, (r) => (r.ledger.type === "farm" ? "Whole farm" : r.ledger.name))}
       <div class="section btn-col"><button type="button" class="btn secondary" data-export>${raw(icon("download"))}Export for accountant</button></div>
     </div>`));
     out.querySelector(".money-sum").closest(".card").after(vb);
@@ -69,7 +63,8 @@ export default async function moneyTab(farm) {
   const repaint = () => { paint(); paintVat(); };
   const f = wireForm(body.querySelector("[data-seg]")); f.onChange(() => { period = f.values().period; shown = 40; paint(); });
   await paint(); paintVat().catch((e) => console.error("vat", e));
-  const space = farm && farm.space && canWrite(farm.space.role, "finance") ? farm.space : null;
-  return { el: body, title: "Money", fab: space ? () => openMoneySheet({ ...space, name: "Whole farm" }, null, { onSaved: () => setTimeout(repaint, 50) }) : null };
+  const stop = watchMoney(ledgers, repaint);
+  const mine = ledgers.filter((l) => canWrite(l.role, "finance")); const choose = [...mine.filter((l) => l.type !== "farm"), ...mine.filter((l) => l.type === "farm")];
+  return { el: body, title: "Money", destroy: stop, fab: choose.length ? () => openMoneySheet(choose[0], null, { choose }) : null };
 }
 export { META };

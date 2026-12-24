@@ -22,6 +22,7 @@ import { feedSheet } from "./money.js";
 
 import { dairyFeed, SILAGE_T_MONTH, FEED_GROUPS } from "../feed-groups.js";
 import { fodderCard, pitsSection, wirePits, feedTable, pricesCard, pricesSheet, rationSheet, saveGroupFeed, stopGroupFeed, saveFeedPrices } from "../../feed-kit.js";
+import { renameMeals } from "../../meal-fields.js";
 import { costSection } from "../../beef/feed-cards.js";
 import { fodderBudget as budgetOf } from "../../beef/model/feed.js";
 import { GROUP_NAMES } from "../model/cows.js";
@@ -62,14 +63,14 @@ export function feedLine(snap) {
 // bales, silage and meal by group, each group's ration, feed prices, cost a head and margin.
 function feedPage(snap) {
   const { lid } = snap; const f = dairyFeed(snap); const { k } = f;
-  const money = k.money; const price = money ? +f.prices.meal || 0 : 0;
+  const money = k.money;
   const del = money ? snap.data.finance.filter((r) => !r.deleted && r.kind === "expense" && r.category === "Feed").sort((a, b) => b.date.localeCompare(a.date)) : [];
   const unset = f.groups.filter((g) => !g.fg && g.heads);
   const node = el(html`<div class="feed-kit">${backLink(`#/l/${lid}/milking`, "Milking")}${largeTitle("Feed and silage", `${num(f.counts.milking || 0)} milking · ${num(f.counts.dry || 0)} dry · ${num((f.counts.heifer || 0) + (f.counts.calf || 0))} youngstock`)}
     ${fodderCard(k, { stock: f.stock, heads: Object.fromEntries(FEED_GROUPS.map((g) => [g, f.counts[g] || 0])), names: GROUP_NAMES, rates: SILAGE_T_MONTH, source: "Housed silage need a month: DAERA guide figures." })}
     ${pitsSection(k, f.stock)}
     ${feedTable(f.day, f.winter, "silage", { blockKg: f.blockKg, canFeed: k.canFeed, where: "in Cows → Groups" })}
-    ${feedTable(f.day, f.winter, "meal", { price, canFeed: k.canFeed, where: "in Cows → Groups" })}
+    ${feedTable(f.day, f.winter, "meal", { meals: f.prices.meals, canFeed: k.canFeed, where: "in Cows → Groups" })}
     ${k.canFeed && unset.length ? html`<div class="section">${groupLabel("Not fed yet")}<div class="list">${unset.map((g) => html`<button type="button" class="row no-lead" data-group="${g.key}"><span class="main"><span class="primary">${g.name}</span><span class="secondary">${g.heads} head · tap to set what they eat</span></span><span class="chev">${raw(icon("chevron"))}</span></button>`)}</div></div>` : ""}
     ${pricesCard(k, f.prices)}
     ${money ? costSection(snap, f.costs, { lid, groupsHref: `#/l/${lid}/groups`, setWhere: "Cows → Groups" }) : ""}
@@ -80,7 +81,7 @@ function feedPage(snap) {
   const open = (key) => openGroupFeed(snap, f, key);
   node.querySelectorAll("[data-fg]").forEach((b) => (b.onclick = () => k.canFeed && open(String(f.feedGroups.find((x) => x.id === b.dataset.fg)?.groupId || "").replace(/^dairy:/, ""))));
   node.querySelectorAll("[data-group]").forEach((b) => (b.onclick = () => open(b.dataset.group)));
-  node.querySelector("[data-prices]")?.addEventListener("click", () => k.canPrices && pricesSheet(f.prices, (v) => saveFeedPrices(lid, snap.data.finance, v)));
+  node.querySelector("[data-prices]")?.addEventListener("click", () => k.canPrices && pricesSheet(f.prices, (v) => { saveFeedPrices(lid, snap.data.finance, v); if (k.canFeed) renameMeals(lid, f.feedGroups, v.mealPrices); }));
   const fd = node.querySelector("[data-feed]"); if (fd) fd.onclick = () => feedSheet(snap);
   return node;
 }

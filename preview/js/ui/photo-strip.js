@@ -107,6 +107,8 @@ export function photoStrip({ lid, parent, title = "Photos", hint = "", max = 12,
   return {
     node,
     count: () => items().length,
+    /** Which ledger a new record will go in, when that's chosen on the form. */
+    setLid(v) { if (!p.id && v) lid = v; },
     dirty: () => !p.id && draft.length > 0,
     /** Add picture files from elsewhere (e.g. the photo a docket reader just used). */
     addFiles,

@@ -18,7 +18,7 @@ export async function seedBeef({ pedigree = true } = {}) {
   const add = (coll, data, id) => R.addRecord(lid, coll, data, id);
   const id = () => store.newId();
   R.setMeta(lid, "keeper", { name: "Tom Riddell", address: "Gulladuff, Magherafelt, Co. Londonderry", herdNo: "123456" });
-  add("finance", { kind: "prices", source: "beef", perKgDead: 6.2, enteredOn: d(-6), pricePerTonne: 300 }, "beef-prices");
+  add("finance", { kind: "prices", source: "beef", perKgDead: 6.2, enteredOn: d(-6), pricePerTonne: 300, mealPrices: [{ id: "beef-meal-blend", name: "Beef meal blend", perTonne: 285 }, { id: "15-protein-nut", name: "15% protein nut", perTonne: 325 }] }, "beef-prices");
   R.setMeta(lid, "settings", { calvingSeason: "Spring", housingDate: d(13), shedSpaces: 96, healthPlanSigned: d(-320), hparDate: d(-340), pedigree, society: "Charolais Cattle Society", nextTag: tag(H, 240, "XI") });
   const g = { fin: id(), cows: id(), calves: id(), stores: id() };
   add("groups", { name: "Shed 2 finishers", class: "finisher", shed: "Shed 2", spaces: 30 }, g.fin);
@@ -80,7 +80,8 @@ export async function seedBeef({ pedigree = true } = {}) {
   add("tbTests", { date: d(-340), readingDate: d(-337), stage: "read", herdStatus: "OTF", testType: "Herd test", vet: "Jane Vet MRCVS", nextDue: d(25), results: {} });
   // silage pit (v9 shape) and feed groups (v9 rations)
   R.setMeta(lid, "silage", { pits: [{ name: "Main pit", lenFt: 60, widFt: 24, htFt: 9, grabFt: 4, biteFt: 2.5, blockHtFt: 2.5, density: 700, openedOn: d(-20), dm: 28, me: 10.8, dValue: 68 }], turnout: d(170) });
-  add("feedGroups", { name: "Shed 2 finishers", animalIds: fin, rations: [{ from: d(-40), meal: 5, silage: 22, blocks: 0, every: 1 }] });
+  add("feedGroups", { name: "Shed 2 finishers", animalIds: fin, rations: [{ from: d(-40), meal: 5, silage: 22, blocks: 0, every: 1, mealId: "beef-meal-blend", mealName: "Beef meal blend" }] });
+  add("feedGroups", { name: "Stores", groupId: g.stores, animalIds: [], rations: [{ from: d(-30), mealGroup: 8, silageGroup: 88, meal: 2, silage: 22, blocks: 0, every: 1, mealId: "15-protein-nut", mealName: "15% protein nut" }] });
   add("feedGroups", { name: "Cows", animalIds: cowIds, rations: [{ from: d(-20), meal: 0, silage: 0, blocks: 1, every: 1 }] });
   await new Promise((r) => setTimeout(r, 150));
   return lid;
