@@ -20,6 +20,9 @@ import { largeTitle, groupLabel, sectorTile, emptyState } from "./common.js";
 import { offlineHours } from "./sync-sheet.js";
 import { resendVerification } from "./verify.js";
 import { toast } from "../ui/toast.js";
+import { clearButton } from "../ui/clear-notice.js";
+import { uncleared } from "../services/cleared.js";
+import { on } from "../core/bus.js";
 
 const ORDER = { late: 0, due: 1, info: 2 };
 
@@ -28,7 +31,7 @@ export function alertCard(a, showTag = true) {
     <span class="a-icon">${raw(icon(a.level === "info" ? "info" : a.level === "due" ? "clock" : "alert"))}</span>
     <div style="flex:1;min-width:0"><div class="a-title">${a.title}</div>
       <div class="a-body">${showTag && a.ledger ? html`${META[a.ledger.type]?.short} · ` : ""}${a.body || ""}</div>
-      ${a.href ? html`<div class="a-actions"><a class="text-btn" href="${a.href}">${a.action || "Open"}</a></div>` : ""}</div></div>`;
+      ${a.href || a.lid ? html`<div class="a-actions">${a.href ? html`<a class="text-btn" href="${a.href}">${a.action || "Open"}</a>` : ""}${clearButton(a)}</div>` : ""}</div></div>`;
 }
 
 export default async function today(farm, params) {
@@ -79,23 +82,30 @@ export default async function today(farm, params) {
     return tasks;
   };
 
-  async function fill() {
-    mods = await Promise.all(ledgers.map((l) => sectorModule(l.type)));
-    const allTasks = await paintTasks();
-
+  let known = null; // the jobs last painted
+  async function paintAlerts(allTasks) {
+    known = allTasks;
     // alerts from each ledger's own module (an alert that is also a job shows once, as the job;
     // anything due more than 3 days away is only for information)
     const today = todayStr();
-    const alerts = (await Promise.all(ledgers.map((l, i) => mods[i].alerts(l, l.role).catch(() => []).then((as) => alertsNotTasks(as, allTasks.filter((t) => t.ledger.id === l.id)).map((a) => ({ ...a, level: alertLevel(a, today), ledger: l })))))).flat()
+    const alerts = (await Promise.all(ledgers.map((l, i) => mods[i].alerts(l, l.role).catch(() => []).then((as) => alertsNotTasks(uncleared(l.id, as), allTasks.filter((t) => t.ledger.id === l.id)).map((a) => ({ ...a, level: alertLevel(a, today), ledger: l })))))).flat()
       .filter((a) => !(ledgers.find((l) => l === a.ledger)?.role === "accountant") || a.money)
       .sort((a, b) => ORDER[a.level] - ORDER[b.level] || String(a.date || "").localeCompare(String(b.date || "")));
     const ab = body.querySelector("[data-alerts]");
+    ab.replaceChildren();
     const top = alerts.filter((a) => a.level !== "info").slice(0, 3);
     if (alerts.length) {
       if (top.length) ab.append(el(html`<div>${top.map((a) => alertCard(a))}</div>`));
       const rest = alerts.length - top.length;
       if (rest > 0) { const more = el(html`<button type="button" class="text-btn" style="margin-top:4px">${rest} more ${rest === 1 ? "thing" : "things"} to know ›</button>`); more.onclick = () => openSheet({ title: "Needs attention", body: el(html`<div>${alerts.map((a) => alertCard(a))}</div>`), cancelText: "Done" }); ab.append(more); }
-    } else ab.remove();
+    }
+    ab.hidden = !alerts.length;
+  }
+
+  async function fill() {
+    mods = await Promise.all(ledgers.map((l) => sectorModule(l.type)));
+    const allTasks = await paintTasks();
+    await paintAlerts(allTasks);
 
     // ledger cards
     const lb = body.querySelector("[data-ledgers]");
@@ -118,6 +128,7 @@ export default async function today(farm, params) {
         <p class="text-btn" style="padding:0;margin-top:8px">See money ›</p></a></div>`));
     } else mb.remove();
   }
+  const stop = on("notices:changed", () => { if (known) paintAlerts(known).catch((e) => console.warn("alerts", e)); });
   fill().catch((e) => { console.error("today", e); tb.querySelector("[data-checking]")?.replaceWith(el(html`<p class="t-callout ink-2">Couldn't work out today's jobs. Open Today again to retry.</p>`)); });
 
   const writable = ledgers.filter((l) => canWrite(l.role, "tasks"));
@@ -133,5 +144,5 @@ export default async function today(farm, params) {
     const mod = await sectorModule(target.type);
     return mod.fab && mod.fab({ ledger: target, role: target.role, where: (mod.tabs && mod.tabs[0] && mod.tabs[0].id) || "" });
   } : null;
-  return { el: body, title: farm?.farmName || "Your farm", fab };
+  return { el: body, title: farm?.farmName || "Your farm", fab, destroy: stop };
 }

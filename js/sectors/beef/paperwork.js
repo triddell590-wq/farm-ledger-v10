@@ -55,7 +55,7 @@ function render(snap) {
     <div class="section">${groupLabel("Registers", "print · PDF · CSV")}<div class="list">
       ${["register", "medicine", "medpurchases", "disposal", "movements", "deaths", "vetops", "tbtests", "feedrecords"].map((k) => html`<a class="row" href="#/l/${lid}/paperwork/${k}"><span class="tile">${raw(icon("records"))}</span><span class="main"><span class="primary">${REGISTERS[k]}</span></span><span class="chev">${raw(icon("chevron"))}</span></a>`)}</div></div>
     <div class="section">${groupLabel("Reports")}<div class="list">
-      ${["calvings", "sc", "finishing-list"].map((k) => html`<a class="row" href="#/l/${lid}/paperwork/${k}"><span class="tile">${raw(icon("document"))}</span><span class="main"><span class="primary">${REGISTERS[k]}</span></span><span class="chev">${raw(icon("chevron"))}</span></a>`)}</div></div>
+      ${(snap.s.breeds ? ["calvings", "sc", "finishing-list"] : [snap.data.calvings.length && "calvings", "finishing-list"].filter(Boolean)).map((k) => html`<a class="row" href="#/l/${lid}/paperwork/${k}"><span class="tile">${raw(icon("document"))}</span><span class="main"><span class="primary">${REGISTERS[k]}</span></span><span class="chev">${raw(icon("chevron"))}</span></a>`)}</div></div>
     <div class="section">${groupLabel("Plans and certificates")}<div class="list">
       ${plan("healthPlanSigned", "Animal health plan", "signed")}${plan("hparDate", "Health, performance & antibiotic review", "done")}
       <a class="row" href="#/farm/documents"><span class="main"><span class="primary">Training records, bait plan, emergency info, complaints</span><span class="secondary">Kept in the farm's Documents</span></span><span class="chev">${raw(icon("chevron"))}</span></a></div></div>

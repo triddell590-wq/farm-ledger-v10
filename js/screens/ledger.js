@@ -29,7 +29,7 @@ function cameFrom(lid, rest) {
 }
 
 export function ledgerTabs(ledger, mod) {
-  return mod.tabs.filter((t) => !t.roles || t.roles.includes(ledger.role)).map((t) => ({ ...t, href: `#/l/${ledger.id}/${t.id}` }));
+  return mod.tabs.filter((t) => (!t.roles || t.roles.includes(ledger.role)) && (!t.when || t.when(ledger))).map((t) => ({ ...t, href: `#/l/${ledger.id}/${t.id}` }));
 }
 
 export default async function ledgerScreen({ params }) {

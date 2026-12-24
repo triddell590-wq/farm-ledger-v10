@@ -443,7 +443,11 @@ button.num-tile{box-shadow:var(--e-1)}
 .nc-head .secondary{color:var(--ink-2);font-size:15px}
 .nc-head .chev,.nc-item .chev{color:var(--ink-3);flex:none;align-self:center}
 .nc-item{color:inherit;text-decoration:none;align-items:flex-start;min-height:56px}
-.nc-item + .nc-item{margin-top:10px}
+.nc-row{display:flex;align-items:stretch;background:var(--surface);border-radius:var(--r-lg);overflow:hidden} .nc-row + .nc-row{margin-top:10px}
+.nc-row .nc-item{flex:1;min-width:0;border-radius:0;background:none}
+.nc-clear{flex:none;align-self:center;width:48px;height:48px;color:var(--ink-3)}
+.nc-all{display:flex;justify-content:flex-end;margin:-8px 0 -20px}
+.alert .a-clear{color:var(--ink-2)}
 .nc-tags{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
 .nc-tags .pill{height:24px;font-size:12px}
 .nc-info{margin-top:10px}

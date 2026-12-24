@@ -89,7 +89,7 @@ function render(snap, st, repaint) {
       </div>` : ""}
     <div data-list></div>
     ${snap.data.animals.length && canEdit ? html`<button type="button" class="btn secondary" style="margin-top:16px" data-import>${raw(icon("camera"))}Read a NIFAIS herd list</button>` : ""}
-    ${snap.data.animals.length ? toolLinks(snap.lid, `/l/${snap.lid}/herd`, "Herd", [["dose", "Dose by weight"], ["wean", "200-day weight"]]) : ""}
+    ${snap.data.animals.length ? toolLinks(snap.lid, `/l/${snap.lid}/herd`, "Herd", [["dose", "Dose by weight"], ...(snap.s.breeds ? [["wean", "200-day weight"]] : [])]) : ""}
   </div>`);
   const box = node.querySelector("[data-list]");
   if (!snap.data.animals.length) {
@@ -161,7 +161,7 @@ function filterSheet(snap, st, repaint) {
         ${goneN ? chip("data-f", "gone", "Sold or died", goneN, st.filter === "gone") : ""}
         ${groups.map((g) => chip("data-f", `group:${g.id}`, g.name, null, st.filter === `group:${g.id}`))}
       </div>
-      <p class="sheet-title-sm" style="margin-top:16px">Sort by</p>${radioGroup("s", SORTS.map(([value, label]) => ({ value, label })), st.sort)}
+      <p class="sheet-title-sm" style="margin-top:16px">Sort by</p>${radioGroup("s", SORTS.filter(([k]) => k !== "due" || snap.s.breeds).map(([value, label]) => ({ value, label })), st.sort)}
       <div class="form-group" style="margin-top:12px">${checkRow("compact", "Compact rows", readCompact(), "Fits more cattle on the screen")}</div>
       <div class="btn-col" style="margin-top:16px"><button type="button" class="btn" data-done>Show ${num(filtered(snap, st).length)}</button></div></div>`));
     const f = wireForm(body);

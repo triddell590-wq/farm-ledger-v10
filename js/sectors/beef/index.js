@@ -6,6 +6,7 @@ import { ensureCss } from "./ui.js";
 import { beefAlerts, todayTasks } from "./model/duties.js";
 import { onFarm } from "./model/animals.js";
 import { deadlineAnimals, finishingFacts } from "./model/finishing.js";
+import { beefBreeds } from "./model/rules.js";
 import { canRead } from "../../core/policy.js";
 import { num } from "../../ui/format.js";
 import { addDays } from "../../core/dates.js";
@@ -48,7 +49,7 @@ const M = {
   tabs: [
     { id: "today", label: "Today", icon: "today", roles: OPS },
     { id: "herd", label: "Herd", icon: "beef", roles: OPS },
-    { id: "breeding", label: "Breeding", icon: "birth", roles: OPS },
+    { id: "breeding", label: "Breeding", icon: "birth", roles: OPS, when: beefBreeds },
     { id: "paperwork", label: "Paperwork", icon: "records", roles: OPS },
     { id: "money", label: "Money", icon: "money", roles: ["accountant"] }, // accountants get money only (design/10 §18)
     { id: "more", label: "More", icon: "more" },
@@ -64,12 +65,12 @@ const M = {
     const lid = ctx.ledger.id; const money = canRead(ctx.role, "finance"); const ops = OPS.includes(ctx.role);
     return [
       money && { label: "Money & margins", sub: "This ledger's money, cost per head, scheme payments", icon: "money", href: `#/l/${lid}/money` },
-      ops && { label: "Tools", sub: "Calving date, dose by weight, max bid, 200-day weight…", icon: "grid", href: `#/l/${lid}/tools` },
+      ops && { label: "Tools", sub: beefBreeds(ctx.ledger) ? "Calving date, dose by weight, max bid, 200-day weight…" : "Finishing date, max bid, dose by weight, meal…", icon: "grid", href: `#/l/${lid}/tools` },
     ].filter(Boolean);
   },
   /** Rows shown in Ledger settings (set-once-a-year things live there, not in More). */
   async settingsRows(ctx) {
-    const rows = OPS.includes(ctx.role) ? [{ label: "Targets and scheme rules", sub: "Herd register (NIFAIS), SC Scheme, BCRS, processor spec, housing", icon: "settings", href: `#/l/${ctx.ledger.id}/targets` }] : [];
+    const rows = OPS.includes(ctx.role) ? [{ label: "Targets and scheme rules", sub: beefBreeds(ctx.ledger) ? "Herd register (NIFAIS), SC Scheme, BCRS, processor spec, housing" : "Herd register (NIFAIS), BCRS, processor spec, housing", icon: "settings", href: `#/l/${ctx.ledger.id}/targets` }] : [];
     if (ctx.role === "owner") { const { v9Token } = await import("./morning-board.js"); if (await v9Token()) rows.push({ label: "Morning Board", sub: "Feed your Morning Board from this ledger", icon: "today", href: `#/l/${ctx.ledger.id}/morning-board` }); }
     return rows;
   },

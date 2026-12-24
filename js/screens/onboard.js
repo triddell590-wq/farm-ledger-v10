@@ -125,7 +125,7 @@ function fieldFor(s, f, val) {
   const v = val ?? f.value;
   if (f.kind === "stepper") return stepperField(name, f.label, v ?? 0, { min: f.min ?? 0, max: f.max ?? 1e9, step: f.step || 1 });
   if (f.kind === "number") return textField({ name, label: f.label, value: v ?? "", inputmode: "numeric", placeholder: f.placeholder || "", optional: true });
-  if (f.kind === "chips" || f.kind === "chip") return html`<div class="field" style="flex-wrap:wrap;padding-top:10px;padding-bottom:10px"><span class="label">${f.label}</span>${chipGroup(name, f.options.map((o) => ({ value: o, label: o, sector: s })), v || [], { multi: f.kind === "chips" })}</div>`;
+  if (f.kind === "chips" || f.kind === "chip") return html`<div class="field" style="flex-wrap:wrap;padding-top:10px;padding-bottom:10px"><span class="label">${f.label}</span>${chipGroup(name, f.options.map((o) => ({ value: o, label: o, sector: s })), v || [], { multi: f.kind === "chips" })}${f.help ? html`<p class="hint" style="flex-basis:100%;margin:8px 0 0">${f.help}</p>` : ""}</div>`;
   if (f.kind === "month") return selectField({ name, label: f.label, value: v, options: f.options });
   return textField({ name, label: f.label, value: v ?? "", inputmode: f.inputmode, optional: true });
 }

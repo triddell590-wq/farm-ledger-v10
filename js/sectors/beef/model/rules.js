@@ -51,12 +51,21 @@ export const SOURCES = {
   dlwg: "AHDB / AFBI typical targets (editable)",
 };
 
+/** Does this herd breed? A store or finishing herd (herd settings → "Mainly") doesn't, so it gets no
+ *  Breeding tab and no heat, serving or scheme-calving notices. Nothing picked = everything shows. */
+export function beefBreeds(ledger) {
+  const t = ledger?.settings?.beefTypes; if (!Array.isArray(t) || !t.length) return true;
+  return t.includes("Suckler") || t.includes("Pedigree");
+}
 /** Merge defaults, onboarding answers (ledger.settings) and saved targets (meta settings). */
 export function beefSettings(ledger, meta = {}) {
   const s = { ...DEFAULTS, ...(ledger?.settings || {}), ...(meta || {}) };
   s.processor = { ...DEFAULTS.processor, ...(meta?.processor || {}), ko: { ...DEFAULTS.processor.ko, ...(meta?.processor?.ko || {}) } };
   for (const k of ["gestation", "dlwgTarget", "fodderRates", "luRates", "price", "meal"]) s[k] = { ...DEFAULTS[k], ...(meta?.[k] || {}) };
   if (Array.isArray(ledger?.settings?.beefTypes) && ledger.settings.beefTypes.includes("Pedigree") && meta?.pedigree == null) s.pedigree = true;
+  s.breeds = beefBreeds(ledger);
+  // a herd that breeds and also finishes: only heifers kept for breeding get serving dates
+  s.finishes = !!ledger?.settings?.beefTypes?.some?.((t) => t === "Store" || t === "Finishing");
   return s;
 }
 
@@ -69,6 +78,8 @@ export function gestationDays(s, sireBreed, calfSex) {
   return g + (calfSex === "Bull" ? 1 : 0);
 }
 
+/** A store or finishing herd's year: feeding in the shed, or selling. */
+export const finishingMode = (iso) => { const md = iso.slice(5); return md >= "11-01" || md < "04-15" ? "winter" : "sales"; };
 /** Season mode for a date (design/10 §3.1). Returns 'calving'|'breeding'|'sales'|'winter'|'grazing'. */
 export function autoMode(season, iso) {
   const md = iso.slice(5); // MM-DD

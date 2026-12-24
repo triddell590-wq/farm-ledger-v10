@@ -56,6 +56,7 @@ export function ledgerData({ name, colls, metas, farmColls = ["contacts"], build
       for (const k of farmColls) subs.push(watchRecords(space.id, k, {}, (l) => { far[k] = l; fire(); }, () => {}));
     }
     if (!want.length) { ready = true; fire(); }
+    subs.push(on("notices:changed", fire)); // a notice cleared or put back
     const tick = clock ? setInterval(fire, 60000) : null;
     return () => { clearTimeout(timer); clearInterval(tick); subs.forEach((u) => u && u()); };
   }
