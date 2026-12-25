@@ -12,6 +12,7 @@ import { nowCount } from "../services/today-rules.js";
 import { openMoneySheet } from "../ui/money-sheet.js";
 import { todaysTasks, addTask } from "../services/tasks.js";
 import { addRecord, watchRecords } from "../services/records.js";
+import { storePlace } from "../services/med-store.js";
 import { moneyFor, periodRange } from "../services/money.js";
 import { canWrite, canRead } from "../core/policy.js";
 import { todayStr } from "../core/dates.js";
@@ -121,6 +122,7 @@ export function focusFor(map, where) {
  *  screen has exactly one thing to add, the + opens it straight away. "Something else" opens the
  *  rest, so nothing is ever out of reach. */
 export function quickAddSheet(ledger, items, { focus = null } = {}) {
+  if (storePlace(ledger).can) items = [...items, { id: "medStore", label: "Medicine for the store", icon: "syringe", run: () => import("../screens/medicine-store.js").then((m) => m.medicineSheet(ledger)) }];
   let shown = items;
   if (focus && focus.length) {
     const pick = focus.map((id) => items.find((i) => i.id === id)).filter(Boolean);

@@ -15,11 +15,14 @@ import { go, shownScreen } from "../core/router.js";
 import { makeScreen, largeTitle, groupLabel, emptyState } from "./common.js";
 import { ROLE_DISPLAY } from "./roles.js";
 import { WORDS } from "../sectors/meta.js";
+import { storePlace } from "../services/med-store.js";
 import { toolsHere, toolStrip, toolCameFrom } from "../sectors/tool-links.js";
 
 // Tools, and the pages tools open (beef Feed & silage, dairy Slurry, pigs mg/PCU), whose back link
 // returns to wherever they were opened from.
-const TOOL_PAGE = /^(tools\/[a-z-]+|feed|slurry|emb)$/;
+const TOOL_PAGE = /^(tools\/[a-z-]+|feed|slurry|emb|medicines)$/;
+// Screens where stock is treated or medicines are looked up (Beef places its own links).
+const MED_HERE = /^(paperwork|paperwork\/medicine|pigs-paperwork|reg\/medicines|mobs|worms|cows|sows|batches|hens)$/;
 /** The screen being left, as a back link — if it's in this ledger and isn't this page. */
 function cameFrom(lid, rest) {
   const prev = shownScreen(); if (!prev || !prev.path) return null;
@@ -47,6 +50,7 @@ export default async function ledgerScreen({ params }) {
   // `where` tells the + button which screen it was tapped on (tab id or deeper route).
   const ctx = { ledger, role: ledger.role, params, mod, where: rest || (tab ? tab.id : "") };
   if (tab && tab.id === "more") s = await moreTab(ledger, mod, ctx);
+  else if (rest === "medicines" && storePlace(ledger).read) s = (await import("./medicine-store.js")).medicineStore(ledger, { href: `#/l/${ledger.id}/more`, label: "More" });
   else if (tab) { s = await mod.screen(tab.id, ctx); if (tab.id === "money") s = await (await import("../sectors/ledger-money.js")).withLedgerMoney(ledger, s); }
   else {
     const r = (mod.routes || []).find((x) => x.pattern.test(rest));
@@ -63,7 +67,8 @@ export default async function ledgerScreen({ params }) {
   // screen that redraws itself doesn't wipe it.
   if (!(tab && tab.id === "more") && !/^tools(\/|$)/.test(rest)) {
     const where = rest || (tab ? tab.id : "");
-    const strip = toolStrip(ledger.id, where, s.title || (tab && tab.label) || "Back", toolsHere(ledger.type, where, ledger.role));
+    const store = MED_HERE.test(where) && ledger.type !== "beef" && storePlace(ledger).read ? [["medicines", "Medicine store", "syringe", false, "medicines"]] : [];
+    const strip = toolStrip(ledger.id, where, s.title || (tab && tab.label) || "Back", [...toolsHere(ledger.type, where, ledger.role), ...store]);
     if (strip) screen.page.appendChild(strip);
   }
   if (TOOL_PAGE.test(rest)) {
@@ -81,6 +86,7 @@ export default async function ledgerScreen({ params }) {
 
 async function moreTab(ledger, mod, ctx) {
   const extra = mod.moreRows ? await mod.moreRows(ctx) : [];
+  if (storePlace(ledger).read) extra.unshift({ label: "Medicine store", sub: "Add medicines, doses, withdrawal, expiry", icon: "syringe", href: `#/l/${ledger.id}/medicines` });
   const owner = ledger.role === "owner";
   const W = WORDS[ledger.type] || { noun: "herd", settings: "Settings" };
   const body = el(html`<div>

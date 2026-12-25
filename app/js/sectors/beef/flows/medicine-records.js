@@ -7,6 +7,7 @@ import { toast } from "../../../ui/toast.js";
 import { todayStr } from "../../../core/dates.js";
 import { entrySheet, opt } from "./common.js";
 import { recordMedPurchase, recordDisposal } from "../actions.js";
+import { rememberMedicine } from "../../../services/med-store.js";
 import { isFirstUseOfSupplier } from "../model/registers.js";
 
 export function medPurchaseSheet(snap) {
@@ -25,8 +26,10 @@ export function medPurchaseSheet(snap) {
     missing: (v) => (!v.productName ? "Add the medicine to save" : !v.batchNumber ? "Add the batch number" : !v.expiryDate ? "Add the expiry date" : !(v.supplierPick || v.supplier) ? "Add the supplier" : null),
     save(v, sh) {
       const supplier = v.supplierPick || v.supplier; const rec = { date: v.date, productName: v.productName, quantity: v.quantity, batchNumber: v.batchNumber, expiryDate: v.expiryDate, supplier, supplierAddress: v.supplierAddress || "" };
-      recordMedPurchase(snap.lid, rec); sh.close(true, { force: true });
-      toast(!v.supplierPick && !v.supplierAddress && isFirstUseOfSupplier({ ...rec, id: "~" }, [...snap.data.purchases, { ...rec, kind: "medicine", id: "~" }]) ? "Saved — add the supplier's address, it's needed the first time" : "Medicine purchase saved");
+      recordMedPurchase(snap.lid, rec);
+      const kept = rememberMedicine(snap.ledger, snap.store, { name: rec.productName, batch: rec.batchNumber, expiry: rec.expiryDate, source: supplier }, { update: true }); // anything bought is in the store
+      sh.close(true, { force: true });
+      toast(!v.supplierPick && !v.supplierAddress && isFirstUseOfSupplier({ ...rec, id: "~" }, [...snap.data.purchases, { ...rec, kind: "medicine", id: "~" }]) ? "Saved — add the supplier's address, it's needed the first time" : kept ? "Purchase saved, and it's in the medicine store" : "Medicine purchase saved");
     },
   });
   form.onChange((n) => { if (n === "supplierPick") body.querySelector("[data-new]").hidden = !!form.values().supplierPick; });

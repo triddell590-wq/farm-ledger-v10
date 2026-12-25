@@ -13,7 +13,7 @@ export default async function more(farm) {
   const canAdd = space && canEditLedger(space.role);
   const body = el(html`<div>${largeTitle("More", farm?.farmName || "")}
     <div class="list">
-      ${space && ops ? row("#/farm/medicines", "syringe", "Medicine store", "Products, batches, expiry") : ""}
+      ${space && ops ? row("#/farm/medicines", "syringe", "Medicine store", "Add medicines, doses, withdrawal, expiry") : ""}
       ${space ? row("#/farm/documents", "document", "Documents", "Certificates, plans, vet letters") : ""}
       ${space ? row("#/farm/photos", "camera", "Farm photos", "Documents, medicines, money records") : ""}
       ${space ? row("#/farm/contacts", "people", "Contacts", "Vet, haulier, mart, feed rep, processor") : ""}

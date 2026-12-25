@@ -29,7 +29,7 @@ test("+ on Herd shows herd things only, with 'Something else…' for the rest", 
 test("+ on the medicine register opens a treatment straight away", async () => {
   await H.go(p, `/l/${lid}/paperwork/medicine`); await p.locator(".fab").click(); await H.settle(p, 800);
   const t = await tiles();
-  assert.ok(t.length === 2 && t.some((x) => /Treatment/.test(x)), t.join("|")); // Treatment + BTV-3 vaccine
+  assert.ok(t.length === 3 && t.some((x) => /Treatment/.test(x)) && t.some((x) => /Medicine for the store/.test(x)), t.join("|")); // Treatment, BTV-3 vaccine, add to the store
   await closeSheets();
   await H.go(p, `/l/${lid}/paperwork/deaths`); await p.locator(".fab").click(); await H.settle(p, 800);
   assert.equal(await p.locator(".sheet .share-tile").count(), 0, "single entry opens its form directly");

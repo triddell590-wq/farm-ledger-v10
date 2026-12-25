@@ -91,7 +91,7 @@ function render(snap, st, repaint) {
       </div>` : ""}
     <div data-list></div>
     ${snap.data.animals.length && canEdit ? html`<button type="button" class="btn secondary" style="margin-top:16px" data-import>${raw(icon("camera"))}Read a NIFAIS herd list</button>` : ""}
-    ${snap.data.animals.length ? toolLinks(snap.lid, `/l/${snap.lid}/herd`, "Herd", [["dose", "Dose by weight"], ...(snap.s.breeds ? [["wean", "200-day weight"]] : [])]) : ""}
+    ${snap.data.animals.length ? toolLinks(snap.lid, `/l/${snap.lid}/herd`, "Herd", [["medicines", "Medicine store"], ["dose", "Dose by weight"], ...(snap.s.breeds ? [["wean", "200-day weight"]] : [])]) : ""}
   </div>`);
   const box = node.querySelector("[data-list]");
   if (!snap.data.animals.length) {

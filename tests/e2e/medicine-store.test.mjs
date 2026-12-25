@@ -1,0 +1,81 @@
+// Dosing each animal by its own weight, and the medicine store from every ledger (Tom, 25 Dec).
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import * as H from "./harness.mjs";
+import { seedBeef } from "./beef-seed.mjs";
+let env;
+before(async () => { env = await H.setup(); });
+after(async () => { await env.close(); });
+const text = async (p) => (await p.locator(".screen:last-child").textContent()).replace(/\s+/g, " ");
+const shot = async (p, n, full = false) => { if (process.env.SHOT_DIR) await p.screenshot({ path: `${process.env.SHOT_DIR}/med-${n}.png`, fullPage: full }); };
+const recs = (p, lid, coll) => p.evaluate(async ([l, c]) => (await (await import("./js/services/records.js")).listRecords(l, c)).filter((r) => !r.deleted), [lid, coll]);
+async function farm(types, seed) {
+  const p = await H.phone(env, { verified: true }); const errors = []; p.on("pageerror", (e) => errors.push(String(e)));
+  await H.signUp(p, { email: `med-${types.join("")}@x.test` }); await H.onboard(p, { types }); const lid = seed ? await seed(p) : null; return { p, lid, errors };
+}
+const treat = (p, lid, ids) => p.evaluate(async ([lid, ids]) => {
+  const { session } = await import("./js/services/session.js"); const { loadBeef } = await import("./js/sectors/beef/data.js");
+  (await import("./js/sectors/beef/flows/treatment.js")).default(await loadBeef(session.ledger(lid)), { animalIds: ids });
+}, [lid, ids]);
+const foot = (p) => p.locator(".sheet .sheet-foot .btn").textContent();
+
+test("each animal is dosed to its own weight, for wormers too; it follows every change", async () => {
+  const { p, lid, errors } = await farm(["beef"], seedBeef);
+  const cows = (await recs(p, lid, "animals")).filter((a) => a.sex === "Cow" && !a.offDate).slice(0, 3).map((a) => a.id);
+  await H.go(p, `/l/${lid}/herd`); await H.settle(p, 500); await treat(p, lid, cows); await H.settle(p, 500); const s = p.locator(".sheet"); const dose = (i) => s.locator(`[data-dose="${cows[i]}"]`).textContent(); const w = (i) => s.locator(`[data-w="${cows[i]}"]`);
+  await s.locator("[data-chips=reason] .chip", { hasText: "Worm/fluke" }).click();
+  await s.locator("[name=product]").selectOption({ label: "Draxxin 100 mg/ml" }); await H.settle(p, 300); // 2.5 ml per 100 kg
+  await w(0).fill("600"); assert.equal(await dose(0), "15 ml"); assert.equal(await dose(1), "Add weight"); assert.equal(await dose(2), "Add weight");
+  await w(1).fill("500"); assert.equal(await dose(1), "12.5 ml"); assert.equal(await dose(0), "15 ml");
+  assert.match(await foot(p), /Add a weight for/); // never saved with a dose missing
+  await w(2).fill("120"); assert.equal(await dose(2), "3 ml"); await w(1).fill("300"); assert.equal(await dose(1), "7.5 ml"); assert.equal(await dose(0), "15 ml");
+  assert.match(await s.locator("[data-total]").textContent(), /25\.5 ml for 3 cattle/);
+  assert.equal(await p.evaluate(() => document.activeElement?.dataset?.w != null), true, "typing isn't interrupted");
+  await s.locator("[data-table]").scrollIntoViewIfNeeded(); await shot(p, "doses");
+  await s.locator("[data-check=heaviest]").click(); await H.settle(p, 200); assert.match(await dose(1), /^15 ml ?at 600 kg/);
+  await s.locator("[data-check=heaviest]").click(); await H.settle(p, 200); assert.equal(await dose(1), "7.5 ml");
+  // another product: the last one's rate and withdrawal don't stay on it
+  await s.locator("[name=product]").selectOption({ label: "Ivomec Super" }); await H.settle(p, 200); assert.equal(await dose(1), "6 ml"); assert.equal(await s.locator("[name=wdMeat]").inputValue(), "66");
+  await s.locator("[name=product]").selectOption("__new"); await H.settle(p, 200);
+  assert.equal(await s.locator("[name=rate]").inputValue(), ""); assert.equal(await s.locator("[name=wdMeat]").inputValue(), ""); assert.equal(await dose(1), "Add the rate");
+  await s.locator("[name=productName]").fill("Wormaway"); await s.locator("[name=rate]").fill("2"); await s.locator("[name=wdMeat]").fill("30"); assert.equal(await dose(1), "6 ml");
+  await s.locator(".sheet-foot .btn").click(); await H.settle(p, 800);
+  const med = (await recs(p, lid, "medicines")).filter((m) => m.productName === "Wormaway"); assert.deepEqual(med.map((m) => [m.doses[0].weightKg, m.doses[0].dose]).sort((a, b) => a[0] - b[0]), [[120, 2.4], [300, 6], [600, 12]]);
+  await H.go(p, `/l/${lid}/medicines`); await H.settle(p, 600); assert.match(await text(p), /Wormaway ?Dose 2 ml per 100 kg ?Meat 30 days/); // it's in the store for next time
+  assert.deepEqual(errors, []); await p.context().close();
+});
+
+test("beef: add a medicine to the store first, then pick it; it's reached from Paperwork, More and +", async () => {
+  const { p, lid, errors } = await farm(["beef"], seedBeef);
+  await H.go(p, `/l/${lid}/paperwork`); await H.settle(p, 500); await p.locator(`.screen:last-child a[href="#/l/${lid}/medicines"]`).first().click(); await H.settle(p, 600);
+  await p.locator("[data-add]").click(); await H.settle(p, 400); const s = p.locator(".sheet");
+  assert.match(await foot(p), /Name the medicine/); await s.locator("[name=name]").fill("Cydectin 10%"); await s.locator("[name=rateAmount]").fill("1"); assert.match(await foot(p), /how many kg/);
+  await s.locator("[name=rateKg]").fill("50"); assert.match(await s.locator("[data-rate]").textContent(), /100 kg calf gets 2 ml, a 500 kg animal 10 ml/); await s.locator("[name=wdMeat]").fill("108"); await s.locator("[name=batch]").fill("CY1");
+  await shot(p, "add"); await s.locator(".sheet-foot .btn").click(); await H.settle(p, 700);
+  assert.match(await text(p), /Cydectin 10% ?Dose 1 ml per 50 kg ?Meat 108 days/); await shot(p, "store", true);
+  assert.equal(await p.locator(".back-link").last().getAttribute("href"), `#/l/${lid}/paperwork`);
+  // change it
+  await p.locator(".med-row", { hasText: "Ivomec" }).click(); await H.settle(p, 400); await s.locator("[name=batch]").fill("NEW9"); await s.locator(".sheet-foot .btn").click(); await H.settle(p, 600); assert.match(await text(p), /Batch NEW9/);
+  const cow = (await recs(p, lid, "animals")).find((a) => a.sex === "Cow" && !a.offDate).id;
+  await treat(p, lid, [cow]); await H.settle(p, 500); await s.locator("[name=product]").selectOption({ label: "Cydectin 10%" }); await H.settle(p, 200);
+  await s.locator(`[data-w="${cow}"]`).fill("640"); assert.equal(await s.locator(`[data-dose="${cow}"]`).textContent(), "12.8 ml"); assert.equal(await s.locator("[name=wdMeat]").inputValue(), "108"); assert.equal(await s.locator("[name=batch]").inputValue(), "CY1");
+  await p.reload(); await H.settle(p, 900);
+  await H.go(p, `/l/${lid}/more`); await H.settle(p, 500); assert.match(await text(p), /Medicine store/);
+  await p.setViewportSize({ width: 360, height: 780 }); await H.go(p, `/l/${lid}/medicines`); await H.settle(p, 500); assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  assert.deepEqual(errors, []); await p.context().close();
+});
+
+test("every other ledger and the farm open the same store", async () => {
+  const { p, errors } = await farm(["dairy", "sheep", "pigs", "layers", "broilers"]);
+  const ls = await p.evaluate(async () => (await import("./js/services/session.js")).session.sectorLedgers().map((l) => ({ id: l.id, type: l.type })));
+  assert.equal(ls.length, 5); const s = p.locator(".sheet");
+  for (const l of ls) {
+    await H.go(p, `/l/${l.id}/more`); await H.settle(p, 500); await p.locator(`.screen:last-child a[href="#/l/${l.id}/medicines"]`).first().click(); await H.settle(p, 500);
+    await p.locator(".screen:last-child [data-add]").click(); await H.settle(p, 400);
+    assert.deepEqual([await s.locator("[name=wdMilkHours]").count(), await s.locator("[name=wdEggs]").count()], [l.type === "dairy" ? 1 : 0, l.type === "layers" ? 1 : 0]);
+    await s.locator("[name=name]").fill(`Med ${l.type}`); await s.locator("[name=wdMeat]").fill("5"); await s.locator(".sheet-foot .btn").click(); await H.settle(p, 500);
+  }
+  await H.go(p, "/farm/medicines"); await H.settle(p, 600); const t = await text(p); for (const l of ls) assert.match(t, new RegExp(`Med ${l.type}`));
+  await H.go(p, "/farm/today"); await H.settle(p, 700); await p.locator(".fab").click(); await H.settle(p, 400); await s.locator('[data-l="medicine"]').click(); await H.settle(p, 500); assert.equal(await s.locator("[name=rateKg]").count(), 1);
+  assert.deepEqual(errors, []); await p.context().close();
+});

@@ -1,4 +1,5 @@
-// Farm-wide lists kept in the farm space (design/01 §7.5, §12): Medicine store, Documents, Contacts.
+// Farm-wide lists kept in the farm space (design/01 §7.5, §12): Documents, Contacts. The medicine
+// store has its own screen (medicine-store.js).
 import { html, raw } from "../core/html.js";
 import { el } from "../ui/dom.js";
 import { icon } from "../ui/icons.js";
@@ -12,21 +13,8 @@ import { recordDate, relDays } from "../ui/format.js";
 import { todayStr, daysBetween } from "../core/dates.js";
 import { makeScreen, largeTitle, backLink, emptyState, groupLabel } from "./common.js";
 import { photoStrip } from "../ui/photo-strip.js";
-import { watchFarmStore, storeLedgers } from "../services/med-store.js";
 
 const KINDS = {
-  medicines: {
-    coll: "medProducts", title: "Medicine store", icon: "syringe", one: "medicine",
-    empty: ["No medicines in the store yet", "Add a product once — its withdrawal periods fill in every time you treat."],
-    fields: [
-      { key: "name", label: "Product", required: true }, { key: "unit", label: "Unit", kind: "select", options: ["ml", "g", "dose", "tablet", "bolus"] },
-      { key: "wdMeat", label: "Meat withdrawal (days)", inputmode: "numeric" }, { key: "wdMilk", label: "Milk withdrawal (days)", inputmode: "numeric" },
-      { key: "wdEggs", label: "Egg withdrawal (days)", inputmode: "numeric" }, { key: "source", label: "Supplier", optional: true },
-      { key: "batch", label: "Batch number", optional: true }, { key: "expiry", label: "Expiry", type: "date", optional: true },
-    ],
-    line: (r) => [r.ledgerName ? `From ${r.ledgerName}` : null, r.wdMeat != null && r.wdMeat !== "" ? `Meat ${r.wdMeat} days` : null, r.wdMilk ? `Milk ${r.wdMilk} days` : null, r.wdEggs ? `Eggs ${r.wdEggs} days` : null, r.batch ? `Batch ${r.batch}` : null].filter(Boolean).join(" · "),
-    pill: (r) => (r.expiry ? (daysBetween(todayStr(), r.expiry) < 0 ? ["late", "Expired"] : daysBetween(todayStr(), r.expiry) <= 30 ? ["due", "Expires " + relDays(r.expiry)] : null) : null),
-  },
   documents: {
     coll: "documents", title: "Documents", icon: "document", one: "document", photos: "Photos of the document",
     empty: ["No documents yet", "Keep certificates, health plans and vet letters here, with reminders before they run out."],
@@ -73,13 +61,11 @@ export default async function farmRecords({ params }) {
     const start = JSON.stringify(f.values());
     const sh = openSheet({ title: r ? r[req.key] : `Add ${K.one}`, body: b, footer: can ? btn : null, cancelText: can ? "Cancel" : "Done", isDirty: () => can && (JSON.stringify(f.values()) !== start || (strip && strip.dirty())) });
     if (strip) sh.done.then(() => strip.destroy());
-    // a product kept in a Beef/Dairy ledger's own list is edited where it lives (one store, A #9)
-    const home = r?.local && r.lid ? r.lid : space.id;
-    btn.onclick = () => { const v = f.values(); if (r) updateRecord(home, K.coll, r, v); else { const id = addRecord(space.id, K.coll, v); if (strip) strip.commit(id, label(v[K.fields[0].key])); } sh.close(true, { force: true }); toast(`${K.one[0].toUpperCase() + K.one.slice(1)} saved`); };
+    btn.onclick = () => { const v = f.values(); if (r) updateRecord(space.id, K.coll, r, v); else { const id = addRecord(space.id, K.coll, v); if (strip) strip.commit(id, label(v[K.fields[0].key])); } sh.close(true, { force: true }); toast(`${K.one[0].toUpperCase() + K.one.slice(1)} saved`); };
     const d = b.querySelector("[data-del]");
-    if (d) d.onclick = async () => { if (await confirmSheet({ title: `Remove this ${K.one}?`, confirm: "Remove", danger: true })) { softDelete(home, K.coll, r.id); sh.close(true, { force: true }); toast("Removed"); } };
+    if (d) d.onclick = async () => { if (await confirmSheet({ title: `Remove this ${K.one}?`, confirm: "Remove", danger: true })) { softDelete(space.id, K.coll, r.id); sh.close(true, { force: true }); toast("Removed"); } };
   };
-  const watch = (cb) => (K.coll === "medProducts" ? watchFarmStore(space, storeLedgers(session.ledgers, farm.farmId), cb) : watchRecords(space.id, K.coll, {}, cb, () => {}));
+  const watch = (cb) => watchRecords(space.id, K.coll, {}, cb, () => {});
   const unsub = watch((list) => {
     const out = body.querySelector("[data-out]"); const key = K.fields[0].key;
     list.sort((a, b) => String(a[key]).localeCompare(String(b[key])));
