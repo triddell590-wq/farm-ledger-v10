@@ -8,46 +8,57 @@ import { toast } from "../../ui/toast.js";
 import { canRead, canWrite, canWriteMeta } from "../../core/policy.js";
 import { daysBetween } from "../../core/dates.js";
 import { listDate, num, moneyText } from "../../ui/format.js";
-import { backLink, largeTitle, emptyState } from "../../screens/common.js";
+import { largeTitle, groupLabel, emptyState } from "../../screens/common.js";
 import { liveSnap } from "./data.js";
 import { entrySheet } from "./flows/common.js";
 import { setMeta, setMarketPrices, updateAnimal } from "./actions.js";
 import { tagParts } from "./model/tags.js";
-import { pill, tagHtml, herdViews, toolLinks } from "./ui.js";
-import { deadlineAnimals, finishingFacts } from "./model/finishing.js";
+import { pill, tagHtml, herdViews, toolLinks, lightsOf, lightPill, lightStrip } from "./ui.js";
+import { deadlineAnimals, finishingFacts, countLights, LIGHTS } from "./model/finishing.js";
 import { ageText, classOf } from "./model/animals.js";
 import { BCRS_PAYMENT } from "./model/rules.js";
 
 export default async function finishing(ctx) {
   const body = el(html`<div class="beef-page"></div>`);
-  const { first, stop } = liveSnap(ctx.ledger, (snap) => { const y = window.scrollY; body.replaceChildren(render(snap)); if (y) window.scrollTo(0, y); });
+  const q = ctx.params?.query || {}; const st = { light: LIGHTS.includes(q.light) ? q.light : "" }; let snap = null;
+  const paint = () => { const y = window.scrollY; body.replaceChildren(render(snap, st, paint)); if (y) window.scrollTo(0, y); };
+  const { first, stop } = liveSnap(ctx.ledger, (s) => { snap = s; paint(); });
   await first;
   return { el: body, title: "Finishing", depth: 0, tab: "herd", destroy: stop };
 }
 
-function render(snap) {
+/** Short, beside each row: the heading above already says which light it is. */
+const shortLeft = (l) => (l.key === "over" ? "Passed" : l.key === "amber" ? `${Math.ceil(l.left / 7)} weeks` : l.left === 0 ? "Today" : `${l.left} day${l.left === 1 ? "" : "s"}`);
+const HEADS = { green: "Green · 8 weeks or less to BCRS", amber: "Amber · 8 to 16 weeks to BCRS", red: "Red · over BCRS, processor still open", over: "Over both age limits", none: "No light · over 16 weeks to go, or not born in NI" };
+
+function render(snap, st, repaint) {
   const { data, s, ix, today, lid } = snap; const money = canRead(snap.role, "finance");
   const list = deadlineAnimals(data, ix, today).map((a) => ({ a, f: finishingFacts(data, s, ix, a, today) }))
     .sort((x, y) => (x.f.nearest && x.f.nearest.left >= 0 ? x.f.nearest.left : 99999) - (y.f.nearest && y.f.nearest.left >= 0 ? y.f.nearest.left : 99999));
+  const lights = lightsOf(snap); const lit = countLights(lights);
+  const shown = st.light ? list.filter(({ a }) => lights.get(a.id)?.key === st.light) : list;
+  const sections = ["green", "amber", "red", "none", "over"].map((k) => [k, shown.filter(({ a }) => (lights.get(a.id)?.key || "none") === k)]).filter(([, l]) => l.length);
   const total = list.reduce((t, x) => t + (x.f.estCarcase || 0), 0) * (+s.price.perKgDead || 0);
   const priceAge = s.price.enteredOn ? daysBetween(s.price.enteredOn, today) : null;
   const can = canWrite(snap.role, "animals"); const load = list.filter(({ a }) => a.loadBooked);
   const factory = snap.contacts.find((c) => /factory|processor|abattoir/i.test(`${c.kind || ""} ${c.role || ""}`));
-  const node = el(html`<div>${largeTitle("Finishing", `${list.length} head · sorted by days left to the nearest deadline`)}${herdViews(lid, "finishing")}
+  const node = el(html`<div>${largeTitle("Finishing", `${list.length} head · nearest deadline first`)}${herdViews(lid, "finishing")}
+    ${list.length ? html`${lightStrip(lit, { on: st.light })}<p class="hint tl-key">${st.light ? "Tap the light again to show all." : "Tap a light to show just those cattle."}</p>` : ""}
     ${load.length ? html`<div class="card pad load-card"><b>Load: ${load.length} booked in</b>${factory?.phone ? html` · <a href="tel:${factory.phone}">Phone ${factory.name}</a>` : ""}<div class="act-grid" style="margin-top:10px"><button type="button" class="btn" data-load-sell>Make the kill sheet</button><button type="button" class="btn secondary" data-load-clear>Clear the load</button></div></div>` : ""}
-    ${list.length ? html`<div class="list">${list.map(({ a, f }) => { const n = f.nearest; const lvl = n && n.left >= 0 ? (n.left <= 14 ? "late" : n.left <= 30 ? "due" : "neutral") : "neutral";
+    ${list.length ? (sections.length ? sections.map(([k, rows]) => html`<div class="tl-sec tl-sec-${k}">${groupLabel(HEADS[k], num(rows.length))}<div class="list">${rows.map(({ a, f }) => { const light = lights.get(a.id); const n = f.nearest; const lvl = n && n.left >= 0 ? (n.left <= 14 ? "late" : n.left <= 30 ? "due" : "neutral") : "neutral";
       return html`<div class="row finish-row"><a class="main" href="#/l/${lid}/animal/${a.id}"><span class="primary">${tagHtml(a.tag)}</span>
         <span class="secondary">${ageText(a, today)}${f.lw ? ` · ${num(Math.round(f.estNow))} kg est.` : " · not weighed"}${f.gain ? ` · ${f.gain.toFixed(2)}/day` : ""}${classOf(ix, a, today) !== "finisher" ? ` · ${classOf(ix, a, today)}` : ""}</span>
         <span class="secondary">${f.bcrs ? `BCRS ${listDate(f.bcrs.date).slice(4)}` : "No BCRS (not NI-born)"} · Spec ${listDate(f.spec).slice(4)}${f.estCarcase ? ` · est. ${Math.round(f.estCarcase)} kg` : ""}${f.readyBy ? ` · ready ${f.readyBy <= today ? "now" : listDate(f.readyBy).slice(4)}` : ""}</span>
         ${f.flags.filter((x) => x.level === "due").map((x) => html`<span class="secondary due-ink">${x.text}</span>`)}</a>
         ${can ? html`<button type="button" class="text-btn book-in" data-book="${a.id}">${a.loadBooked ? "On the load ✓" : "Book in"}</button>` : ""}
-        ${n ? pill(lvl, n.left >= 0 ? `${n.left} d` : "Passed") : ""}</div>`; })}</div>`
+        ${light ? lightPill(light, shortLeft(light)) : n ? pill(lvl, n.left >= 0 ? `${n.left} d` : "Passed") : ""}</div>`; })}</div></div>`) : html`<div class="card pad ink-2">No cattle on ${st.light} just now.</div>`)
       : emptyState({ sector: "beef", title: "No finishing cattle", body: "Put cattle in a Finishing group to see their deadlines and ready dates.", action: "Choose cattle", href: `#/l/${lid}/groups` })}
     ${money && list.length ? html`<button type="button" class="card pad value-line" data-price>${s.price.perKgDead ? html`<span>Value today (at £${s.price.perKgDead}/kg dead, entered ${listDate(s.price.enteredOn).slice(4)}): <b>${moneyText(total)}</b></span>${priceAge > 14 ? html`<span class="due-ink"> Price is ${Math.round(priceAge / 7)} weeks old — update</span>` : ""}` : html`<span>Add today's price per kg dead to see what they're worth ›</span>`}</button>` : ""}
     ${money ? html`<p class="hint">BCRS pays £${BCRS_PAYMENT} for each clean NI-born animal killed within the age limit (${s.bcrsMonths || "yearly"} months) after 60 of the last 100 days with you.</p>` : ""}
     <div class="act-grid"><a class="btn secondary" href="#/l/${lid}/paperwork/finishing-list">${raw(icon("print"))}Finishing list</a><a class="btn secondary" href="#/l/${lid}/targets">Processor spec</a></div>
     ${toolLinks(lid, `/l/${lid}/finishing`, "Finishing", [["finish", "Finishing date"], ["max-bid", "Buy-in max bid"]])}
   </div>`);
+  node.querySelectorAll("[data-light]").forEach((b) => (b.onclick = () => { st.light = st.light === b.dataset.light ? "" : b.dataset.light; repaint(); }));
   node.querySelector("[data-price]")?.addEventListener("click", () => priceSheet(snap));
   // Book in (design/10 §7): adds the animal to a load; the load becomes the factory kill sheet.
   node.querySelectorAll("[data-book]").forEach((b) => (b.onclick = () => {

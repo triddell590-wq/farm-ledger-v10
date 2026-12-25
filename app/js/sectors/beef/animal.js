@@ -11,7 +11,7 @@ import { listDate, num, timeHM, listDateY } from "../../ui/format.js";
 import { backLink, groupLabel } from "../../screens/common.js";
 import { listMembers } from "../../services/members.js";
 import { liveSnap } from "./data.js";
-import { tagHtml, pill, numTile, kvRows } from "./ui.js";
+import { tagHtml, pill, numTile, kvRows, lightsOf, lightPill } from "./ui.js";
 import { onFarm, classOf, describe, ageLong, withdrawal, lastWeight, dlwg, shortName, ordinal } from "./model/animals.js";
 import { breedName, colourName, sexCode, tagParts } from "./model/tags.js";
 import { dueInfo, scStatus, SC_WORDS, SC_LEVEL, lastCalving, birthsToRegister, heiferWindow, HEIFER_WORDS, keptForBreeding } from "./model/breeding.js";
@@ -45,7 +45,8 @@ function render(snap, a, names) {
   const wd = withdrawal(ix, a, today); if (wd) pills.push(pill("late", `Withdrawal · ${listDate(wd.until).slice(4)}`));
   const isYoung = !["cow", "bull"].includes(cls);
   const f = isYoung && a.dob && live ? finishingFacts(snap.data, snap.s, ix, a, today) : null;
-  if (f) for (const d of f.deadlines.filter((x) => x.left >= 0 && x.left <= 60)) pills.push(pill(d.left <= 30 ? "due" : "neutral", `${d.kind === "bcrs" ? "BCRS" : "Spec"} · ${listDate(d.date).slice(4)}`));
+  const light = live ? lightsOf(snap).get(a.id) : null; if (light) pills.unshift(lightPill(light));
+  if (f && !light) for (const d of f.deadlines.filter((x) => x.left >= 0 && x.left <= 60)) pills.push(pill(d.left <= 30 ? "due" : "neutral", `${d.kind === "bcrs" ? "BCRS" : "Spec"} · ${listDate(d.date).slice(4)}`));
   const g = a.groupId ? ix.groups.get(a.groupId) : null; if (g) pills.push(pill("neutral", g.name, "grid"));
   for (const fl of (a.flags || []).filter((x) => x !== "temperament")) pills.push(pill("due", fl));
   if (!live) pills.push(pill("neutral", a.offTo === "Dead" ? `Died ${listDate(a.offDate).slice(4)}` : `Left ${listDate(a.offDate).slice(4)}`));

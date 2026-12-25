@@ -5,7 +5,7 @@ import { parseTag, tagCheckDigit, nextTag, breedCode, breedName, sexCode, tagMat
 import { beefSettings, scLimitDays, scHeiferMaxMonths, bcrsMonths, autoMode, schemeYear, gestationDays } from "../../app/js/sectors/beef/model/rules.js";
 import { indexHerd, classOf, dlwg, withdrawal, ageText, ageLong, bornInNI } from "../../app/js/sectors/beef/model/animals.js";
 import { dueInfo, scStatus, heiferWindow, birthsToRegister, fertilityKpis, notSeenBulling } from "../../app/js/sectors/beef/model/breeding.js";
-import { bcrsDeadline, finishingFacts, maxBid, adj200 } from "../../app/js/sectors/beef/model/finishing.js";
+import { bcrsDeadline, schemeLight, schemeLights, countLights, finishingFacts, maxBid, adj200 } from "../../app/js/sectors/beef/model/finishing.js";
 import { pitGeom, silageStock, fodderBudget, mealToday } from "../../app/js/sectors/beef/model/feed.js";
 import { mc3Row, medRow, registerGaps } from "../../app/js/sectors/beef/model/registers.js";
 import { fqaScore, FQA_STANDARD } from "../../app/js/sectors/beef/model/fqa.js";
@@ -110,6 +110,29 @@ test("finishing: BCRS deadline uses the year it falls in; ready-by and max bid",
   const bid = maxBid({ weightIn: 400, saleWeight: 650, koPct: 55, salePricePerKg: 6, days: 200, dailyCost: 2, targetMargin: 100 });
   assert.equal(Math.round(bid.maxBid), Math.round(650 * 0.55 * 6 - 400 - 100));
   assert.equal(Math.round(adj200({ weanKg: 290, birthKg: 45, ageDays: 210, damKg: 650 }).adj200), Math.round((245 / 210) * 200 + 45));
+});
+
+test("BCRS: an animal still young enough on 31 December has until then when the limit drops", () => {
+  const s = beefSettings({}, {});
+  assert.deepEqual(bcrsDeadline({ dob: "2024-10-05" }, s), { date: "2026-12-31", months: 27, newYear: true });
+  assert.deepEqual(bcrsDeadline({ dob: "2024-11-15" }, s), { date: "2027-01-15", months: 26 });
+  assert.deepEqual(bcrsDeadline({ dob: "2024-04-01" }, s), { date: "2026-07-01", months: 27 }); // DAERA's own example
+  assert.deepEqual(bcrsDeadline({ dob: "2024-10-05" }, { ...s, bcrsMonths: 26 }), { date: "2026-12-05", months: 26 });
+});
+
+test("BCRS traffic lights: amber from 16 weeks, green from 8, red once over, then past both", () => {
+  const s = beefSettings({}, {}); const a = { id: "s", tag: "UK9 123456 700045", sex: "Steer", dob: "2025-03-01" }; // BCRS 1 May 2027, processor 1 Sep 2027
+  const at = (day, x = a) => schemeLight(x, s, day)?.key ?? null;
+  assert.equal(at("2027-01-08"), null); assert.equal(at("2027-01-09"), "amber"); // 113, 112 days
+  assert.equal(at("2027-03-05"), "amber"); assert.equal(at("2027-03-06"), "green"); // 57, 56 days
+  assert.equal(at("2027-05-01"), "green"); assert.equal(at("2027-05-02"), "red");
+  assert.equal(at("2027-09-01"), "red"); assert.equal(at("2027-09-02"), "over");
+  assert.equal(at("2027-05-02", { ...a, tag: "UK 312345 600045" }), null); assert.equal(at("2027-05-02", { ...a, bornInNI: false }), null);
+  assert.equal(at("2027-05-02", { ...a, dob: "" }), null);
+  const d = empty(); d.animals = [a, { ...a, id: "h", sex: "Heifer", replacement: true }, { ...a, id: "h2", sex: "Heifer" }];
+  const c = ctx(d); const l = schemeLights(d, c.s, c.ix, "2027-05-02");
+  assert.deepEqual([...l.keys()], ["s"]); // a suckler herd's heifers are kept for breeding
+  assert.deepEqual(countLights(l), { green: 0, amber: 0, red: 1, over: 0 }); assert.equal(countLights(l, ["h"]).red, 0);
 });
 
 test("feed: v9 pit geometry, stock after blocks used, fodder budget run-out", () => {

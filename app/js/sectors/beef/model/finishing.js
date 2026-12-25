@@ -2,15 +2,22 @@
 // carcase now, ready-by date, flags. Pure.
 import { addMonths, addDays, daysBetween, shortDate } from "../../../core/dates.js";
 import { classOf, onFarm, lastWeight, dlwg, bornInNI, daysOnHolding } from "./animals.js";
+import { keptForBreeding } from "./breeding.js";
 import { sexCode } from "./tags.js";
 import { bcrsMonths, BCRS_RESIDENCY } from "./rules.js";
 
-/** BCRS deadline: DOB + the limit for the year the animal reaches it (limit drops yearly). */
+/** The last day an animal can be killed and still count for BCRS. DAERA goes by the year of
+ *  slaughter and the limit drops every 1 January, so an animal still young enough on 31 December
+ *  can be too old the next day: then 31 December is its last day (newYear: true). */
 export function bcrsDeadline(a, s) {
   if (!a.dob) return null;
-  let y = Number(a.dob.slice(0, 4)) + 2; let d = addMonths(a.dob, bcrsMonths(y, s));
-  for (let i = 0; i < 3; i++) { const yy = Number(d.slice(0, 4)); if (yy === y) break; y = yy; d = addMonths(a.dob, bcrsMonths(y, s)); }
-  return { date: d, months: bcrsMonths(y, s) };
+  const y0 = Number(a.dob.slice(0, 4)); let best = null;
+  for (let y = y0 + 1; y <= y0 + 4; y++) {
+    const months = bcrsMonths(y, s); const age = addMonths(a.dob, months); const end = `${y}-12-31`; const date = age < end ? age : end;
+    if (date < `${y}-01-01`) continue; // already too old when this year starts
+    if (!best || date > best.date) best = { date, months, ...(age > end ? { newYear: true } : {}) };
+  }
+  return best;
 }
 export const specDeadline = (a, s) => (a.dob ? addMonths(a.dob, s.processor.maxAgeMonths) : null);
 export function koPct(a, s) { const sx = sexCode(a.sex); return s.processor.ko[sx === "F" ? "Heifer" : sx === "B" ? "Bull" : "Steer"] || 55; }
@@ -18,6 +25,34 @@ export function koPct(a, s) { const sx = sexCode(a.sex); return s.processor.ko[s
 /** Animals whose age deadlines matter: everything but cows, stock bulls and kept replacements. */
 export function deadlineAnimals(data, ix, today) {
   return data.animals.filter((a) => onFarm(a) && a.dob && !a.replacement && !a.stockBull && !["cow", "bull"].includes(classOf(ix, a, today)) && sexCode(a.sex) !== "" && (daysBetween(a.dob, today) > 300));
+}
+
+/** Traffic lights for the BCRS age limit (Tom, 25 Dec). green = 8 weeks or less to go; amber = 16
+ *  weeks or less; red = over the BCRS age but still inside the processor's; over = past both.
+ *  null = more than 16 weeks to go, or never eligible (not born in NI). */
+export const LIGHT_DAYS = { green: 56, amber: 112 };
+export const LIGHTS = ["green", "amber", "red"];
+export const LIGHT_WORDS = { green: "8 weeks or less", amber: "8 to 16 weeks", red: "Over BCRS", over: "Over both limits" };
+export function schemeLight(a, s, today) {
+  if (!a.dob || !bornInNI(a)) return null;
+  const bc = bcrsDeadline(a, s); if (!bc) return null;
+  const left = daysBetween(today, bc.date);
+  if (left > LIGHT_DAYS.amber) return null;
+  if (left > LIGHT_DAYS.green) return { key: "amber", left, date: bc.date };
+  if (left >= 0) return { key: "green", left, date: bc.date };
+  const spec = specDeadline(a, s); const specLeft = daysBetween(today, spec);
+  return { key: specLeft >= 0 ? "red" : "over", left: specLeft, date: spec };
+}
+/** Every light in the herd: Map(animal id → light). Heifers kept for breeding have none. */
+export function schemeLights(data, s, ix, today) {
+  const out = new Map();
+  for (const a of deadlineAnimals(data, ix, today)) { if (keptForBreeding(data, s, ix, a, today)) continue; const l = schemeLight(a, s, today); if (l) out.set(a.id, l); }
+  return out;
+}
+export function countLights(lights, ids) {
+  const n = { green: 0, amber: 0, red: 0, over: 0 };
+  for (const id of ids || lights.keys()) { const l = lights.get(id); if (l) n[l.key]++; }
+  return n;
 }
 
 export function finishingFacts(data, s, ix, a, today) {
@@ -38,8 +73,10 @@ export function finishingFacts(data, s, ix, a, today) {
   if (!bc && a.dob) flags.push({ level: "info", text: "Not eligible for BCRS: not born in NI" });
   if (estCarcase && estCarcase > s.processor.maxCarcase) flags.push({ level: "due", text: `Too heavy for spec (${Math.round(estCarcase)} kg carcase)` });
   if ((+a.prevMoves || 0) + (a.onDate ? 1 : 0) >= s.processor.maxMoves) flags.push({ level: "due", text: `${ordinal((+a.prevMoves || 0) + (a.onDate ? 1 : 0))} move — out of spec` });
-  const held = daysOnHolding(a, today);
-  if (bc && held < BCRS_RESIDENCY.days) flags.push({ level: "info", text: `Residency: ${BCRS_RESIDENCY.days} of ${BCRS_RESIDENCY.of} days met from ${shortDate(addDays(a.onDate || a.dob, BCRS_RESIDENCY.days))}` });
+  if (bc && daysOnHolding(a, today) < BCRS_RESIDENCY.days) {
+    const met = addDays(a.onDate || a.dob, BCRS_RESIDENCY.days); const near = daysBetween(today, bc.date);
+    flags.push({ level: near >= 0 && near <= LIGHT_DAYS.amber ? "due" : "info", text: met > bc.date ? `Can't count for BCRS: over the age before it's been here ${BCRS_RESIDENCY.days} days` : `Must be here until ${shortDate(met)} to count for BCRS (${BCRS_RESIDENCY.days} days with you)` });
+  }
   return { bcrs: bc, spec, lw, gain: g ? g.value : null, estNow, estCarcase, ko: ko * 100, readyBy, deadlines, nearest, flags };
 }
 

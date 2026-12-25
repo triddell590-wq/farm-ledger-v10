@@ -40,8 +40,8 @@ test("beef: two groups on two meals, each at its own price; rename and re-price"
   await p.locator(`[data-feed="${gids[0]}"]`).click(); await feedNewMeal(p, "16% weanling nut", 400, 10);
   await p.locator(`[data-feed="${gids[1]}"]`).click(); await feedNewMeal(p, "Finisher blend", 250, 20);
   let t = await text(p);
-  assert.match(t, /10 kg meal \(16% weanling nut\) a day/); assert.match(t, /20 kg meal \(Finisher blend\) a day/);
-  assert.match(t, /£2\.00 a head a day/); assert.match(t, /£2\.50 a head a day/); assert.match(t, /Feed cost ?£9\.00 a day/);
+  assert.match(t, /16% weanling nut 10 kg a day/); assert.match(t, /Finisher blend 20 kg a day/);
+  assert.match(t, /£2\.00 a head a day/); assert.match(t, /£2\.50 a head a day/); assert.match(t, /a day .*Feed cost £9\.00/);
   await H.go(p, `/l/${lid}/feed`); await H.settle(p, 500); t = await text(p);
   assert.match(t, /Each meal/); assert.match(t, /£400 a tonne/); assert.match(t, /£250 a tonne/);
   if (process.env.SHOT_DIR) await p.screenshot({ path: `${process.env.SHOT_DIR}/meals-feed.png`, fullPage: true });
@@ -53,7 +53,7 @@ test("beef: two groups on two meals, each at its own price; rename and re-price"
   assert.ok(saved.fg.some((r) => r.mealName === "Weanling nut")); assert.doesNotMatch(JSON.stringify(saved.fg), /500|perTonne|[pP]rice/);
   assert.equal(saved.fin.mealPrices.find((m) => m.name === "Weanling nut").perTonne, 500);
   await H.go(p, `/l/${lid}/groups`); await H.settle(p, 500); t = await text(p);
-  assert.match(t, /\(Weanling nut\)/); assert.match(t, /Feed cost ?£10\.00 a day/);
+  assert.match(t, /Weanling nut 10 kg a day/); assert.match(t, /a day .*Feed cost £10\.00/);
   await p.locator(`[data-feed="${gids[0]}"]`).click(); await H.settle(p, 500);
   assert.match(await p.locator(".sheet select[name=mealId] option:checked").textContent(), /Weanling nut/);
   assert.equal(await p.locator(".sheet input[name=mealPrice]").isVisible(), false, "it already has a price");

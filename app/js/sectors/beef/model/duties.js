@@ -146,7 +146,7 @@ export function beefAlerts(c, { money = true } = {}) {
     const f = finishingFacts(data, s, ix, a, today);
     for (const d of f.deadlines) {
       const lv = deadlineLevel(d.left); if (!lv || (lv === "info" && d.left > 60)) continue;
-      out.push({ key: `dl:${a.id}:${d.kind}`, level: lv === "late" ? "due" : lv, title: `${tagShort(a)} reaches ${d.kind === "bcrs" ? `${f.bcrs.months} months on ${ddmmyy(d.date)} — BCRS${money ? ` £${BCRS_PAYMENT}` : ""}` : `your processor's ${s.processor.maxAgeMonths}-month limit on ${ddmmyy(d.date)}`}`, body: d.left === 0 ? "That's today." : `${d.left} days left.`, href: A(`animal/${a.id}`), group: "deadline" });
+      out.push({ key: `dl:${a.id}:${d.kind}`, level: lv === "late" ? "due" : lv, title: d.kind === "bcrs" && f.bcrs.newYear ? `${tagShort(a)} must go by ${ddmmyy(d.date)} for BCRS — too old when the limit drops on 1 January${money ? ` (£${BCRS_PAYMENT})` : ""}` : `${tagShort(a)} reaches ${d.kind === "bcrs" ? `${f.bcrs.months} months on ${ddmmyy(d.date)} — BCRS${money ? ` £${BCRS_PAYMENT}` : ""}` : `your processor's ${s.processor.maxAgeMonths}-month limit on ${ddmmyy(d.date)}`}`, body: d.left === 0 ? "That's today." : `${d.left} days left.`, href: A(`animal/${a.id}`), group: "deadline" });
     }
   }
   const cows = s.breeds === false ? [] : breedingFemales(data, ix, today); // a finishing herd's cows aren't bred

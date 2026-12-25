@@ -11,22 +11,23 @@ import { daysBetween } from "../../core/dates.js";
 import { num } from "../../ui/format.js";
 import { largeTitle, groupLabel, emptyState } from "../../screens/common.js";
 import { liveSnap } from "./data.js";
-import { animalRow, urgentPill, herdViews, toolLinks } from "./ui.js";
+import { animalRow, urgentPill, herdViews, toolLinks, lightsOf } from "./ui.js";
 import { onFarm, classOf, CLASS_NAMES, withdrawal, lastWeight, dlwg, ageDays } from "./model/animals.js";
 import { tagMatches } from "./model/tags.js";
 import { rankMatches, cattleKeys } from "../../core/rank.js";
 import { birthsToRegister, dueInfo } from "./model/breeding.js";
-import { finishingFacts } from "./model/finishing.js";
+import { finishingFacts, countLights, LIGHTS, LIGHT_WORDS } from "./model/finishing.js";
 
 const CLASSES = ["cow", "calf", "weanling", "store", "finisher", "heifer", "bull"];
 const SORTS = [["tag", "Tag"], ["age", "Age"], ["due", "Due date"], ["left", "Days left"], ["dlwg", "Last daily gain"]];
 const LS = "fl10-beef-herd-sort"; const LS_COMPACT = "fl10-herd-compact";
+const lightName = (k) => k[0].toUpperCase() + k.slice(1);
 const readCompact = () => { try { return localStorage.getItem(LS_COMPACT) === "1"; } catch (e) { return false; } };
 
 export default async function herd(ctx) {
   const { ledger } = ctx;
   const q = ctx.params?.query || {};
-  const st = { q: "", cls: CLASSES.includes(q.f) ? q.f : q.f === "finishing" ? "finisher" : "all", filter: ["withdrawal", "register", "unweighed", "gone"].includes(q.f) ? q.f : q.f?.startsWith("group:") ? q.f : "", select: false, sel: new Set(), sort: readSort() };
+  const st = { q: "", cls: CLASSES.includes(q.f) ? q.f : q.f === "finishing" ? "finisher" : "all", filter: ["withdrawal", "register", "unweighed", "gone"].includes(q.f) ? q.f : q.f?.startsWith("group:") ? q.f : "", light: LIGHTS.includes(q.light) ? q.light : "", select: false, sel: new Set(), sort: readSort() };
   const body = el(html`<div class="beef-page herd-page"></div>`);
   let snap = null;
   const { first, stop } = liveSnap(ledger, (s) => { snap = s; paint(); });
@@ -53,6 +54,7 @@ function filtered(snap, st) {
   if (st.filter === "register") { const ids = new Set(birthsToRegister(snap.data, snap.s, today).map((b) => b.animal.id)); list = list.filter((a) => ids.has(a.id)); }
   if (st.filter === "unweighed") list = list.filter((a) => ["finisher", "store", "weanling"].includes(classOf(ix, a, today)) && (!lastWeight(ix, a) || daysBetween(lastWeight(ix, a).date, today) > snap.s.weighEveryDays));
   if (st.filter.startsWith("group:")) list = list.filter((a) => a.groupId === st.filter.slice(6));
+  if (st.light) list = list.filter((a) => lightsOf(snap).get(a.id)?.key === st.light);
   if (st.q) list = list.filter((a) => tagMatches(a, st.q));
   list = sortList(snap, list, st.sort);
   return st.q ? rankMatches(list, st.q, cattleKeys).map((x) => x.item) : list; // exact number / tag block first
@@ -77,7 +79,7 @@ function render(snap, st, repaint) {
   const canEdit = canWrite(snap.role, "animals");
   const gName = st.filter.startsWith("group:") ? ix.groups.get(st.filter.slice(6))?.name : null;
   const FNAMES = { withdrawal: "In withdrawal", register: "To register", unweighed: `Not weighed ${snap.s.weighEveryDays}d+`, gone: "Sold or died" };
-  const active = [st.cls !== "all" && ["cls", CLASS_NAMES[st.cls]], st.filter && ["f", gName || FNAMES[st.filter] || ""], st.sort !== "tag" && ["sort", `Sorted by ${SORTS.find(([k]) => k === st.sort)[1].toLowerCase()}`]].filter(Boolean);
+  const active = [st.cls !== "all" && ["cls", CLASS_NAMES[st.cls]], st.filter && ["f", gName || FNAMES[st.filter] || ""], st.light && ["light", `${lightName(st.light)} light`], st.sort !== "tag" && ["sort", `Sorted by ${SORTS.find(([k]) => k === st.sort)[1].toLowerCase()}`]].filter(Boolean);
   const compact = readCompact();
   const node = el(html`<div>
     <div class="title-row">${largeTitle("Herd", context)}${live.length && canEdit ? html`<button type="button" class="text-btn" data-select>${st.select ? "Cancel" : "Select"}</button>` : ""}</div>
@@ -104,7 +106,7 @@ function render(snap, st, repaint) {
   // events
   const qi = node.querySelector("[data-q]"); if (qi) qi.addEventListener("input", () => { st.q = qi.value; repaint(); });
   node.querySelector("[data-filter]")?.addEventListener("click", () => filterSheet(snap, st, repaint));
-  node.querySelectorAll("[data-clear]").forEach((b) => (b.onclick = () => { const k = b.dataset.clear; if (k === "cls") st.cls = "all"; if (k === "f") st.filter = ""; if (k === "sort") { st.sort = "tag"; try { localStorage.setItem(LS, "tag"); } catch (e) { /* blocked */ } } repaint(); }));
+  node.querySelectorAll("[data-clear]").forEach((b) => (b.onclick = () => { const k = b.dataset.clear; if (k === "cls") st.cls = "all"; if (k === "f") st.filter = ""; if (k === "light") st.light = ""; if (k === "sort") { st.sort = "tag"; try { localStorage.setItem(LS, "tag"); } catch (e) { /* blocked */ } } repaint(); }));
   const sb = node.querySelector("[data-select]"); if (sb) sb.onclick = () => { st.select = !st.select; st.sel.clear(); repaint(); };
   node.querySelectorAll("[data-import]").forEach((b) => b.addEventListener("click", () => import("./flows/animal-edit.js").then((m) => m.importHerdSheet(snap))));
   node.querySelector("[data-add]")?.addEventListener("click", () => import("./flows/animal-edit.js").then((m) => m.addAnimalSheet(snap)));
@@ -120,7 +122,8 @@ function sectionsFor(snap, list, sort) {
     const by = new Map(); for (const a of list) { const c = onFarm(a) ? classOf(snap.ix, a, snap.today) : "gone"; if (!by.has(c)) by.set(c, []); by.get(c).push(a); }
     return [...CLASSES, "gone"].filter((c) => by.has(c)).map((c) => [c === "gone" ? "Sold or died" : CLASS_NAMES[c], by.get(c)]);
   }
-  const urgent = list.filter((a) => urgentPill(snap, a)); const rest = list.filter((a) => !urgentPill(snap, a));
+  const now = (a) => urgentPill(snap, a) || ["green", "red"].includes(lightsOf(snap).get(a.id)?.key);
+  const urgent = list.filter(now); const rest = list.filter((a) => !now(a));
   return [["Needs attention", urgent], ["Later", rest]].filter(([, l]) => l.length);
 }
 function paintBar(snap, st, repaint) {
@@ -151,6 +154,7 @@ function filterSheet(snap, st, repaint) {
     const unwN = live.filter((a) => ["finisher", "store", "weanling"].includes(classOf(ix, a, today)) && (!lastWeight(ix, a) || daysBetween(lastWeight(ix, a).date, today) > snap.s.weighEveryDays)).length;
     const goneN = snap.data.animals.length - live.length; const groups = [...ix.groups.values()];
     const chip = (attr, val, label, n, on) => html`<button type="button" class="chip" ${raw(`${attr}="${val}"`)} aria-pressed="${on}">${on ? raw(icon("check", { size: 18 })) : ""}${label}${n != null ? html` <span class="count">${num(n)}</span>` : ""}</button>`;
+    const lit = countLights(lightsOf(snap));
     body.replaceChildren(el(html`<div>
       <p class="sheet-title-sm">Show</p>
       <div class="chips" role="group" aria-label="Kind of animal">${chip("data-cls", "all", "All", live.length, st.cls === "all")}${CLASSES.filter((c) => by[c]).map((c) => chip("data-cls", c, CLASS_NAMES[c], by[c], st.cls === c))}</div>
@@ -161,6 +165,7 @@ function filterSheet(snap, st, repaint) {
         ${goneN ? chip("data-f", "gone", "Sold or died", goneN, st.filter === "gone") : ""}
         ${groups.map((g) => chip("data-f", `group:${g.id}`, g.name, null, st.filter === `group:${g.id}`))}
       </div>
+      ${LIGHTS.some((k) => lit[k]) || st.light ? html`<p class="sheet-title-sm" style="margin-top:16px">BCRS lights</p><div class="chips" role="group" aria-label="BCRS lights">${LIGHTS.map((k) => html`<button type="button" class="chip" data-light="${k}" aria-pressed="${st.light === k}"><i class="tl-dot tl-${k}" aria-hidden="true"></i>${LIGHT_WORDS[k]} <span class="count">${num(lit[k])}</span></button>`)}</div>` : ""}
       <p class="sheet-title-sm" style="margin-top:16px">Sort by</p>${radioGroup("s", SORTS.filter(([k]) => k !== "due" || snap.s.breeds).map(([value, label]) => ({ value, label })), st.sort)}
       <div class="form-group" style="margin-top:12px">${checkRow("compact", "Compact rows", readCompact(), "Fits more cattle on the screen")}</div>
       <div class="btn-col" style="margin-top:16px"><button type="button" class="btn" data-done>Show ${num(filtered(snap, st).length)}</button></div></div>`));
@@ -172,6 +177,7 @@ function filterSheet(snap, st, repaint) {
       repaint(); paintSheet();
     });
     body.querySelectorAll("[data-cls]").forEach((b) => (b.onclick = () => { st.cls = b.dataset.cls; if (st.filter === "gone" && st.cls !== "all") st.filter = ""; repaint(); paintSheet(); }));
+    body.querySelectorAll("[data-light]").forEach((b) => (b.onclick = () => { st.light = st.light === b.dataset.light ? "" : b.dataset.light; if (st.filter === "gone") st.filter = ""; repaint(); paintSheet(); }));
     body.querySelectorAll("[data-f]").forEach((b) => (b.onclick = () => { st.filter = st.filter === b.dataset.f ? "" : b.dataset.f; repaint(); paintSheet(); }));
     body.querySelector("[data-done]").onclick = () => sh.close(true, { force: true });
   };
