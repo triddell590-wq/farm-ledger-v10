@@ -12,6 +12,7 @@ import { REASONS, WORMER_GROUPS, groupFromProduct, flukeStage, doseEach, totalDo
 import { BTV_NOTE } from "../model/content.js";
 import * as A from "../actions.js";
 
+import { rememberMedicine } from "../../../services/med-store.js";
 const n = (v) => parseFloat(String(v ?? "").replace(",", ".")) || 0;
 
 export function doseSheet(snap, { reason = "Worms", mob = null } = {}) {
@@ -76,7 +77,8 @@ export function doseSheet(snap, { reason = "Worms", mob = null } = {}) {
     return null;
   };
   const { form } = entrySheet({ title: "Treat a mob", body, label: "Save dose", missing, save: async (v, sh) => {
-    const p = prod(); const c = calc(v); const m = mp.mob();
+    const c = calc(v); const m = mp.mob(); const typed = !prod() && v.productName;
+    const p = prod() || (typed ? { id: rememberMedicine(snap.ledger, snap.store, { name: v.productName, batch: v.batch, wdMeat: v.wd, ...(v.method !== "same" && n(v.rateMl) && n(v.perKg) ? { rateAmount: v.rateMl, rateKg: v.perKg } : {}) }) || undefined, name: v.productName } : null);
     const id = A.dose(snap.lid, { date: v.date, mobId: m.id, mobName: m.name, reason: v.reason, productId: p?.id, productName: p ? p.name : v.productName, batch: v.batch || p?.batch, wormerGroup: !q("[data-group-box]").hidden ? v.wormerGroup : undefined, numberTreated: c.count, heaviest: v.method === "heaviest" ? n(v.heaviest) : undefined, doseMethod: v.method, doseEach: c.each, totalDose: c.total, bands: c.bands, rateMl: n(v.rateMl), ratePerKg: n(v.perKg), wdMeatDays: n(v.wd), givenBy: v.givenBy, tags: v.tags ? v.tags.split(",").map((x) => x.trim()).filter(Boolean) : undefined, moveTo: v.moveTo, moveFrom: m.fieldName, dipType: v.reason === "Scab" ? v.dipType : undefined, operatorCert: v.cert, disposalMethod: v.disposal, niea: v.niea, licenceNote: v.reason === "BTV-3 vaccine" ? BTV_NOTE : undefined });
     sh.close(true, { force: true }); toast(`Dose saved: ${m.name}${n(v.wd) ? ` · clear ${short(addDays(v.date, n(v.wd)))}` : ""}`);
     if (v.reason === "Scab" && await confirmSheet({ title: "Is this suspected sheep scab?", body: "Suspected sheep scab must be reported to DAERA — it's an offence not to.", confirm: "Report scab", cancel: "No, it's preventive" })) (await import("./disease.js")).reportSheet(snap, { disease: "scab" });
@@ -84,7 +86,7 @@ export function doseSheet(snap, { reason = "Worms", mob = null } = {}) {
   } });
   // product → wormer group, withdrawal, last-used rate
   q("[name=productId]").addEventListener("change", () => {
-    const p = prod(); if (p) { if (p.wdMeat != null && p.wdMeat !== "") q("[name=wd]").value = p.wdMeat; const g = groupFromProduct(p.name); if (g) body.querySelectorAll("[data-chips=wormerGroup] .chip").forEach((x) => x.setAttribute("aria-checked", String(x.dataset.value === g))); const last = lastFor(p.name); if (last) { q("[name=rateMl]").value = last.rateMl; q("[name=perKg]").value = last.ratePerKg || 5; } }
+    const p = prod(); if (p) { if (p.wdMeat != null && p.wdMeat !== "") q("[name=wd]").value = p.wdMeat; const g = groupFromProduct(p.name); if (g) body.querySelectorAll("[data-chips=wormerGroup] .chip").forEach((x) => x.setAttribute("aria-checked", String(x.dataset.value === g))); const last = lastFor(p.name); if (+p.rateAmount > 0 && +p.rateKg > 0) { q("[name=rateMl]").value = p.rateAmount; q("[name=perKg]").value = p.rateKg; } else if (last) { q("[name=rateMl]").value = last.rateMl; q("[name=perKg]").value = last.ratePerKg || 5; } }
     upd();
   });
   q("[name=productName]").addEventListener("input", () => { const g = groupFromProduct(q("[name=productName]").value); if (g) body.querySelectorAll("[data-chips=wormerGroup] .chip").forEach((x) => x.setAttribute("aria-checked", String(x.dataset.value === g))); });

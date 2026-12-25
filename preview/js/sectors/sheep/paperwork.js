@@ -30,7 +30,7 @@ export default async function paperwork(ctx) {
         ${row(L("paperwork/register"), "Flock register", "DAERA layout · print or share")}
         ${row(L("paperwork/movements"), "Movement documents", `${snap.data.movements.filter((m) => m.docSerial).length} this ledger`)}
         ${row(L("paperwork/medicine"), "Medicine use (mob doses)", "One line per mob dose")}
-        ${row("#/farm/medicines", "Medicine purchases / disposal", "Medicine store, shared with the farm")}
+        ${row(L("medicines"), "Medicine store", "Shared with the whole farm · add, dose rate, batch, expiry")}
         ${row(L("paperwork/deaths"), "Deaths and fallen stock", "")}
         ${row(L("paperwork/vetops"), "Vet operations (castration, docking)", "")}
         ${row(L("paperwork/feed"), "Feed records (3 years)", "")}

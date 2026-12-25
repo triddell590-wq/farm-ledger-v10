@@ -656,3 +656,6 @@ html{scroll-padding-bottom:calc(var(--kb,0px) + 24px)}
 /* Money tab: the ledger's money, then the sector's own margins as a second part of the page */
 .money-extra{margin-top:28px;border-top:1px solid var(--hair);padding-top:8px}
 .money-extra .large-title h1{font-size:24px;line-height:30px}
+/* medicine store (Tom, 25 Dec) */
+.med-row .med-pills{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.med-row .med-pills .pill{height:26px}

@@ -15,6 +15,7 @@ import { taskList } from "../ui/tasks.js";
 import { sortNow, isNow, nowCount, alertsNotTasks, alertLevel } from "../services/today-rules.js";
 import { todayStr } from "../core/dates.js";
 import { money, longDate } from "../ui/format.js";
+import { storePlace } from "../services/med-store.js";
 import { openSheet } from "../ui/sheet.js";
 import { largeTitle, groupLabel, sectorTile, emptyState } from "./common.js";
 import { offlineHours } from "./sync-sheet.js";
@@ -132,16 +133,18 @@ export default async function today(farm, params) {
   fill().catch((e) => { console.error("today", e); tb.querySelector("[data-checking]")?.replaceWith(el(html`<p class="t-callout ink-2">Couldn't work out today's jobs. Open Today again to retry.</p>`)); });
 
   const writable = ledgers.filter((l) => canWrite(l.role, "tasks"));
+  const stores = farm?.space && storePlace(farm.space).can ? farm.space : null;
   const payers = [...ledgers, farm?.space].filter((l) => l && canWrite(l.role, "finance"));
   const fab = writable.length ? async () => {
     let target = writable[0];
     if (writable.length > 1) {
       const b = el(html`<div><p class="sheet-title-sm">Add to which?</p><div class="list">${writable.map((l) => html`<button type="button" class="row" data-l="${l.id}" data-sector="${l.type}">${sectorTile(l.type)}<span class="main"><span class="primary">${l.name}</span></span></button>`)}</div>
-        ${payers.length ? html`<div class="list" style="margin-top:12px"><button type="button" class="row" data-l="money"><span class="tile neutral">${raw(icon("money"))}</span><span class="main"><span class="primary">Money in or out</span><span class="secondary">A bill or a sale, for any part of the farm</span></span></button></div>` : ""}</div>`);
+        ${payers.length || stores ? html`<div class="list" style="margin-top:12px">${stores ? html`<button type="button" class="row" data-l="medicine"><span class="tile neutral">${raw(icon("syringe"))}</span><span class="main"><span class="primary">Medicine for the store</span><span class="secondary">A new bottle, ready for when you treat</span></span></button>` : ""}${payers.length ? html`<button type="button" class="row" data-l="money"><span class="tile neutral">${raw(icon("money"))}</span><span class="main"><span class="primary">Money in or out</span><span class="secondary">A bill or a sale, for any part of the farm</span></span></button>` : ""}</div>` : ""}</div>`);
       const sh = openSheet({ size: "small", body: b, label: "Add to which?", auto: true });
-      target = await new Promise((r) => { b.addEventListener("click", (e) => { const x = e.target.closest("[data-l]"); if (x) { sh.close(undefined, { force: true }); r(x.dataset.l === "money" ? "money" : writable.find((l) => l.id === x.dataset.l)); } }); sh.done.then(() => r(null)); });
+      target = await new Promise((r) => { b.addEventListener("click", (e) => { const x = e.target.closest("[data-l]"); if (x) { sh.close(undefined, { force: true }); r(["money", "medicine"].includes(x.dataset.l) ? x.dataset.l : writable.find((l) => l.id === x.dataset.l)); } }); sh.done.then(() => r(null)); });
       if (!target) return;
       await new Promise((r) => setTimeout(r, 200));
+      if (target === "medicine") return (await import("./medicine-store.js")).medicineSheet(stores);
       if (target === "money") return (await import("../ui/money-sheet.js")).openMoneySheet(payers[0], null, { choose: payers });
     }
     const mod = await sectorModule(target.type);

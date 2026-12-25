@@ -14,6 +14,7 @@ import { batchName } from "../model/batches.js";
 import { sowLabel } from "../model/sows.js";
 import { dm } from "../ui.js";
 
+import { rememberMedicine } from "../../../services/med-store.js";
 const ROUTES = ["In feed", "In water", "Injection"];
 const REASONS = ["Respiratory", "Scour", "Strep / meningitis", "Lame / joints", "Tail-bite wounds", "Skin", "Worms / lice", "Vaccine", "BTV-3 vaccine", "Iron", "Other"];
 
@@ -74,7 +75,8 @@ export default function treatSheet(snap, { batchId = null, roomId = null, sowId 
       return null;
     },
     save(v, sh) {
-      const p = prodOf(v);
+      let p = prodOf(v);
+      if (!p && v.productName) { const kept = rememberMedicine(snap.ledger, snap.store, { name: v.productName, wdMeat: v.wdNew, batch: v.medBatch }); if (kept) p = { id: kept, name: v.productName }; }
       const id = saveTreatment(snap, { ...v, product: p ? { id: p.id, name: p.name, active: v.activeIngredient } : null, productName: p ? p.name : v.productName, antibiotic: isAb(v), wdMeatDays: wd(v), batchId: forSow ? undefined : bid, sowId: forSow ? who.id() : undefined, pens: (v.pens || []).map(Number), pigs: forSow ? 1 : v.pigs || undefined, prophylaxis: v.prophylaxis || undefined });
       sh.close(true, { force: true });
       toast(`${p?.name || v.productName} saved · ${forSow ? "sow " + sowLabel(snap.ix.byId.get(who.id())) : batchName(snap.ix.batches.get(bid))}`, { action: "Undo", onAction: () => undoAdd(snap.lid, "medicines", id) });
