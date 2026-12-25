@@ -6,6 +6,7 @@ import { todayStr } from "../../core/dates.js";
 import { sheepSettings } from "./model/settings.js";
 import { cycleFor, stageOf } from "./model/year.js";
 import { countsAt, totals } from "./model/mobs.js";
+import { storeFor } from "../../services/med-store.js";
 import { ledgerData } from "../../services/ledger-data.js";
 
 export const SHEEP_COLLECTIONS = ["mobs", "sheep", "events", "lambings", "lambCrops", "medicines", "movements", "sales", "inventories", "deaths", "diseaseReports", "vetOps", "feedRecords", "feedGroups", "feedAdjust", "tasks", "finance", "notes"];
@@ -19,7 +20,7 @@ export function buildSnap(ledger, data, meta, extra = {}) {
   const stage = stageOf(cy, today);
   const counts = countsAt(data);
   const doneKeys = new Set(data.tasks.filter((t) => t.sourceRef && t.done).map((t) => t.sourceRef));
-  const store = (extra.farmStore || []).filter((p) => !p.deleted);
+  const store = storeFor(extra.farmStore, "sheep");
   const snap = { ledger, lid: ledger.id, role: ledger.role, today, now, data, meta, s, cy, stage, counts, totals: totals(data, counts), store, contacts: extra.contacts || [], fields: (extra.fields || []).filter((f) => !f.deleted), doneKeys, keeper: meta.keeper || {} };
   snap.c = { data, s, today, now, lid: ledger.id, cy, stage, counts, store, doneKeys, keeper: snap.keeper };
   return snap;

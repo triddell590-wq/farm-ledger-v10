@@ -13,6 +13,7 @@ import { isDry } from "../model/cows.js";
 import { saveTreatment, editTreatment, add, me } from "../actions.js";
 import { photoStrip } from "../../../ui/photo-strip.js";
 import { BTV_LICENCE_NOTE } from "../model/content.js";
+import { rememberMedicine } from "../../../services/med-store.js";
 import { checkDate } from "../../../core/sanity.js";
 
 const REASONS = ["Mastitis", "Lame", "Fresh cow", "Pneumonia", "BTV-3 vaccine", "Other"];
@@ -87,7 +88,8 @@ export default function treatmentSheet(snap, { reason = "Mastitis", animalIds = 
     body.querySelector("[data-newprod]").hidden = !isNew;
     if (p) {
       const set = (n, v) => { const i = body.querySelector(`[name=${n}]`); if (v != null && v !== "") i.value = v; };
-      set("wdMilkHours", p.wdMilkHours); set("wdMeatDays", p.wdMeatDays ?? p.wdMeat); set("batch", p.batch); set("expiry", p.expiry); set("dose", p.dose);
+      for (const k of ["wdMilkHours", "wdMeatDays"]) body.querySelector(`[name=${k}]`).value = p[k] ?? ""; // blank when there's none for cattle: another medicine's must not stay
+      set("batch", p.batch); set("expiry", p.expiry); set("dose", p.dose);
       if (p.course?.doses) { set("doses", p.course.doses); }
     }
   });
@@ -125,7 +127,7 @@ export default function treatmentSheet(snap, { reason = "Mastitis", animalIds = 
   es = entrySheet({
     title: edit ? "Edit treatment" : "Treatment", body, label: edit ? "Save changes" : "Save treatment",
     checks: (v) => { const milking = cowRow.ids().some((id) => { const a = snap.ix.byId.get(id); return a && !isDry(snap.ix, a); }); return [mastitisWarning(v.reason, prod(), milking), ...checkDate(v.date, snap.today, { what: "The treatment date" })].filter(Boolean); },
-    missing: (v) => !cowRow.ids().length ? "Choose the cow to save" : !v.reason ? "Say what it's for" : v.reason === "Mastitis" && !quarterSel.size ? "Tap the quarter to save" : !v.productId || (v.productId === "__new" && !v.newName) ? "Choose the product to save" : v.wdMilkHours === "" ? "Add the milk withdrawal to save" : null,
+    missing: (v) => !cowRow.ids().length ? "Choose the cow to save" : !v.reason ? "Say what it's for" : v.reason === "Mastitis" && !quarterSel.size ? "Tap the quarter to save" : !v.productId || (v.productId === "__new" && !v.newName) ? "Choose the product to save" : v.wdMilkHours === "" ? "Add the milk withdrawal to save" : prod() && prod().wdMeatDays == null && v.wdMeatDays === "" ? "Add the meat withdrawal (0 if none)" : null,
     async save(v, sh) {
       if (edit) {
         let product = prod(); if (v.productId === "__cur") product = { id: edit.productId || null, name: edit.productName };
@@ -135,7 +137,7 @@ export default function treatmentSheet(snap, { reason = "Mastitis", animalIds = 
         toast(r.wd.okFrom ? `Treatment changed. Milk out of the tank until ${r.wd.label}` : "Treatment changed");
         return;
       }
-      let product = prod();
+      let product = prod(); if (product?.notSet) rememberMedicine(snap.ledger, snap.store, { name: product.name, wdMilkHours: v.wdMilkHours, wdMeat: v.wdMeatDays });
       if (v.productId === "__new") { const id = add(snap.lid, "medProducts", { name: v.newName, kind: v.kind, wdMilkHours: +v.wdMilkHours || 0, wdMeatDays: +v.wdMeatDays || 0, batch: v.batch, expiry: v.expiry, dose: v.dose }); product = { id, name: v.newName }; }
       const r = saveTreatment(snap, { ...v, animalIds: cowRow.ids(), quarters: v.reason === "Mastitis" ? [...quarterSel] : [], product, licence: v.reason === "BTV-3 vaccine" ? BTV_LICENCE_NOTE : null });
       strip.commit(r.medId, `${v.reason === "Mastitis" ? "Mastitis" : "Treatment"} · ${cowRow.ids().map((id) => snap.ix.byId.get(id)?.tag || "").filter(Boolean).slice(0, 3).join(", ")}`);

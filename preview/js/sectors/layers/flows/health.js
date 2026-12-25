@@ -52,7 +52,7 @@ export function treatSheet(snap, { houseId = null, mite = false } = {}) {
     <div class="form-group">${numField("eggDays", "Eggs — days after the last dose", 0, { step: 1 })}${numField("meatDays", "Meat (spent hens) — days", 0, { step: 1 })}
       ${textField({ name: "vet", label: "Prescribing vet", optional: true })}</div>
     <div class="ly-sumbar" data-wd></div>
-    ${store.length ? html`<p class="ly-note">Products in the farm medicine store: ${store.slice(0, 6).map((p) => p.name || p.productName).filter(Boolean).join(", ")}.</p>` : ""}
+    ${store.length ? html`<p class="ly-note">In the medicine store (tap the product box to pick): ${store.slice(0, 6).map((p) => p.name || p.productName).filter(Boolean).join(", ")}.</p>` : ""}
   </form>`);
   const es = entrySheet({ title: mite ? "Mite treatment" : "Treatment", body, label: "Save treatment",
     missing: (v) => (!v.productName ? "Add the product" : hs.length > 1 && !(v.houseIds || []).length ? "Choose the house" : null),
@@ -61,6 +61,12 @@ export function treatSheet(snap, { houseId = null, mite = false } = {}) {
       sh.close(true, { force: true }); toast(r.eggsOkFrom ? `Saved · eggs withheld until ${dm(r.eggsOkFrom)}` : "Treatment saved");
     } });
   const paint = () => { const v = es.form.values(); const w = withdrawalDates(v.date || snap.today, v); body.querySelector("[data-wd]").textContent = `Last dose ${dm(w.lastDose)} · ${w.eggsOkFrom ? `eggs can't be sold until ${dm(w.eggsOkFrom)}` : "no egg withdrawal"} · ${w.meatOkFrom ? `spent hens not before ${dm(w.meatOkFrom)}` : "no meat withdrawal"}`; };
+  const nameBox = body.querySelector("[name=productName]"); nameBox.setAttribute("list", "ly-meds"); body.append(el(html`<datalist id="ly-meds">${store.map((p) => html`<option value="${p.name}"></option>`)}</datalist>`));
+  nameBox.addEventListener("input", () => {
+    const p = store.find((x) => x.name.toLowerCase() === nameBox.value.trim().toLowerCase()); if (!p) return;
+    const set = (k, val) => { if (val != null && val !== "") body.querySelector(`[name=${k}]`).value = val; };
+    set("eggDays", p.wdEggs); set("meatDays", p.wdMeat); set("batch", p.batch); paint();
+  });
   es.form.onChange(paint); paint();
   return es.sheet.done;
 }

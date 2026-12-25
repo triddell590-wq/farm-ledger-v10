@@ -9,7 +9,7 @@ import { beefSettings } from "./model/rules.js";
 import { indexHerd } from "./model/animals.js";
 import { priceBook } from "./model/prices.js";
 import { silageStock, headByClass, fodderBudget } from "./model/feed.js";
-import { mergeStores } from "../../services/med-store.js";
+import { mergeStores, storeFor } from "../../services/med-store.js";
 import { ledgerData } from "../../services/ledger-data.js";
 
 export const BEEF_COLLECTIONS = ["animals", "calvings", "services", "scans", "heats", "weighings", "medicines", "movements", "sales", "purchases", "deaths", "tbTests", "vetOps", "groups", "feedGroups", "feedAdjust", "tasks", "finance", "medProducts", "notes"];
@@ -24,7 +24,7 @@ export function buildSnap(ledger, data, meta, extra = {}) {
   const prices = priceBook(data.finance); const mk = prices.market || {};
   s.price = { perKgDead: mk.perKgDead ?? null, enteredOn: mk.enteredOn ?? null }; s.meal = { pricePerTonne: mk.pricePerTonne ?? null, silagePerTonne: mk.silagePerTonne ?? null, list: mk.mealPrices || [] };
   const ix = indexHerd(data);
-  const store = mergeStores(extra.farmStore || [], data.medProducts); // one store (review A #9): the farm's product wins on the same name
+  const store = storeFor(mergeStores(extra.farmStore || [], data.medProducts), "beef"); // one store (review A #9): the farm's product wins on the same name
   const doneKeys = new Set(data.tasks.filter((t) => t.sourceRef && t.done).map((t) => t.sourceRef));
   const stock = silageStock(meta.silage, { feedGroups: data.feedGroups, adjust: data.feedAdjust, data, today });
   const budget = stock.fullT ? fodderBudget({ leftT: stock.leftT, heads: headByClass(data, ix, today), rates: s.fodderRates, today, turnout: meta.silage?.turnout || null }) : null;

@@ -30,6 +30,7 @@ export default function treatmentSheet(snap, { animalIds = [], reason = "", grou
       <div class="field chips-field"><span class="label">Reason</span>${chipGroup("reason", opt(REASONS.map((r) => [r])), reason ? [reason] : [], { multi: false })}</div>
       ${selectField({ name: "product", label: "Product", value: "", options: prodOpts })}
       <div data-newprod hidden>${textField({ name: "productName", label: "Product name", placeholder: "e.g. Draxxin" })}<p class="hint" style="margin:0 16px 10px">It goes in the medicine store when you save, with the dose, batch and withdrawal you add below.</p></div>
+      <p class="hint" data-notset hidden style="margin:0 16px 10px">In the store, but with no cattle dose or withdrawal yet. Add them from the label and they're kept for next time.</p>
       ${textField({ name: "batch", label: "Batch", placeholder: "On the bottle" })}
       ${textField({ name: "source", label: "Bought from", placeholder: "Vet or supplier" })}
       ${textField({ name: "date", label: "Date", type: "date", value: todayStr() })}
@@ -123,9 +124,9 @@ export default function treatmentSheet(snap, { animalIds = [], reason = "", grou
     },
     async save(v, sh) {
       let p = prodOf(v);
-      if (!p) { // a new medicine goes in the store, so it's there to pick next time
-        const id = rememberMedicine(snap.ledger, snap.store, { name: v.productName, unit: v.unit, batch: v.batch, source: v.source, wdMeat: v.wdMeat, ...(v.mode === "weight" ? { rateAmount: n(v.rate), rateKg: 100 } : { dosePerHead: v.dose }) });
-        p = { id, name: v.productName.trim() };
+      if (!p || p.notSet) { // new, or not used on cattle before: kept in the store for next time
+        const id = rememberMedicine(snap.ledger, snap.store, { name: p ? p.name : v.productName, unit: v.unit, batch: v.batch, source: v.source, wdMeat: v.wdMeat, ...(v.mode === "weight" ? { rateAmount: n(v.rate), rateKg: 100 } : { dosePerHead: v.dose }) });
+        p = p || { id, name: v.productName.trim() };
       }
       const doses = v.mode === "weight" ? dosesFor(v).map((x) => ({ animalId: x.a.id, weightKg: x.weightKg, dose: x.dose })) : cattle().map((a) => ({ animalId: a.id, weightKg: weightOf(a), dose: n(v.dose) }));
       const r = recordTreatment(snap.lid, snap, { date: v.date, reason: v.reason, productName: p.name, productId: p.id, batch: v.batch, source: v.source, unit: v.unit, route: v.route, givenBy: v.givenBy, vet: v.vet, courseDays: +v.course || 1, wdMeatDays: v.wdMeat, wdMilkDays: p?.wdMilk ?? null, brokenNeedle: v.broken, injectionSite: v.site, doses, groupLabel });
@@ -137,7 +138,7 @@ export default function treatmentSheet(snap, { animalIds = [], reason = "", grou
   form.onChange((name) => {
     const v = form.values();
     if (name === "product") {
-      const p = prodOf(v); body.querySelector("[data-newprod]").hidden = v.product !== "__new";
+      const p = prodOf(v); body.querySelector("[data-newprod]").hidden = v.product !== "__new"; body.querySelector("[data-notset]").hidden = !p?.notSet;
       // fill in from the store, and clear what the last product filled in: its rate or withdrawal must not stay on this one
       const set = (k, val) => { const i = body.querySelector(`[name=${k}]`); if (!i) return; if (val != null && val !== "") { i.value = val; filled[k] = String(val); } else if (filled[k] != null && i.value === filled[k]) { i.value = ""; delete filled[k]; } };
       const rate = p && +p.rateAmount > 0 && +p.rateKg > 0 ? Math.round((+p.rateAmount / +p.rateKg) * 10000) / 100 : null;

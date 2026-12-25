@@ -10,6 +10,7 @@ import { indexHerd } from "./model/sows.js";
 import { weekIndex } from "./model/weeks.js";
 import { nextBatchNo } from "./model/batches.js";
 import { batchFactsAll } from "./model/facts.js";
+import { storeFor } from "../../services/med-store.js";
 import { ledgerData } from "../../services/ledger-data.js";
 
 export const PIG_COLLECTIONS = [...new Set([...collectionsFor("pigs"), "tasks"])].filter((k) => !["photos", "documents", "notes", "events"].includes(k));
@@ -28,7 +29,7 @@ export function buildSnap(ledger, data, meta, extra = {}) {
   const anchorIdx = lastServe ? weekIndex(lastServe.serveDate) : weekIndex(today);
   const knownBatches = served.map((b) => ({ no: +b.no, serveDate: b.serveDate, served: new Set(data.services.filter((x) => x.batchId === b.id).map((x) => x.sowId)).size }));
   const doneKeys = new Set(data.tasks.filter((t) => t.sourceRef && t.done).map((t) => t.sourceRef));
-  const store = [...(extra.farmStore || [])];
+  const store = storeFor(extra.farmStore, "pigs");
   const money = canRead(ledger.role, "finance");
   const c = { s, ix, data, today, now, lid: ledger.id, doneKeys, meta, anchorIdx, nextNo: nextBatchNo(data.batches), knownBatches, finance: money ? data.finance : [], money };
   c.bf = batchFactsAll(c);

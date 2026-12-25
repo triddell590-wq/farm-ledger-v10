@@ -79,7 +79,7 @@ export async function medicineFlow(snap, { houseId, cropId } = {}) {
     } });
   es.form.onChange((name) => {
     const v = es.form.values();
-    if (name === "pick" && v.pick) { const p = products.find((x) => x.id === v.pick); if (p) { body.querySelector("[name=product]").value = p.name; if (p.active) body.querySelector("[name=active]").value = p.active; if (p.wdMeat != null) body.querySelector("[name=wdDays]").value = p.wdMeat; } }
+    if (name === "pick" && v.pick) { const p = products.find((x) => x.id === v.pick); if (p) { body.querySelector("[name=product]").value = p.name; if (p.active) body.querySelector("[name=active]").value = p.active; body.querySelector("[name=wdDays]").value = p.wdMeat ?? ""; } }
     const key = `${flagOf(es.form.values())?.level}|${v.date}|${v.days}|${v.wdDays}`; if (key !== lastFlag || name !== "vetReason") { if (name !== "vetReason") paint(es.form.values()); lastFlag = key; }
     es.refresh();
   });
