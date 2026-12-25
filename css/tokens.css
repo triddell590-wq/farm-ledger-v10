@@ -34,6 +34,9 @@
   --pigs:#9A3F5C; --pigs-soft:#F4E2E8; --pigs-ink:#6E2A40;
   --layers:#A97A06; --layers-soft:#FBF0CF; --layers-ink:#7A5806;
   --broilers:#B85A1A; --broilers-soft:#FAE5D6; --broilers-ink:#7F3B0E;
+  /* BCRS traffic lights and group kinds (Tom, 25 Dec): the same solid colours in light and dark */
+  --tl-green:#1B7A3A; --tl-amber:#FFB81C; --tl-red:#C4281D; --tl-over:#56635A; --tl-on:#FFFFFF; --tl-on-amber:#2B1D00;
+  --kind-cow:#7A4128; --kind-bull:#46382F; --kind-heifer:#8E3565; --kind-calf:#2B6187; --kind-weanling:#166A66; --kind-store:#46539B; --kind-finisher:#5F3A8C; --kind-none:#4D5A51; --on-kind:#FFFFFF;
   --e-1:0 1px 2px rgba(27,34,29,.06);
   --e-float:0 8px 28px rgba(27,34,29,.16),0 1px 0 rgba(255,255,255,.6) inset;
   --e-sheet:0 -12px 40px rgba(18,23,20,.22);
