@@ -61,7 +61,9 @@ body:has(.select-bar) .fab{display:none}
 .calf-group .group-label{display:flex;justify-content:space-between;align-items:center}
 .dose-table{width:100%;border-collapse:collapse;font-size:15px}
 .dose-table td,.dose-table th{padding:8px 6px;border-bottom:1px solid var(--hair);text-align:left}
-.dose-table input{width:72px;font:inherit;padding:6px 8px;border-radius:8px;border:1px solid var(--hair);background:var(--surface-2);color:var(--ink)}
+.dose-table [data-dose] b{font-size:19px;white-space:nowrap}
+.dose-total{display:flex;justify-content:space-between;gap:12px;margin:12px 6px 0;font-size:17px}
+.dose-table input{width:84px;font:inherit;padding:6px 8px;border-radius:8px;border:1px solid var(--hair);background:var(--surface-2);color:var(--ink)}
 .wd-line{margin:12px 4px}
 /* weigh session (crush mode) */
 .weigh{display:flex;flex-direction:column;gap:12px}

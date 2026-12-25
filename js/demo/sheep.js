@@ -65,9 +65,9 @@ export async function seedSheep() {
   // the farm's medicine store (shared farm space)
   const space = session.farms().find((f) => f.farmId === L.farmId)?.space;
   if (space) {
-    R.addRecord(space.id, "medProducts", { name: "Cydectin 0.1% oral", wdMeat: 14, batch: "C7731", expiry: d(400), unit: "ml", rateAmount: 1, rateKg: 5 });
-    R.addRecord(space.id, "medProducts", { name: "Zolvix", wdMeat: 7, batch: "Z101", expiry: d(300), unit: "ml", rateAmount: 1, rateKg: 10 });
-    R.addRecord(space.id, "medProducts", { name: "Footvax", wdMeat: 0, batch: "F55", expiry: d(20), unit: "ml" });
+    R.addRecord(space.id, "medProducts", { name: "Cydectin 0.1% oral", batch: "C7731", expiry: d(400), unit: "ml", animals: { sheep: { wdMeat: 14, rateAmount: 1, rateKg: 5 } } });
+    R.addRecord(space.id, "medProducts", { name: "Zolvix", batch: "Z101", expiry: d(300), unit: "ml", animals: { sheep: { wdMeat: 7, rateAmount: 1, rateKg: 10 } } });
+    R.addRecord(space.id, "medProducts", { name: "Footvax", batch: "F55", expiry: d(20), unit: "ml", animals: { sheep: { wdMeat: 0 } } });
   }
   await new Promise((r) => setTimeout(r, 200));
   return lid;

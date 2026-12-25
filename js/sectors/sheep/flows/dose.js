@@ -11,7 +11,7 @@ import { entrySheet, mobPickRow, chipsField, opt, groupChip, short, num } from "
 import { REASONS, WORMER_GROUPS, groupFromProduct, flukeStage, doseEach, totalDose, groupUses, fecVerdict, fecReduction, preDoseFec, isWormer } from "../model/health.js";
 import { BTV_NOTE } from "../model/content.js";
 import * as A from "../actions.js";
-
+import { rememberMedicine } from "../../../services/med-store.js";
 const n = (v) => parseFloat(String(v ?? "").replace(",", ".")) || 0;
 
 export function doseSheet(snap, { reason = "Worms", mob = null } = {}) {
@@ -25,6 +25,7 @@ export function doseSheet(snap, { reason = "Worms", mob = null } = {}) {
     <p class="info-card" data-btv hidden>${raw(icon("info"))}<span>${BTV_NOTE} The record exports as a list your vet can use.</span></p>
     <div class="form-group">${selectField({ name: "productId", label: "Product", value: "", options: [{ value: "", label: products.length ? "Choose from the medicine store" : "No products in the store yet" }, ...products.map((p) => ({ value: p.id, label: p.name })), { value: "_other", label: "Another product (type it)" }] })}
       <div data-other hidden>${textField({ name: "productName", label: "Product name" })}</div>
+      <p class="hint" data-notset hidden style="margin:0 16px 10px">In the store, but with no sheep dose or withdrawal yet. Add them from the label and they're kept for next time.</p>
       ${textField({ name: "batch", label: "Batch number", optional: true })}</div>
     <div data-group-box><p class="form-label">Wormer group</p>${chipGroup("wormerGroup", Object.entries(WORMER_GROUPS).map(([k, g]) => ({ value: k, label: g.label })), [], { multi: false })}<p class="hint" data-rot></p></div>
     <p class="hint" data-fluke hidden></p>
@@ -52,6 +53,7 @@ export function doseSheet(snap, { reason = "Worms", mob = null } = {}) {
   const upd = () => {
     const v = form.values(); const p = prod(); const name = p ? p.name : v.productName;
     q("[data-other]").hidden = q("[name=productId]").value !== "_other";
+    q("[data-notset]").hidden = !p?.notSet;
     q("[data-some]").hidden = !v.some;
     for (const m of ["heaviest", "bands", "same"]) q(`[data-m=${m}]`).hidden = v.method !== m;
     q("[data-m=rate]").hidden = v.method === "same";
@@ -71,12 +73,15 @@ export function doseSheet(snap, { reason = "Worms", mob = null } = {}) {
     if (!mp.mob()) return "Choose the mob to save";
     if (!(prod() || v.productName)) return "Choose the product to save";
     const c = calc(v); if (!c.count) return "Add how many were treated";
+    if (v.method !== "same" && !(n(v.rateMl) > 0 && n(v.perKg) > 0)) return "Add the dose rate from the label";
     if (v.wd === "") return "Add the withdrawal days to save";
     if (v.reason === "Scab" && v.dipType === "OP" && !v.cert) return "Add the dip certificate to save";
     return null;
   };
   const { form } = entrySheet({ title: "Treat a mob", body, label: "Save dose", missing, save: async (v, sh) => {
-    const p = prod(); const c = calc(v); const m = mp.mob();
+    const c = calc(v); const m = mp.mob(); const kept = () => rememberMedicine(snap.ledger, snap.store, { name: prod()?.name || v.productName, batch: v.batch, wdMeat: v.wd, ...(v.method === "same" ? { dosePerHead: v.each } : n(v.rateMl) && n(v.perKg) ? { rateAmount: v.rateMl, rateKg: v.perKg } : {}) }) || undefined;
+    if (prod()?.notSet) kept(); // now it has a sheep dose too
+    const p = prod() || (v.productName ? { id: kept(), name: v.productName } : null);
     const id = A.dose(snap.lid, { date: v.date, mobId: m.id, mobName: m.name, reason: v.reason, productId: p?.id, productName: p ? p.name : v.productName, batch: v.batch || p?.batch, wormerGroup: !q("[data-group-box]").hidden ? v.wormerGroup : undefined, numberTreated: c.count, heaviest: v.method === "heaviest" ? n(v.heaviest) : undefined, doseMethod: v.method, doseEach: c.each, totalDose: c.total, bands: c.bands, rateMl: n(v.rateMl), ratePerKg: n(v.perKg), wdMeatDays: n(v.wd), givenBy: v.givenBy, tags: v.tags ? v.tags.split(",").map((x) => x.trim()).filter(Boolean) : undefined, moveTo: v.moveTo, moveFrom: m.fieldName, dipType: v.reason === "Scab" ? v.dipType : undefined, operatorCert: v.cert, disposalMethod: v.disposal, niea: v.niea, licenceNote: v.reason === "BTV-3 vaccine" ? BTV_NOTE : undefined });
     sh.close(true, { force: true }); toast(`Dose saved: ${m.name}${n(v.wd) ? ` · clear ${short(addDays(v.date, n(v.wd)))}` : ""}`);
     if (v.reason === "Scab" && await confirmSheet({ title: "Is this suspected sheep scab?", body: "Suspected sheep scab must be reported to DAERA — it's an offence not to.", confirm: "Report scab", cancel: "No, it's preventive" })) (await import("./disease.js")).reportSheet(snap, { disease: "scab" });
@@ -84,7 +89,13 @@ export function doseSheet(snap, { reason = "Worms", mob = null } = {}) {
   } });
   // product → wormer group, withdrawal, last-used rate
   q("[name=productId]").addEventListener("change", () => {
-    const p = prod(); if (p) { if (p.wdMeat != null && p.wdMeat !== "") q("[name=wd]").value = p.wdMeat; const g = groupFromProduct(p.name); if (g) body.querySelectorAll("[data-chips=wormerGroup] .chip").forEach((x) => x.setAttribute("aria-checked", String(x.dataset.value === g))); const last = lastFor(p.name); if (last) { q("[name=rateMl]").value = last.rateMl; q("[name=perKg]").value = last.ratePerKg || 5; } }
+    const p = prod(); if (p) {
+      q("[name=wd]").value = p.wdMeat ?? ""; // blank when there's none for sheep: another medicine's days must not stay
+      const g = groupFromProduct(p.name); if (g) body.querySelectorAll("[data-chips=wormerGroup] .chip").forEach((x) => x.setAttribute("aria-checked", String(x.dataset.value === g)));
+      const last = lastFor(p.name); const [ml, per] = +p.rateAmount > 0 && +p.rateKg > 0 ? [p.rateAmount, p.rateKg] : last ? [last.rateMl, last.ratePerKg || 5] : ["", ""];
+      q("[name=rateMl]").value = ml; q("[name=perKg]").value = per; q("[name=each]").value = p.dosePerHead ?? "";
+      if (!ml && +p.dosePerHead > 0) body.querySelector("[data-seg=method] [data-value=same]").click();
+    }
     upd();
   });
   q("[name=productName]").addEventListener("input", () => { const g = groupFromProduct(q("[name=productName]").value); if (g) body.querySelectorAll("[data-chips=wormerGroup] .chip").forEach((x) => x.setAttribute("aria-checked", String(x.dataset.value === g))); });
