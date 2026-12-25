@@ -61,8 +61,8 @@ export async function seedBeef({ pedigree = true } = {}) {
   for (let i = 0; i < 4; i++) { const s = id(); add("animals", { tag: tag(H, 180 + i), sex: "Steer", breed: "CH", colour: "W", dob: d(-520 + i * 9), bornInHerd: true, status: "onFarm", groupId: g.stores }, s); add("weighings", { animalId: s, date: d(-60), kg: 410 + i * 8, method: "scale" }); }
   for (let i = 0; i < 2; i++) add("animals", { tag: tag(H, 190 + i), sex: "Heifer", breed: "CH", colour: "W", dob: d(-470 - i * 30), bornInHerd: true, status: "onFarm", replacement: true });
   // medicines: Draxxin for pneumonia in Shed 2 (outbreak + withdrawal), a wormer, product store
-  add("medProducts", { name: "Draxxin 100 mg/ml", wdMeat: 49, batch: "B23418", expiry: d(500), source: "Bannside Vets", unit: "ml", rateAmount: 2.5, rateKg: 100 });
-  add("medProducts", { name: "Ivomec Super", wdMeat: 66, batch: "B1192", expiry: d(25), source: "Bannside Vets", unit: "ml", rateAmount: 1, rateKg: 50 });
+  add("medProducts", { name: "Draxxin 100 mg/ml", batch: "B23418", expiry: d(500), source: "Bannside Vets", unit: "ml", animals: { cattle: { wdMeat: 49, rateAmount: 2.5, rateKg: 100 } } });
+  add("medProducts", { name: "Ivomec Super", batch: "B1192", expiry: d(25), source: "Bannside Vets", unit: "ml", animals: { cattle: { wdMeat: 66, rateAmount: 1, rateKg: 50 } } });
   const finTags = fin.map((x, i) => (i === 5 ? null : tag(H, 108 + i))).filter(Boolean);
   finTags.slice(0, 3).forEach((t, i) => add("medicines", { date: d(-8 + i), lastDate: d(-8 + i), productName: "Draxxin 100 mg/ml", batchNumber: "B23418", source: "Bannside Vets", quantity: "15", quantityUnit: "ml", administeredBy: "Tom Riddell", animalTags: [t], animalIds: [fin[i]], reason: "Pneumonia", route: "Injection (SC)", courseDays: 1, withdrawalMeatDays: 49, withdrawalEndDateMeat: addDays(d(-8 + i), 49), notUsed: false }));
   add("purchases", { kind: "medicine", date: d(-60), productName: "Draxxin 100 mg/ml", quantity: "250 ml", batchNumber: "B23418", expiryDate: d(500), supplier: "Bannside Vets", supplierAddress: "Main St, Magherafelt" });

@@ -9,6 +9,7 @@ import { broilerSettings } from "./model/settings.js";
 import { indexBroilers } from "./model/crop.js";
 import { useRegion } from "./model/content.js";
 import { nowStr } from "./model/time.js";
+import { storeFor } from "../../services/med-store.js";
 import { ledgerData } from "../../services/ledger-data.js";
 
 export const BR_COLLECTIONS = [...new Set([...collectionsFor("broilers"), "tasks"])].filter((k) => !["photos", "documents", "notes", "events"].includes(k));
@@ -23,7 +24,7 @@ export function buildSnap(ledger, data, meta, extra = {}) {
   const doneKeys = new Set(data.tasks.filter((t) => t.sourceRef && t.done).map((t) => t.sourceRef));
   const money = canRead(ledger.role, "finance");
   const c = { s, ix, data, today, now, lid: ledger.id, doneKeys, meta, money, finance: money ? data.finance : [] };
-  return { ledger, lid: ledger.id, role: ledger.role, today, now, data, meta, s, ix, c, money, finance: c.finance, keeper: meta.keeper || {}, store: extra.farmStore || [], contacts: extra.contacts || [] };
+  return { ledger, lid: ledger.id, role: ledger.role, today, now, data, meta, s, ix, c, money, finance: c.finance, keeper: meta.keeper || {}, store: storeFor(extra.farmStore, "broilers"), contacts: extra.contacts || [] };
 }
 
 export const { load: loadBroilers, watch: watchBroilers, live: liveSnap } = ledgerData({ name: "broilers", colls: BR_COLLECTIONS, metas: BR_META, clock: true, build: buildSnap });

@@ -7,6 +7,7 @@ import { canRead } from "../../core/policy.js";
 import { todayStr } from "../../core/dates.js";
 import { collectionsFor, metaFor } from "../registry.js";
 import { layerSettings } from "./model/settings.js";
+import { storeFor } from "../../services/med-store.js";
 import { ledgerData } from "../../services/ledger-data.js";
 
 export const LAYER_COLLECTIONS = [...new Set([...collectionsFor("layers"), "tasks", "notes"])].filter((k) => !["photos", "documents", "events"].includes(k));
@@ -27,7 +28,7 @@ export function buildSnap(ledger, data, meta, extra = {}) {
   const pp = money ? data.finance.find((r) => r.id === PRICE_PROFILE_ID) : null;
   s.prices = pp?.prices || {}; s.deductions = pp?.deductions ?? null; s.refPrice = pp?.refPrice ?? null; s.feedPerTonne = pp?.feedPerTonne ?? null;
   const c = { s, data, today, now, lid: ledger.id, doneKeys, region: ledger.region || "NI", ledger, money, meta };
-  return { ledger, lid: ledger.id, role: ledger.role, today, now, data, meta, s, c, money, store: extra.farmStore || [], contacts: extra.contacts || [] };
+  return { ledger, lid: ledger.id, role: ledger.role, today, now, data, meta, s, c, money, store: storeFor(extra.farmStore, "layers"), contacts: extra.contacts || [] };
 }
 
 export const { load: loadLayers, watch: watchLayers, live: liveSnap } = ledgerData({ name: "layers", colls: LAYER_COLLECTIONS, metas: LAYER_META, clock: true, build: buildSnap });

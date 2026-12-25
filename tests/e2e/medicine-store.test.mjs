@@ -41,7 +41,7 @@ test("each animal is dosed to its own weight, for wormers too; it follows every 
   await s.locator("[name=productName]").fill("Wormaway"); await s.locator("[name=rate]").fill("2"); await s.locator("[name=wdMeat]").fill("30"); assert.equal(await dose(1), "6 ml");
   await s.locator(".sheet-foot .btn").click(); await H.settle(p, 800);
   const med = (await recs(p, lid, "medicines")).filter((m) => m.productName === "Wormaway"); assert.deepEqual(med.map((m) => [m.doses[0].weightKg, m.doses[0].dose]).sort((a, b) => a[0] - b[0]), [[120, 2.4], [300, 6], [600, 12]]);
-  await H.go(p, `/l/${lid}/medicines`); await H.settle(p, 600); assert.match(await text(p), /Wormaway ?Dose 2 ml per 100 kg ?Meat 30 days/); // it's in the store for next time
+  await H.go(p, `/l/${lid}/medicines`); await H.settle(p, 600); assert.match(await text(p), /Wormaway ?Cattle 2 ml per 100 kg ?Meat 30 days/); // it's in the store for next time
   assert.deepEqual(errors, []); await p.context().close();
 });
 
@@ -49,10 +49,10 @@ test("beef: add a medicine to the store first, then pick it; it's reached from P
   const { p, lid, errors } = await farm(["beef"], seedBeef);
   await H.go(p, `/l/${lid}/paperwork`); await H.settle(p, 500); await p.locator(`.screen:last-child a[href="#/l/${lid}/medicines"]`).first().click(); await H.settle(p, 600);
   await p.locator("[data-add]").click(); await H.settle(p, 400); const s = p.locator(".sheet");
-  assert.match(await foot(p), /Name the medicine/); await s.locator("[name=name]").fill("Cydectin 10%"); await s.locator("[name=rateAmount]").fill("1"); assert.match(await foot(p), /how many kg/);
-  await s.locator("[name=rateKg]").fill("50"); assert.match(await s.locator("[data-rate]").textContent(), /100 kg calf gets 2 ml, a 500 kg animal 10 ml/); await s.locator("[name=wdMeat]").fill("108"); await s.locator("[name=batch]").fill("CY1");
+  assert.match(await foot(p), /Name the medicine/); await s.locator("[name=name]").fill("Cydectin 10%"); await s.locator("[name=cattle_rateAmount]").fill("1"); assert.match(await foot(p), /how many kg/);
+  await s.locator("[name=cattle_rateKg]").fill("50"); assert.match(await s.locator("[data-kind=cattle] [data-rate]").textContent(), /100 kg calf gets 2 ml, a 500 kg animal 10 ml/); await s.locator("[name=cattle_wdMeat]").fill("108"); await s.locator("[name=batch]").fill("CY1");
   await shot(p, "add"); await s.locator(".sheet-foot .btn").click(); await H.settle(p, 700);
-  assert.match(await text(p), /Cydectin 10% ?Dose 1 ml per 50 kg ?Meat 108 days/); await shot(p, "store", true);
+  assert.match(await text(p), /Cydectin 10% ?Cattle 1 ml per 50 kg ?Meat 108 days/); await shot(p, "store", true);
   assert.equal(await p.locator(".back-link").last().getAttribute("href"), `#/l/${lid}/paperwork`);
   // change it
   await p.locator(".med-row", { hasText: "Ivomec" }).click(); await H.settle(p, 400); await s.locator("[name=batch]").fill("NEW9"); await s.locator(".sheet-foot .btn").click(); await H.settle(p, 600); assert.match(await text(p), /Batch NEW9/);
@@ -68,14 +68,38 @@ test("beef: add a medicine to the store first, then pick it; it's reached from P
 test("every other ledger and the farm open the same store", async () => {
   const { p, errors } = await farm(["dairy", "sheep", "pigs", "layers", "broilers"]);
   const ls = await p.evaluate(async () => (await import("./js/services/session.js")).session.sectorLedgers().map((l) => ({ id: l.id, type: l.type })));
+  const KIND = { dairy: "cattle", sheep: "sheep", pigs: "pigs", layers: "poultry", broilers: "poultry" };
   assert.equal(ls.length, 5); const s = p.locator(".sheet");
   for (const l of ls) {
     await H.go(p, `/l/${l.id}/more`); await H.settle(p, 500); await p.locator(`.screen:last-child a[href="#/l/${l.id}/medicines"]`).first().click(); await H.settle(p, 500);
     await p.locator(".screen:last-child [data-add]").click(); await H.settle(p, 400);
-    assert.deepEqual([await s.locator("[name=wdMilkHours]").count(), await s.locator("[name=wdEggs]").count()], [l.type === "dairy" ? 1 : 0, l.type === "layers" ? 1 : 0]);
-    await s.locator("[name=name]").fill(`Med ${l.type}`); await s.locator("[name=wdMeat]").fill("5"); await s.locator(".sheet-foot .btn").click(); await H.settle(p, 500);
+    assert.deepEqual(await s.locator("[data-kind]:not([hidden])").evaluateAll((x) => x.map((b) => b.dataset.kind)), [KIND[l.type]]); // its own animal ticked
+    await s.locator("[name=name]").fill(`Med ${l.type}`); await s.locator(`[name=${KIND[l.type]}_wdMeat]`).fill("5"); await s.locator(".sheet-foot .btn").click(); await H.settle(p, 500);
   }
   await H.go(p, "/farm/medicines"); await H.settle(p, 600); const t = await text(p); for (const l of ls) assert.match(t, new RegExp(`Med ${l.type}`));
-  await H.go(p, "/farm/today"); await H.settle(p, 700); await p.locator(".fab").click(); await H.settle(p, 400); await s.locator('[data-l="medicine"]').click(); await H.settle(p, 500); assert.equal(await s.locator("[name=rateKg]").count(), 1);
+  await H.go(p, "/farm/today"); await H.settle(p, 700); await p.locator(".fab").click(); await H.settle(p, 400); await s.locator('[data-l="medicine"]').click(); await H.settle(p, 500); await s.locator("[name=name]").fill("X"); assert.match(await foot(p), /which animals/);
+  assert.deepEqual(errors, []); await p.context().close();
+});
+
+test("one medicine, a different dose and withdrawal for cattle, sheep and pigs", async () => {
+  const { p, errors } = await farm(["beef", "sheep", "pigs"]); const s = p.locator(".sheet");
+  const ls = await p.evaluate(async () => { const { session } = await import("./js/services/session.js"); const A = await import("./js/services/records.js"); const o = Object.fromEntries(session.sectorLedgers().map((l) => [l.type, l.id])); A.addRecord(o.sheep, "mobs", { name: "Ewes", count: 10 }); return o; });
+  await H.go(p, `/l/${ls.beef}/medicines`); await H.settle(p, 500); await p.locator("[data-add]").click(); await H.settle(p, 400);
+  await s.locator("[name=name]").fill("Ivomec"); await s.locator("[name=batch]").fill("B77"); await s.locator("[data-chips=kinds] .chip", { hasText: "Sheep" }).click();
+  for (const [k, v] of Object.entries({ cattle_rateAmount: "1", cattle_rateKg: "50", cattle_wdMeat: "49", sheep_rateAmount: "1", sheep_rateKg: "25", sheep_wdMeat: "42" })) await s.locator(`[name=${k}]`).fill(v);
+  await shot(p, "kinds"); await s.locator(".sheet-foot .btn").click(); await H.settle(p, 700);
+  for (const [t, first] of [["beef", "Cattle 1 ml per 50 kg ?Meat 49 days"], ["sheep", "Sheep 1 ml per 25 kg ?Meat 42 days"]]) { await H.go(p, `/l/${ls[t]}/medicines`); await H.settle(p, 500); assert.match(await text(p), new RegExp(`Ivomec ?${first}`)); }
+  await shot(p, "kinds-list");
+  // sheep: the sheep rate and withdrawal
+  const open = (type, file, fn) => p.evaluate(async ([id, type, file, fn]) => { const { session } = await import("./js/services/session.js"); const d = await import(`./js/sectors/${type}/data.js`); const load = d[`load${type[0].toUpperCase()}${type.slice(1)}`]; const m = await import(`./js/sectors/${type}/flows/${file}`); m[fn](await load(session.ledger(id))); }, [ls[type], type, file, fn]);
+  const shut = async () => { await p.reload(); await H.settle(p, 900); };
+  await open("sheep", "dose.js", "doseSheet"); await H.settle(p, 500); await s.locator("[name=productId]").selectOption({ label: "Ivomec" }); await H.settle(p, 200);
+  assert.deepEqual([await s.locator("[name=rateMl]").inputValue(), await s.locator("[name=perKg]").inputValue(), await s.locator("[name=wd]").inputValue()], ["1", "25", "42"]); await shut();
+  // cattle: theirs
+  await H.go(p, `/l/${ls.beef}/herd`); await p.evaluate(async (id) => { const { session } = await import("./js/services/session.js"); (await import("./js/sectors/beef/flows/treatment.js")).default(await (await import("./js/sectors/beef/data.js")).loadBeef(session.ledger(id))); }, ls.beef); await H.settle(p, 500);
+  await s.locator("[name=product]").selectOption({ label: "Ivomec" }); await H.settle(p, 200); assert.deepEqual([await s.locator("[name=rate]").inputValue(), await s.locator("[name=wdMeat]").inputValue()], ["2", "49"]); await shut();
+  // pigs: not set up, so nothing is borrowed: the withdrawal is asked for
+  await H.go(p, `/l/${ls.pigs}/sows`); await open("pigs", "treat.js", "default"); await H.settle(p, 500); await s.locator("[data-chips=product] .chip", { hasText: "Ivomec" }).click(); await H.settle(p, 200);
+  assert.equal(await s.locator("[name=dose]").inputValue(), ""); assert.equal(await s.locator("[data-wdnew]").isVisible(), true);
   assert.deepEqual(errors, []); await p.context().close();
 });

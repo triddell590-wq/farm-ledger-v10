@@ -6,7 +6,7 @@ import { dairySettings, PRICE_PROFILE_ID } from "./model/settings.js";
 import { indexHerd } from "./model/cows.js";
 import { board, nowStr } from "./model/milking.js";
 import { notMilked } from "./model/alerts.js";
-import { mergeStores } from "../../services/med-store.js";
+import { mergeStores, storeFor } from "../../services/med-store.js";
 import { ledgerData } from "../../services/ledger-data.js";
 
 export const DAIRY_COLLECTIONS = [...new Set([...collectionsFor("dairy"), "tasks"])].filter((k) => !["photos", "documents"].includes(k));
@@ -21,8 +21,8 @@ export function buildSnap(ledger, data, meta, extra = {}) {
   if (prof?.profile) s.price = { ...s.price, ...prof.profile };
   const ix = indexHerd(data);
   const brd = board(s, data.milkWithhold, ix, now);
-  // one store (review A #9): farm products (with days turned into dairy's hours) and this ledger's own; the farm's wins on the same name
-  const store = mergeStores(extra.farmStore || [], data.medProducts).map((p) => ({ ...p, wdMilkHours: p.wdMilkHours ?? (p.wdMilk !== "" && p.wdMilk != null ? +p.wdMilk * 24 : null), wdMeatDays: p.wdMeatDays ?? p.wdMeat }));
+  // one store (review A #9): farm products and this ledger's own; the farm's wins on the same name
+  const store = storeFor(mergeStores(extra.farmStore || [], data.medProducts), "dairy");
   const doneKeys = new Set(data.tasks.filter((t) => t.sourceRef && t.done).map((t) => t.sourceRef));
   const people = Object.fromEntries((extra.members || []).map((m) => [m.uid, m.displayName || m.email]));
   const snap = { ledger, lid: ledger.id, role: ledger.role, today, now, data, meta, s, ix, brd, store, contacts: extra.contacts || [], doneKeys, people };
