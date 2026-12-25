@@ -54,7 +54,7 @@ export async function seedBeef({ pedigree = true } = {}) {
   const fin = [];
   for (let i = 0; i < 6; i++) {
     const fid = id(); fin.push(fid); const gb = i === 5;
-    add("animals", { tag: gb ? tag("312345", 600 + i, "UK", "3") : tag(H, 108 + i), sex: i === 4 ? "Heifer" : "Steer", breed: i % 2 ? "LIM" : "CH", colour: i % 2 ? "R" : "W", dob: d(-790 + i * 12), bornInHerd: !gb, onDate: gb ? d(-300) : null, fromText: gb ? "Ballymena Mart" : "", lot: gb ? "214" : "", prevMoves: gb ? 2 : 0, status: "onFarm", groupId: g.fin }, fid);
+    add("animals", { tag: gb ? tag("312345", 600 + i, "UK", "3") : tag(H, 108 + i), sex: i === 4 ? "Heifer" : "Steer", breed: i % 2 ? "LIM" : "CH", colour: i % 2 ? "R" : "W", dob: d(i === 0 ? -900 : i === 1 ? -700 : -790 + i * 12), bornInHerd: !gb, onDate: gb ? d(-300) : null, fromText: gb ? "Ballymena Mart" : "", lot: gb ? "214" : "", prevMoves: gb ? 2 : 0, status: "onFarm", groupId: g.fin }, fid);
     add("weighings", { animalId: fid, date: d(-52), kg: 560 + i * 12, method: "scale" });
     add("weighings", { animalId: fid, date: d(-9), kg: 610 + i * 12 + (i === 3 ? -40 : 0), method: "scale" });
   }

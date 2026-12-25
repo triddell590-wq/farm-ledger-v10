@@ -9,7 +9,7 @@ import { tagParts, normTag } from "./model/tags.js";
 import { rankMatches, cattleKeys, isExact } from "../../core/rank.js";
 import { onFarm, describe, withdrawal, classOf, shortName, CLASS_NAMES } from "./model/animals.js";
 import { birthsToRegister, dueInfo } from "./model/breeding.js";
-import { finishingFacts } from "./model/finishing.js";
+import { finishingFacts, schemeLights, LIGHTS, LIGHT_WORDS } from "./model/finishing.js";
 import { listDate } from "../../ui/format.js";
 
 let cssDone = false;
@@ -27,6 +27,24 @@ export function pill(level, text, iconName) {
   const ic = iconName || (level === "late" ? "alert" : level === "due" ? "clock" : level === "ok" ? "check" : null);
   return html`<span class="pill ${level}">${ic ? raw(icon(ic)) : ""}${text}</span>`;
 }
+// ---------- BCRS traffic lights (Tom, 25 Dec) ----------
+const lightMemo = new WeakMap();
+/** Map(animal id → light), worked out once per snapshot. */
+export function lightsOf(snap) {
+  if (!lightMemo.has(snap.ix)) lightMemo.set(snap.ix, schemeLights(snap.data, snap.s, snap.ix, snap.today));
+  return lightMemo.get(snap.ix);
+}
+const days = (n) => `${n} day${n === 1 ? "" : "s"}`;
+/** Always says it in words too, so nobody has to rely on the colour. */
+export const lightText = (l) => ({ green: l.left === 0 ? "BCRS · last day today" : `BCRS · ${days(l.left)} left`, amber: `BCRS · ${Math.ceil(l.left / 7)} weeks left`,
+  red: `Over BCRS · processor ${l.left === 0 ? "last day" : `until ${listDate(l.date).slice(4)}`}`, over: "Over both age limits" }[l.key]);
+export const lightPill = (l, text) => html`<span class="pill tl tl-${l.key}"><i class="tl-dot" aria-hidden="true"></i>${text || lightText(l)}</span>`;
+/** The three lights with how many cattle are on each. href(key) → link; else buttons with data-light. */
+export function lightStrip(n, { href = null, on = "", small = false } = {}) {
+  return html`<div class="tl-strip${small ? " small" : ""}" role="group" aria-label="BCRS traffic lights">${LIGHTS.map((k) => {
+    const inner = html`<b>${n[k]}</b> <span>${LIGHT_WORDS[k]}</span>`; const cls = `tl-box tl-${k}${n[k] ? "" : " none"}`;
+    return href ? html`<a class="${cls}" href="${href(k)}">${inner}</a>` : html`<button type="button" class="${cls}" data-light="${k}" aria-pressed="${on === k}">${inner}</button>`; })}</div>`;
+}
 /** One most-urgent thing per animal (design/10 §4.1). */
 export function urgentPill(snap, a) {
   const { ix, today } = snap;
@@ -37,18 +55,18 @@ export function urgentPill(snap, a) {
   const cls = classOf(ix, a, today);
   if (!["cow", "bull"].includes(cls) && a.dob && daysBetween(a.dob, today) > 300) {
     const f = finishingFacts(snap.data, snap.s, ix, a, today); const n = f.nearest;
-    if (n && n.left >= 0 && n.left <= 30) return ["due", `${n.kind === "bcrs" ? "BCRS" : "Spec"} · ${n.left} d`];
+    if (n && n.left >= 0 && n.left <= 30 && !lightsOf(snap).has(a.id)) return ["due", `${n.kind === "bcrs" ? "BCRS" : "Spec"} · ${n.left} d`];
   }
   if (cls === "cow" && snap.s.breeds) { const d = dueInfo(snap.data, snap.s, ix, a); const dd = d.date || d.from; if (dd && daysBetween(today, dd) <= 7 && daysBetween(today, dd) >= -14) return ["due", daysBetween(today, dd) < 0 ? `${-daysBetween(today, dd)} d over` : `Due ${listDate(dd).slice(0, 3)}`]; }
   return null;
 }
 export function animalRow(snap, a, { selectable = false, selected = false, href = true, extra = "", best = false } = {}) {
-  const p = urgentPill(snap, a); const name = shortName(a);
+  const p = urgentPill(snap, a); const light = onFarm(a) ? lightsOf(snap).get(a.id) : null; const name = shortName(a);
   const inner = html`${selectable ? html`<span class="checkbox" aria-hidden="true">${raw(icon("check"))}</span>` : ""}
     <span class="tile">${raw(icon("beef"))}${classOf(snap.ix, a, snap.today) === "bull" ? html`<span class="tile-word">Bull</span>` : ""}</span>
     <span class="main"><span class="primary">${name ? html`<b>${name}</b> <span class="ink-2 nowrap">${tagParts(a.tag).tail}</span>` : tagHtml(a.tag)}</span>
       <span class="secondary">${describe(snap.ix, a, snap.today)}${onFarm(a) ? "" : ` · ${a.offTo === "Dead" ? "died" : "left"} ${ddmmyy(a.offDate || a.dateOff)}`}</span>
-      ${a.temperament ? html`<span class="secondary late-ink">⚠ Handle with care</span>` : ""}${p ? html`<span class="row-pill">${pill(p[0], p[1])}</span>` : ""}${best ? html`<span class="row-pill"><span class="pill ok best-match">Exact match</span></span>` : ""}${extra}</span>
+      ${a.temperament ? html`<span class="secondary late-ink">⚠ Handle with care</span>` : ""}${p || light ? html`<span class="row-pill">${light ? lightPill(light) : ""}${p ? pill(p[0], p[1]) : ""}</span>` : ""}${best ? html`<span class="row-pill"><span class="pill ok best-match">Exact match</span></span>` : ""}${extra}</span>
     ${selectable ? "" : html`<span class="chev">${raw(icon("chevron"))}</span>`}`;
   if (selectable) return html`<button type="button" class="row animal-row" role="checkbox" aria-checked="${!!selected}" data-aid="${a.id}">${inner}</button>`;
   return html`<a class="row animal-row" ${raw(href ? `href="#/l/${snap.lid}/animal/${a.id}"` : "")} data-aid="${a.id}">${inner}</a>`;

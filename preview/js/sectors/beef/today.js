@@ -18,11 +18,11 @@ import { largeTitle, groupLabel, emptyState } from "../../screens/common.js";
 import { alertCard } from "../../screens/overview-today.js";
 import { uncleared } from "../../services/cleared.js";
 import { liveSnap } from "./data.js";
-import { numTile, sparkBars, tagHtml, animalLabel } from "./ui.js";
+import { numTile, sparkBars, tagHtml, animalLabel, lightsOf, lightStrip } from "./ui.js";
 import { autoMode, finishingMode, MODE_NAMES, scLimitDays } from "./model/rules.js";
 import { onFarm, classOf, CLASS_NAMES, CLASS_ONE, ageMonths, lastWeight } from "./model/animals.js";
 import { breedingFemales, dueInfo, scStatus, notSeenBulling, replacementHeifers, heiferWindow, birthsToRegister, lastCalving, calvingSeason, calvedInSeason } from "./model/breeding.js";
-import { deadlineAnimals, finishingFacts } from "./model/finishing.js";
+import { deadlineAnimals, finishingFacts, countLights } from "./model/finishing.js";
 import { beefAlerts, todayTasks, weekTasks, tbNext } from "./model/duties.js";
 import { mealToday } from "./model/feed.js";
 import { costsFor, costTodayCard, beefMeals } from "./feed-cards.js";
@@ -81,6 +81,7 @@ async function paint(body, snap) {
     ${alerts.length ? html`<div class="section" data-alerts>${alerts.slice(0, 3).map((a) => alertCard(a, false))}${alerts.length > 3 ? html`<button type="button" class="text-btn" data-more-alerts style="margin-top:4px">${alerts.length - 3} more ${alerts.length - 3 === 1 ? "thing needs" : "things need"} attention ›</button>` : ""}</div>` : ""}
     ${beefBanner(snap.s).filter((b) => newsworthy(b, today)).map((n) => html`<div class="info-card disease-banner ${n.level}" style="margin-top:12px">${raw(icon(n.level === "info" ? "info" : "alert"))}<span>${n.text}</span></div>`)}
     ${snap.meta.settings?.suspicion ? html`<div class="alert late" style="margin-top:12px"><span class="a-icon">${raw(icon("alert"))}</span><div><div class="a-title">Holding restricted: ${snap.meta.settings.suspicion.what} suspicion</div><div class="a-body">Cattle can only go direct to slaughter until the results are back.</div><div class="a-actions"><a class="text-btn" href="#/l/${lid}/disease">Record the result</a></div></div></div>` : ""}
+    ${lightsCard(snap)}
     ${money ? costTodayCard(snap, costsFor(snap)) : ""}
     ${blocks.map((b) => html`<div class="section">${groupLabel(MODE_NAMES[b])}<div class="season">${seasonBlock(b, snap, money)}</div></div>`)}
     ${blocks.includes("winter") ? "" : feedCard(snap)}
@@ -99,6 +100,11 @@ async function paint(body, snap) {
   const ma = node.querySelector("[data-more-alerts]"); if (ma) ma.onclick = () => openSheet({ title: "Needs attention", body: el(html`<div>${alerts.map((a) => alertCard(a, false))}</div>`), cancelText: "Done" });
 }
 
+/** BCRS traffic lights: how many cattle are on each; tap one for those cattle. */
+function lightsCard(snap) {
+  const n = countLights(lightsOf(snap)); if (!(n.green + n.amber + n.red)) return "";
+  return html`<div class="section" data-lights>${groupLabel("BCRS traffic lights")}${lightStrip(n, { href: (k) => `#/l/${snap.lid}/finishing?light=${k}` })}</div>`;
+}
 function herdStrip(snap, head) {
   const by = {}; for (const a of head) { const c = classOf(snap.ix, a, snap.today); by[c] = (by[c] || 0) + 1; }
   return ["cow", "bull", "heifer", "calf", "weanling", "store", "finisher"].filter((c) => by[c]).map((c) => (by[c] === 1 ? `1 ${CLASS_ONE[c]}` : `${num(by[c])} ${CLASS_NAMES[c].toLowerCase()}`)).join(" · ") || "No cattle on the farm yet.";
