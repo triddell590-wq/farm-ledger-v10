@@ -663,3 +663,40 @@ html{scroll-padding-bottom:calc(var(--kb,0px) + 24px)}
 .med-kind{margin-top:16px}
 .med-kind h3{margin:0 4px 8px;font-size:18px}
 .med-kind .form-group+.hint+.form-group{margin-top:8px}
+
+/* ---------- medicine pop-ups (Tom, 26 Dec): one screen where it can be, same order in every ledger ---------- */
+.med-form .form-group + .form-group{margin-top:10px}
+.med-form .field{min-height:52px;padding-top:4px;padding-bottom:4px}
+.med-form .form-label{margin:12px 4px 6px}
+.med-form .field > .segmented{flex:1}
+.med-form .pick-row{width:100%;padding-left:16px;padding-right:16px}
+.more-in [data-photos]{padding:0 16px 12px}
+.more-in .pg-law{margin:8px 16px 12px}
+.med-form .field select{text-overflow:ellipsis}
+.med-form .form-group > * + .field::before,.med-form .form-group > * + div:not(.pair) > .field:first-child::before,.more-in > * + .field::before,.more-in > * + div > .field:first-child::before,.med-form .form-group > * + .check-row::before,.more-in > * + .check-row::before,.more-in > * + div > .check-row:first-child::before{content:"";position:absolute;top:0;right:0;left:16px;height:1px;background:var(--hair)}
+.med-hint{margin:0 16px 10px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));position:relative}
+.form-group > * + .pair::before{content:"";position:absolute;top:0;right:0;left:16px;height:1px;background:var(--hair)}
+.pair > .c{display:contents}
+.pair .field{flex-direction:column;align-items:stretch;justify-content:center;gap:0;min-height:62px;padding-top:7px}
+.pair > .field:only-child,.pair > .field[hidden] + .field{grid-column:1/-1}
+.pair .field > label{max-width:none;font-size:14px;line-height:18px;color:var(--ink-2)}
+.pair .field input,.pair .field select{flex:none;width:100%;min-height:34px;text-align:left;text-align-last:left;font-weight:600}
+.pair > * + .field::before{content:"";position:absolute;background:var(--hair);top:10px;bottom:10px;left:0;right:auto;width:1px;height:auto}
+.more-box{background:var(--surface);border-radius:var(--r-md);margin-top:10px;overflow:hidden}
+.more-box summary{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 16px;cursor:pointer;list-style:none}
+.more-box summary::-webkit-details-marker{display:none}
+.more-box summary .main{flex:1;min-width:0}
+.more-box summary b{display:block;font-size:var(--body-size);font-weight:600}
+.more-box summary .main span{display:block;font-size:14px;line-height:19px;color:var(--ink-2)}
+.more-box summary svg{flex:none;color:var(--ink-3);transform:rotate(90deg);transition:transform var(--d-quick)}
+.more-box[open] summary svg{transform:rotate(-90deg)}
+.more-in{border-top:1px solid var(--hair)}
+.more-in .form-group{border-radius:0}
+.wd-keep{position:sticky;bottom:-16px;z-index:3;margin:10px -16px -16px;padding:8px 16px 10px;background:var(--sheet);font-size:15px;line-height:20px;font-weight:700}
+.wd-keep:empty{display:none}
+.wd-keep > div{padding:10px 14px;border-radius:var(--r-md)}
+.wd-keep .due{background:var(--due-soft);color:var(--due-ink)} .wd-keep .ok{background:var(--ok-soft);color:var(--ok-ink)} .wd-keep .late{background:var(--late-soft);color:var(--late-ink)}
+.kb-open .wd-keep{position:static}
+.med-dose{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:10px 16px;font-size:16px;line-height:22px;border-top:1px solid var(--hair)}
+.med-dose b{font-size:19px}

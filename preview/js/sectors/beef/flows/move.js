@@ -47,7 +47,7 @@ export function groupSheet(snap, g = null) {
     title: g ? "Edit group" : "New group", body, label: "Save group", missing: (v) => (!v.name ? "Name the group to save" : null),
     save(v, sh) {
       const data = { name: v.name, class: v.cls || null, shed: v.shed, spaces: +v.spaces || null };
-      if (g) updateRecord(snap.lid, "groups", g, data); else addGroup(snap.lid, { name: v.name, cls: v.cls, shed: v.shed });
+      if (g) updateRecord(snap.lid, "groups", g, data); else addGroup(snap.lid, { name: v.name, cls: v.cls, shed: v.shed, spaces: data.spaces });
       sh.close(true, { force: true }); toast("Group saved");
     },
   });

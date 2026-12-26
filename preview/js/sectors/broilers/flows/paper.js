@@ -4,6 +4,8 @@
 import { html, raw } from "../../../core/html.js";
 import { el } from "../../../ui/dom.js";
 import { icon } from "../../../ui/icons.js";
+import { chooseField, pair, moreDetails, moreSays, medField, NOT_SET, wdLine, givenDay } from "../../../ui/med-form.js";
+import { rememberMedicine } from "../../../services/med-store.js";
 import { toast } from "../../../ui/toast.js";
 import { openSheet } from "../../../ui/sheet.js";
 import { checkRow } from "../../../ui/form.js";
@@ -57,29 +59,39 @@ export async function medicineFlow(snap, { houseId, cropId } = {}) {
   const { house, crop } = hc;
   const products = (snap.store || []).filter((p) => !p.deleted && (!p.species || /poultry|chicken|bird/i.test(p.species)));
   const next = cropEvents(snap.ix, crop, snap.s).find((e) => !e.done);
-  const body = el(html`<form novalidate>
-    <p class="br-sub">${house.name} · day ${cropDay(crop, snap.today)} · ${n0(aliveEnd(snap.ix, crop, snap.today))} birds · in the water</p>
-    <div class="form-group">${textField("product", "Product", "")}${products.length ? chipsField("pick", "From the medicine store", products.slice(0, 8).map((p) => [p.id, p.name]), null) : ""}
-      ${textField("active", "Active substance", "", { optional: true })}${textField("reason", "Reason", "")}${dateField("date", "First day", snap.today)}${numField("days", "Days in the water", 1, { step: "1" })}
-      ${textField("dose", "Dose", "", { optional: true, placeholder: "e.g. 1 ml per litre" })}${numField("wdDays", "Meat withdrawal", "", { step: "1", unit: "days" })}${textField("vet", "Prescribing vet", snap.s.vetName || "", { optional: true })}</div>
+  const days = (name, label, value, placeholder = "") => numField(name, label, value, { step: "1", placeholder });
+  const body = el(html`<form novalidate class="med-form">
+    <p class="br-sub">${house.name}, day ${cropDay(crop, snap.today)}, ${n0(aliveEnd(snap.ix, crop, snap.today))} birds</p>
+    <div class="form-group">${medField("pick", products)}
+      <div data-other hidden>${textField("product", "Its name", "")}</div>${NOT_SET("poultry")}
+      ${textField("active", "Active substance", "", { optional: true })}${textField("reason", "Reason", "")}
+      ${pair(textField("batch", "Batch", "", { placeholder: "On the pack" }), days("wdDays", "Meat withdrawal (days)", "", "0 if none"))}</div>
     <div data-flag></div>
+    <p class="form-label">Dose, in the water</p>
+    <div class="form-group">${pair(textField("dose", "Dose", "", { placeholder: "e.g. 1 ml a litre" }), days("days", "Days in the water", 1))}</div>
+    ${moreDetails(html`${dateField("date", "First day", snap.today)}${textField("vet", "Prescribing vet", snap.s.vetName || "", { optional: true })}`)}
+    ${wdLine()}
   </form>`);
-  const flagOf = (v) => antibioticFlag(`${v.product} ${v.active}`);
+  const prodOf = (v) => products.find((x) => x.id === v.pick) || null; const nameOf = (v) => prodOf(v)?.name || v.product;
+  const flagOf = (v) => antibioticFlag(`${nameOf(v)} ${v.active}`);
   const paint = (v) => {
-    const f = flagOf(v); const end = v.date ? withdrawalEnd({ date: v.date, days: +v.days || 1, wdDays: +v.wdDays || 0 }) : null;
-    body.querySelector("[data-flag]").innerHTML = `${f ? `<div class="warn-card ${f.level}" style="margin-top:12px"><span>${f.text}</span></div>${f.level === "due" ? `<div class="form-group" style="margin-top:12px"><div class="field"><label>Vet's last-resort reason</label><input name="vetReason" value="${body.querySelector("[name=vetReason]")?.value || ""}"></div></div>` : ""}` : ""}
-      ${end && v.wdDays !== "" ? `<div class="br-sum"><div>Withdrawal ends <b>${dm(end)}</b></div>${next ? `<div>${end > next.date ? `<span class="warn">After the planned ${next.kind === "clear" ? "clear-out" : "thin"} ${dm(next.date)} — the birds can't go until it ends. Talk to your vet and the processor.</span>` : `Before the ${next.kind === "clear" ? "clear-out" : "thin"} ${dm(next.date)} ✓`}</div>` : ""}</div>` : ""}`;
+    const f = flagOf(v); const end = v.date ? withdrawalEnd({ date: v.date, days: +v.days || 1, wdDays: +v.wdDays || 0 }) : null; const kind = next?.kind === "clear" ? "clear-out" : "thin"; const late = next && end > next.date;
+    body.querySelector("[data-other]").hidden = v.pick !== "__new"; body.querySelector("[data-notset]").hidden = !prodOf(v)?.notSet;
+    body.querySelector("[data-flag]").replaceChildren(el(html`<div>${f ? html`<div class="warn-card ${f.level}" style="margin-top:12px"><span>${f.text}</span></div>${f.level === "due" ? html`<div class="form-group" style="margin-top:12px"><div class="field"><label>Vet's last-resort reason</label><input name="vetReason" value="${body.querySelector("[name=vetReason]")?.value || ""}"></div></div>` : ""}` : ""}</div>`));
+    body.querySelector("[data-wd]").replaceChildren(...(end && v.wdDays !== "" ? [el(html`<div class="${late ? "late" : +v.wdDays ? "due" : "ok"}">${+v.wdDays ? `Withdrawal ends ${dm(end)}` : "No meat withdrawal"}${next ? (late ? `, after the planned ${kind} ${dm(next.date)}. The birds can't go until it ends: talk to your vet and the processor.` : `, before the ${kind} ${dm(next.date)}`) : ""}</div>`)] : []));
+    moreSays(body, [`first day ${givenDay(v.date, snap.today)}`, v.vet && `vet ${v.vet}`]);
   };
-  let lastFlag = "";
+  let lastFlag = ""; const filled = {};
   const es = entrySheet({ title: `Medicine in water · ${house.name}`, body, label: "Save treatment", size: "large",
-    missing: (v) => { const f = flagOf(v); if (!v.product) return "Add the product"; if (v.wdDays === "") return "Add the withdrawal days (0 if none)"; if (f?.level === "late") return "Not allowed under Red Tractor"; if (f?.level === "due" && !body.querySelector("[name=vetReason]")?.value) return "Add the vet's reason"; return null; },
+    missing: (v) => { const f = flagOf(v); if (!v.pick) return "Choose the medicine to save"; if (!nameOf(v)) return "Name the medicine to save"; if (v.wdDays === "") return "Add the meat withdrawal (0 if none)"; if (f?.level === "late") return "Not allowed under Red Tractor"; if (f?.level === "due" && !body.querySelector("[name=vetReason]")?.value) return "Add the vet's reason"; return null; },
     save(v, sh) {
-      const id = saveMedicine(snap, crop, { ...v, vetReason: body.querySelector("[name=vetReason]")?.value });
+      const p = prodOf(v); const kept = !p || p.notSet ? rememberMedicine(snap.ledger, snap.store, { name: nameOf(v), batch: v.batch, wdMeat: v.wdDays }) : p.id;
+      const id = saveMedicine(snap, crop, { ...v, product: nameOf(v), productId: kept || p?.id, vetReason: body.querySelector("[name=vetReason]")?.value });
       sh.close(true, { force: true }); toast(`Treatment saved · withdrawal ends ${dm(withdrawalEnd({ date: v.date, days: +v.days || 1, wdDays: +v.wdDays || 0 }))}`, { action: "Undo", onAction: () => undoAdd(snap.lid, "medicines", id) });
     } });
   es.form.onChange((name) => {
     const v = es.form.values();
-    if (name === "pick" && v.pick) { const p = products.find((x) => x.id === v.pick); if (p) { body.querySelector("[name=product]").value = p.name; if (p.active) body.querySelector("[name=active]").value = p.active; body.querySelector("[name=wdDays]").value = p.wdMeat ?? ""; } }
+    if (name === "pick") { const p = prodOf(v); const set = (k, val) => { const i = body.querySelector(`[name=${k}]`); if (val != null && val !== "") i.value = filled[k] = String(val); else if (i.value === filled[k]) i.value = ""; }; set("active", p?.active); set("wdDays", p?.wdMeat); set("batch", p?.batch); }
     const key = `${flagOf(es.form.values())?.level}|${v.date}|${v.days}|${v.wdDays}`; if (key !== lastFlag || name !== "vetReason") { if (name !== "vetReason") paint(es.form.values()); lastFlag = key; }
     es.refresh();
   });
