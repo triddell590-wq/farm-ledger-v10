@@ -1,15 +1,20 @@
-// The shared look of every medicine pop-up (Tom, 26 Dec): the same order and words in every ledger —
+// The shared look of the entry pop-ups (Tom, 26 Dec): what must be entered first, short boxes side by
+// side, the rest under More details. For medicines, the same order and words in every ledger —
 // who, medicine, reason, batch and withdrawal, dose, More details — and the withdrawal always in view.
 import { html, raw } from "../core/html.js";
 import { icon } from "./icons.js";
-import { selectField } from "./form.js";
+import { selectField, chipGroup } from "./form.js";
 
 /** A dropdown that starts on "Choose": nothing medical is ever chosen for the person. */
 export const chooseField = (name, label, list, value = "", blank = "Choose") => selectField({ name, label, value: value ?? "", options: [{ value: "", label: blank }, ...list.map((x) => (Array.isArray(x) ? { value: x[0], label: x[1] ?? x[0] } : { value: x, label: x }))] });
 /** Two short boxes side by side, each with its label on top. */
 export const pair = (a, b) => html`<div class="pair">${a}${b}</div>`;
 /** Optional or already filled-in fields, folded away. Never put a field here that a save can stop on. */
-export const moreDetails = (inner, { open = false } = {}) => html`<details class="more-box" data-details ${raw(open ? "open" : "")}><summary><span class="main"><b>More details</b><span data-detsum></span></span>${raw(icon("chevron"))}</summary><div class="more-in">${inner}</div></details>`;
+export const moreDetails = (inner, { open = false, title = "More details" } = {}) => html`<details class="more-box" data-details ${raw(open ? "open" : "")}><summary><span class="main"><b>${title}</b><span data-detsum></span></span>${raw(icon("chevron"))}</summary><div class="more-in">${inner}</div></details>`;
+/** A label with two or three short choices on the same line. */
+export const rowChips = (name, label, list, value = [], { multi = false } = {}) => html`<div class="field row-chips"><span class="label">${label}</span>${chipGroup(name, list.map((x) => (Array.isArray(x) ? { value: x[0], label: x[1] ?? x[0] } : { value: x, label: x })), value ?? [], { multi })}</div>`;
+/** Keep the closed More details saying what's in it. says(values) -> words. */
+export function autoMore(body, form, says) { const run = () => moreSays(body, says(form.values())); form.onChange(run); run(); return run; }
 /** Say what's inside while it's closed: "Today, given by Tom". */
 export function moreSays(body, parts) {
   const t = parts.filter(Boolean).join(", "); const n = body.querySelector("[data-detsum]"); const s = t ? t[0].toUpperCase() + t.slice(1) : "";

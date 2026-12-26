@@ -666,6 +666,7 @@ html{scroll-padding-bottom:calc(var(--kb,0px) + 24px)}
 
 /* ---------- medicine pop-ups (Tom, 26 Dec): one screen where it can be, same order in every ledger ---------- */
 .med-form .form-group + .form-group{margin-top:10px}
+.med-form [data-calf] .form-group:first-child,.med-form .hint + .form-group{margin-top:10px}
 .med-form .field{min-height:52px;padding-top:4px;padding-bottom:4px}
 .med-form .form-label{margin:12px 4px 6px}
 .med-form .field > .segmented{flex:1}
@@ -673,16 +674,28 @@ html{scroll-padding-bottom:calc(var(--kb,0px) + 24px)}
 .more-in [data-photos]{padding:0 16px 12px}
 .more-in .pg-law{margin:8px 16px 12px}
 .med-form .field select{text-overflow:ellipsis}
-.med-form .form-group > * + .field::before,.med-form .form-group > * + div:not(.pair) > .field:first-child::before,.more-in > * + .field::before,.more-in > * + div > .field:first-child::before,.med-form .form-group > * + .check-row::before,.more-in > * + .check-row::before,.more-in > * + div > .check-row:first-child::before{content:"";position:absolute;top:0;right:0;left:16px;height:1px;background:var(--hair)}
+.med-form .form-group > * + .field::before,.med-form .form-group > * + div:not(.pair) > .field:first-child::before,.more-in > * + .field::before,.more-in > * + div:not(.pair) > .field:first-child::before,.med-form .form-group > * + .check-row::before,.more-in > * + .check-row::before,.more-in > * + div > .check-row:first-child::before{content:"";position:absolute;top:0;right:0;left:16px;height:1px;background:var(--hair)}
+.field.row-chips{flex-direction:row;align-items:center;gap:12px;padding:4px 16px}
+.field.row-chips > .label{font-size:var(--body-size);color:var(--ink);font-weight:400;flex:1;min-width:0;max-width:none}
+.field.row-chips .chips{flex:none;flex-wrap:nowrap;gap:6px;margin:0}
+.field.row-chips .chip{height:44px;padding:0 14px}
+.med-form .ph-strip{margin-top:10px}
+.more-in .ph-strip{margin:0;padding:10px 16px 14px}
+.more-in .hint{margin:8px 16px 12px}
 .med-hint{margin:0 16px 10px}
 .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));position:relative}
-.form-group > * + .pair::before{content:"";position:absolute;top:0;right:0;left:16px;height:1px;background:var(--hair)}
+.form-group > * + .pair::before,.more-in > * + .pair::before{content:"";position:absolute;top:0;right:0;left:16px;height:1px;background:var(--hair)}
 .pair > .c{display:contents}
 .pair .field{flex-direction:column;align-items:stretch;justify-content:center;gap:0;min-height:62px;padding-top:7px}
 .pair > .field:only-child,.pair > .field[hidden] + .field{grid-column:1/-1}
 .pair .field > label{max-width:none;font-size:14px;line-height:18px;color:var(--ink-2)}
 .pair .field input,.pair .field select{flex:none;width:100%;min-height:34px;text-align:left;text-align-last:left;font-weight:600}
 .pair > * + .field::before{content:"";position:absolute;background:var(--hair);top:10px;bottom:10px;left:0;right:auto;width:1px;height:auto}
+.pair .field > .dp-wrap{flex:none;width:100%;gap:0;border:0}
+.pair .field > .dp-wrap .dp-text{flex:1 1 0;width:0;letter-spacing:0}
+.pair .dp-btn{height:34px;width:36px}
+.pair.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.pair .field > label small{font-size:13px;color:var(--ink-3)}
 .more-box{background:var(--surface);border-radius:var(--r-md);margin-top:10px;overflow:hidden}
 .more-box summary{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 16px;cursor:pointer;list-style:none}
 .more-box summary::-webkit-details-marker{display:none}

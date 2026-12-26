@@ -4,8 +4,9 @@
 import { html } from "../../../core/html.js";
 import { el } from "../../../ui/dom.js";
 import { checkRow } from "../../../ui/form.js";
+import { pair, chooseField } from "../../../ui/med-form.js";
 import { toast } from "../../../ui/toast.js";
-import { entrySheet, chipsField, nowHM, lawNote } from "./common.js";
+import { entrySheet, nowHM, lawNote } from "./common.js";
 import { addVisitor, undoAdd } from "../actions.js";
 
 export const REASONS = ["Vet", "Feed", "Haulier", "Engineer", "Other"];
@@ -14,16 +15,14 @@ export const CONTACT_WORD = Object.fromEntries(CONTACT);
 
 export function visitorFields(v = {}) {
   return html`<div class="form-group"><div class="field"><label>Name</label><input name="name" value="${v.name || ""}" autocomplete="name" placeholder="Full name"></div>
-      <div class="field"><label>Company</label><input name="company" value="${v.company || ""}" autocomplete="organization" placeholder="optional"></div>
-      <div class="field"><label>Vehicle reg</label><input name="vehicle" value="${v.vehicle || ""}" placeholder="optional" autocapitalize="characters"></div></div>
-    <div class="form-group">${chipsField("reason", "Reason for visit", REASONS, v.reason || null)}</div>
-    <div class="form-group">${chipsField("lastPigContact", "Last contact with other pigs", CONTACT, v.lastPigContact || null)}</div>
+      ${pair(html`<div class="field"><label>Company</label><input name="company" value="${v.company || ""}" autocomplete="organization" placeholder="optional"></div>`, html`<div class="field"><label>Vehicle reg</label><input name="vehicle" value="${v.vehicle || ""}" placeholder="optional" autocapitalize="characters"></div>`)}
+      ${chooseField("reason", "Reason for visit", REASONS, v.reason || "")}${chooseField("lastPigContact", "Last with other pigs", CONTACT, v.lastPigContact || "")}</div>
     <div class="form-group">${checkRow("readRules", "I have read the biosecurity rules", !!v.readRules)}${checkRow("bootsChanged", "Boots and overalls changed or covered", !!v.bootsChanged)}</div>`;
 }
 export const visitorMissing = (v) => (!v.name ? "Add the name" : !v.reason ? "Choose the reason" : !v.lastPigContact ? "When were they last with pigs?" : !v.readRules ? "Tick the biosecurity rules" : !v.bootsChanged ? "Tick boots and overalls" : null);
 
 export function visitorSheet(snap) {
-  const body = el(html`<form novalidate>${visitorFields()}<div class="form-group"><div class="field"><label>Time in</label><input type="time" name="time" value="${nowHM()}"></div></div>
+  const body = el(html`<form novalidate class="med-form">${visitorFields()}<div class="form-group"><div class="field"><label>Time in</label><input type="time" name="time" value="${nowHM()}"></div></div>
     ${lawNote("Visitor records are a Red Tractor requirement (BI.2). Covered by your farm's privacy notice.")}</form>`);
   entrySheet({ title: "Visitor", body, label: "Sign them in", missing: visitorMissing,
     save(v, sh) {

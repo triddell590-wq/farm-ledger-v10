@@ -5,6 +5,7 @@ import { el, vibrate } from "../../../ui/dom.js";
 import { openSheet } from "../../../ui/sheet.js";
 import { toast } from "../../../ui/toast.js";
 import { textField, segmented, wireForm } from "../../../ui/form.js";
+import { moreDetails, autoMore, givenDay } from "../../../ui/med-form.js";
 import { todayStr } from "../../../core/dates.js";
 import { canRead } from "../../../core/policy.js";
 import { mobPickRow, num } from "../ui.js";
@@ -13,14 +14,14 @@ import * as A from "../actions.js";
 
 export function weighSheet(snap, { mob = null, purpose = "draft" } = {}) {
   const weights = []; let typed = "";
-  const body = el(html`<div><div class="form-group" data-mob></div>
+  const body = el(html`<div class="med-form lamb-weigh"><div class="form-group" data-mob style="margin-bottom:10px"></div>
     ${segmented("purpose", [{ value: "draft", label: "Draft for sale" }, { value: "growth", label: "Growth check" }], purpose)}
     <div class="form-group" data-age style="margin-top:12px">${textField({ name: "ageWeeks", label: "Lamb age (weeks)", inputmode: "numeric", value: "8" })}${textField({ name: "birthKg", label: "Birth weight (kg)", inputmode: "decimal", value: "4.5" })}</div>
     <div class="buckets" data-b></div><p class="foot-note" data-live></p>
     <div class="weigh-v" aria-live="polite"><span data-v>0</span><small>kg</small></div>
     <div class="keypad" style="margin-top:12px">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((k) => html`<button type="button" data-k="${k}">${k}</button>`)}<button type="button" data-k=".">.</button><button type="button" data-k="0">0</button><button type="button" data-k="del" aria-label="Delete">⌫</button></div>
     <button type="button" class="btn" data-next style="margin-top:8px;min-height:64px">Next lamb</button>
-    <div class="form-group" style="margin-top:12px">${textField({ name: "date", label: "Date", type: "date", value: todayStr() })}</div></div>`);
+    ${moreDetails(textField({ name: "date", label: "Date", type: "date", value: todayStr() }), { title: "Date" })}</div>`);
   const mp = mobPickRow(snap, { mob }); body.querySelector("[data-mob]").append(mp.node);
   const f = wireForm(body); const s = snap.s;
   const btn = el(html`<button type="button" class="btn secondary">Save weights</button>`);
@@ -43,6 +44,6 @@ export function weighSheet(snap, { mob = null, purpose = "draft" } = {}) {
     toast(`${weights.length} weights saved · ${sm.now} ready to sell`);
     if (v.purpose === "draft" && sm.now) setTimeout(async () => (await import("./move.js")).sellSheet(snap, { mob: mp.mob(), count: sm.now, avgKg: sm.avg }), 350);
   };
-  paint();
+  autoMore(body, f, (v) => [givenDay(v.date, snap.today)]); paint();
 }
 export { num, raw, carcase, canRead };

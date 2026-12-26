@@ -7,6 +7,7 @@ import { icon } from "../../../ui/icons.js";
 import { parseFeedDocket } from "../model/docket.js";
 import { el } from "../../../ui/dom.js";
 import { textField, checkRow } from "../../../ui/form.js";
+import { pair, moreDetails, autoMore, chooseField, givenDay } from "../../../ui/med-form.js";
 import { toast } from "../../../ui/toast.js";
 import { canWrite } from "../../../core/policy.js";
 import { entrySheet, chipsField, numField, dateField, lawNote } from "./common.js";
@@ -19,25 +20,21 @@ export function feedSheet(snap, { binId = null } = {}) {
   const suppliers = [...new Set(snap.data.feedDeliveries.map((d) => d.supplier).filter(Boolean))].slice(0, 5);
   const batches = snap.data.batches.filter((b) => !b.closed && (b.numberIn != null || b.inDate));
   const defBatches = (bid) => { const bin = bins.find((b) => b.id === bid); return (bin?.roomIds || []).map((r) => snap.ix.rooms.get(r)?.batchId).filter(Boolean); };
-  const body = el(html`<form novalidate>
-    <p class="hint" style="margin:0 4px 12px">Copy it off the docket — or read a photo of it. Feed records are kept 2 years (Red Tractor FW.6).</p>
-    <button type="button" class="btn secondary" data-docket style="margin:0 0 12px">${raw(icon("camera"))}Read the docket</button>
-    <div class="form-group">${dateField("date", "Delivered", snap.today)}
-      ${textField({ name: "supplier", label: "Supplier", value: suppliers[0] || "", placeholder: "e.g. Thompsons" })}
-      ${textField({ name: "ration", label: "Ration", value: bins.find((b) => b.id === binId)?.ration || "", placeholder: "Finisher pellets" })}
-      ${numField("tonnes", "Tonnes", "")}
-      ${money ? numField("pricePerT", "£ per tonne", "", { optional: true }) : ""}
-      ${textField({ name: "docketNo", label: "Docket number", optional: true })}</div>
-    ${bins.length ? html`<div class="form-group">${chipsField("binId", "Into bin", bins.map((b) => [b.id, b.name]), binId || (bins.length === 1 ? bins[0].id : null))}</div>` : html`<p class="pg-note">No feed bins set up — add them in More → Rooms, bins and semen to see days left.</p>`}
+  const body = el(html`<form novalidate class="med-form">
+    <button type="button" class="btn secondary" data-docket style="margin:0 0 10px">${raw(icon("camera"))}Read the docket</button>
+    <div class="form-group">${pair(textField({ name: "ration", label: "Ration", value: bins.find((b) => b.id === binId)?.ration || "", placeholder: "Finisher pellets" }), numField("tonnes", "Tonnes", ""))}
+      ${pair(textField({ name: "supplier", label: "Supplier", value: suppliers[0] || "", placeholder: "e.g. Thompsons" }), money ? numField("pricePerT", "£ per tonne", "", { placeholder: "optional" }) : "")}
+      ${bins.length ? chooseField("binId", "Into bin", bins.map((b) => [b.id, b.name]), binId || (bins.length === 1 ? bins[0].id : "")) : ""}</div>
+    ${bins.length ? "" : html`<p class="pg-note">No feed bins set up. Add them in More → Rooms, bins and semen to see days left.</p>`}
     ${batches.length ? html`<div class="form-group" data-bt>${chipsField("batchIds", "For batch", batches.map((b) => [b.id, `${batchName(b)}${snap.ix.rooms.get(b.roomId) ? " · " + snap.ix.rooms.get(b.roomId).name : ""}`]), defBatches(binId), { multi: true })}</div>` : ""}
-    <div class="form-group">${checkRow("sampleKept", "Sample of this delivery kept", false, "Keep it at least 6 months (Red Tractor FW.8)")}</div>
     <p class="pg-note" data-sum></p>
+    ${moreDetails(html`${dateField("date", "Delivered", snap.today)}${textField({ name: "docketNo", label: "Docket number", optional: true })}${checkRow("sampleKept", "Sample of this delivery kept", false, "Keep it at least 6 months (Red Tractor FW.8)")}`)}
   </form>`);
   const strip = photoStrip({ lid: snap.lid, role: snap.role, parent: { coll: "feedDeliveries", label: "Feed delivery" }, title: "Docket photos", hint: "Kept 2 years" });
-  body.appendChild(strip.node);
+  body.querySelector(".more-in").append(strip.node);
   const es = entrySheet({ title: "Feed delivery", body, label: "Save delivery",
     missing: (v) => (!+v.tonnes ? "Add the tonnes" : !v.ration ? "Add the ration" : null),
-    save(v, sh) { const id = saveFeedDelivery(snap, { ...v, batchIds: v.batchIds || [] }); strip.commit(id, `Feed docket · ${v.ration || ""} ${v.date || ""}`.trim()); sh.close(true, { force: true }); toast(`${(+v.tonnes).toFixed(1)} t ${v.ration} saved`, { action: "Undo", onAction: () => undoAdd(snap.lid, "feedDeliveries", id) }); } });
+    save(v, sh) { const id = saveFeedDelivery(snap, { ...v, binId: v.binId || null, batchIds: v.batchIds || [] }); strip.commit(id, `Feed docket · ${v.ration || ""} ${v.date || ""}`.trim()); sh.close(true, { force: true }); toast(`${(+v.tonnes).toFixed(1)} t ${v.ration} saved`, { action: "Undo", onAction: () => undoAdd(snap.lid, "feedDeliveries", id) }); } });
   body.querySelector("[data-docket]").onclick = async () => {
     const { readTextSheet } = await import("../../beef/flows/read-text.js");
     const text = await readTextSheet({ title: "Feed docket", hint: "Take a photo of the docket (or paste the text). Check what it read before you save.", onPhoto: (f) => strip.addFiles([f]) });
@@ -46,6 +43,7 @@ export function feedSheet(snap, { binId = null } = {}) {
     for (const k of ["date", "supplier", "ration", "tonnes", "docketNo", ...(money ? ["pricePerT"] : [])]) if (d[k] != null && d[k] !== "") { const inp = body.querySelector(`[name=${k}]`); if (inp) { inp.value = d[k]; inp.dispatchEvent(new Event("input", { bubbles: true })); n++; } }
     es.refresh(); toast(n ? `Read ${n} thing${n > 1 ? "s" : ""} off the docket — check them` : "Couldn't read the docket — type the details");
   };
+  autoMore(body, es.form, (v) => [`delivered ${givenDay(v.date, snap.today)}`, v.docketNo ? `docket ${v.docketNo}` : "docket and photos", v.sampleKept ? "sample kept" : "no sample kept"]);
   let lastBin = binId;
   es.form.onChange((name) => {
     const v = es.form.values();
