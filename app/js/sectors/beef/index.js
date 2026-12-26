@@ -39,6 +39,7 @@ const routes = [
   { pattern: /^tools(?:\/(?<tool>[a-z-]+))?$/, load: S("tools") },
   { pattern: /^targets$/, load: S("targets") },
   { pattern: /^groups$/, load: S("groups") },
+  { pattern: /^groups\/(?<id>[^/]+)$/, load: S("group") },
   { pattern: /^sires$/, load: S("sires") },
   { pattern: /^disease$/, load: S("disease") },
   { pattern: /^morning-board$/, load: S("morning-board") },

@@ -34,11 +34,12 @@ test("treatment: udder quarter + product → withhold board, mastitis case, hand
   await L("/milking"); await flow("treat");
   assert.match(await save().textContent(), /Choose the cow/);
   await pick([104]);
-  assert.match(await save().textContent(), /Tap the quarter/);
-  await sheet().locator(".udder [data-q=LF]").click(); await H.settle(p, 200);
   const opt = await sheet().locator("select[name=productId] option", { hasText: "Synulox LC" }).getAttribute("value");
   await sheet().locator("select[name=productId]").selectOption(opt); await H.settle(p, 200);
-  await sheet().locator("[name=doses]").fill("3");
+  assert.match(await save().textContent(), /Choose a reason/); await sheet().locator("[name=reason]").selectOption("Mastitis"); await H.settle(p, 200);
+  assert.match(await save().textContent(), /Tap the quarter/);
+  await sheet().locator(".udder [data-q=LF]").click(); await H.settle(p, 200);
+  await sheet().locator("[name=doses]").fill("3"); await sheet().locator("[data-details] summary").click();
   await sheet().locator(".chip", { hasText: "Red leg band" }).click(); await H.settle(p, 300);
   assert.match(await sheet().locator("[data-panel]").textContent(), /Milk out of the tank until/);
   await save().click(); await H.settle(p, 800);

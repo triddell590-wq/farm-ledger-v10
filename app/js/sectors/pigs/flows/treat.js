@@ -5,10 +5,11 @@
 // withdrawal end lands on the batch and blocks "Plan a load" until clear.
 import { html } from "../../../core/html.js";
 import { el } from "../../../ui/dom.js";
-import { textField, checkRow, stepper } from "../../../ui/form.js";
+import { textField, selectField, checkRow } from "../../../ui/form.js";
+import { chooseField, pair, moreDetails, moreSays, medField, NOT_SET, wdLine, givenDay } from "../../../ui/med-form.js";
 import { toast } from "../../../ui/toast.js";
 import { addDays, daysBetween } from "../model/dates.js";
-import { entrySheet, chipsField, numField, dateField, warn, lawNote, batchPickRow, sowPickRow } from "./common.js";
+import { entrySheet, chipsField, dateField, warn, lawNote, batchPickRow, sowPickRow } from "./common.js";
 import { saveTreatment, me, undoAdd } from "../actions.js";
 import { batchName } from "../model/batches.js";
 import { sowLabel } from "../model/sows.js";
@@ -32,48 +33,57 @@ export default function treatSheet(snap, { batchId = null, roomId = null, sowId 
   const products = [...snap.store].filter((p) => p.name).sort((a, b) => a.name.localeCompare(b.name));
   const vets = snap.contacts.filter((c) => c.kind === "Vet");
   const room = bid && snap.ix.rooms.get(snap.ix.batches.get(bid)?.roomId);
-  const body = el(html`<form novalidate>
-    <div class="form-group" data-who></div>
-    ${!forSow && room?.pens?.length ? html`<div class="form-group">${chipsField("pens", "Pens (leave blank for the whole room)", room.pens.map((p) => [String(p.no), String(p.no)]), [], { multi: true })}</div>` : ""}
-    <div class="form-group">${chipsField("route", "Route", forSow ? ["Injection", "In feed", "In water"] : ROUTES, forSow ? "Injection" : null)}</div>
-    <div class="form-group">${chipsField("product", "Product", [...products.slice(0, 16).map((p) => [p.id, p.name]), ["__new", "Not in the store"]], null)}
-      <div data-np hidden>${textField({ name: "productName", label: "Product name" })}</div><div data-wdnew hidden>${numField("wdNew", "Meat withdrawal (days)", "", { step: 1 })}</div>
-      ${textField({ name: "activeIngredient", label: "Active ingredient", optional: true })}
-      ${checkRow("antibiotic", "This is an antibiotic", false, "Antibiotics go in the eMB-Pigs quarterly upload")}</div>
-    <div class="form-group">${textField({ name: "dose", label: "Dose / inclusion rate", placeholder: "e.g. 1 ml per 10 kg · 2 kg/t" })}${numField("quantity", "Quantity used", "", { optional: true })}${chipsField("quantityUnit", "Unit", ["ml", "g", "kg", "doses"], "ml")}
-      ${forSow ? "" : html`<div class="field stepper-field"><span class="label">Number of pigs</span><span class="spacer"></span>${stepper("pigs", 0, { min: 0, max: 5000, step: 10, label: "Number of pigs" })}</div>`}
-      <div class="field stepper-field"><span class="label">Days</span><span class="spacer"></span>${stepper("days", 1, { min: 1, max: 28, label: "Days" })}</div>${dateField("date", "Start", snap.today)}</div>
-    <div class="form-group">${chipsField("reason", "Reason", REASONS, null)}</div>
-    <div class="form-group" data-mfs hidden>${textField({ name: "mfsNo", label: "MFS prescription number" })}</div>
-    <div class="form-group" data-pro hidden><p class="pg-note" style="margin:10px 16px 0">No clinical signs are recorded for this batch this week. Is this prophylaxis? Red Tractor allows it only in exceptional circumstances, reviewed at the next quarterly vet visit.</p>${checkRow("prophylaxis", "Yes — prophylaxis, prescribed by the vet", false)}
+  const num = (name, label, value = "", placeholder = "") => textField({ name, label, value, inputmode: "decimal", placeholder });
+  const body = el(html`<form novalidate class="med-form">
+    <div class="form-group"><div data-who></div>
+      ${!forSow && room?.pens?.length ? chipsField("pens", "Pens (leave blank for the whole room)", room.pens.map((p) => [String(p.no), String(p.no)]), [], { multi: true }) : ""}
+      ${medField("product", products)}
+      <div data-np hidden>${textField({ name: "productName", label: "Its name" })}</div>${NOT_SET("pig")}
+      ${chooseField("reason", "Reason", REASONS)}
+      ${pair(textField({ name: "medBatch", label: "Medicine batch", placeholder: "On the bottle" }), num("wdNew", "Meat withdrawal (days)", "", "0 if none"))}
+      ${checkRow("antibiotic", "This is an antibiotic")}
+    </div>
+    <div class="form-group" data-pro hidden><p class="pg-note" style="margin:10px 16px 0">No clinical signs are recorded for this batch this week. Is this prophylaxis? Red Tractor allows it only in exceptional circumstances, reviewed at the next quarterly vet visit.</p>${checkRow("prophylaxis", "Yes, prophylaxis, prescribed by the vet", false)}
       ${textField({ name: "vet", label: "Vet's name", value: vets[0]?.name || "" })}</div>
-    <div class="form-group">${textField({ name: "medBatch", label: "Medicine batch no.", optional: true })}${textField({ name: "givenBy", label: "Given by", value: me() })}</div>
-    <p class="pg-note" data-wd></p><div data-w></div>
-    ${lawNote("Medicine records are kept 5 years. Antibiotic use is uploaded to eMB-Pigs each quarter.")}</form>`);
+    <p class="form-label">Dose</p>
+    <div class="form-group">${chooseField("route", "How it's given", ROUTES)}
+      <div data-mfs hidden>${textField({ name: "mfsNo", label: "MFS prescription number" })}</div>
+      ${textField({ name: "dose", label: "Dose or rate", placeholder: "e.g. 1 ml per 10 kg" })}
+      ${pair(num("quantity", "Quantity used"), selectField({ name: "quantityUnit", label: "Unit", value: "ml", options: ["ml", "g", "kg", "doses"].map((x) => ({ value: x, label: x })) }))}
+      ${forSow ? num("days", "Days given", "1") : pair(num("pigs", "Number of pigs"), num("days", "Days given", "1"))}</div>
+    <div data-w></div>
+    ${moreDetails(html`${dateField("date", "Start", snap.today)}${textField({ name: "givenBy", label: "Given by", value: me() })}${textField({ name: "activeIngredient", label: "Active ingredient", optional: true })}
+      ${lawNote("Medicine records are kept 5 years. Antibiotic use is uploaded to eMB-Pigs each quarter.")}`)}
+    ${wdLine()}</form>`);
   const who = forSow ? sowPickRow(snap, { label: "Sow", id: sowId, title: "Which sow?", onChange: () => es.refresh() }) : batchPickRow(snap, { label: "Batch", id: bid, title: "Which batch?", onChange: (v) => { bid = v; paint(); es.refresh(); } });
   body.querySelector("[data-who]").append(who.node);
   const prodOf = (v) => products.find((p) => p.id === v.product);
-  const wd = (v) => { const p = prodOf(v); return p?.wdMeat != null ? +p.wdMeat : v.wdNew !== "" ? +v.wdNew : null; };
+  const wd = (v) => (v.wdNew !== "" && !isNaN(+v.wdNew) ? +v.wdNew : null);
   const isAb = (v) => v.antibiotic || /cillin|mycin|cycline|sulfa|trimeth|florfenicol|tiamulin|enrofloxacin|ceftiofur|colistin/i.test(prodOf(v)?.name || v.productName || "");
-  let lastProd = null, filledDose = "";
+  let lastProd = null; const filled = {};
   const paint = () => {
     const v = es.form.values();
-    body.querySelector("[data-np]").hidden = v.product !== "__new"; const pd = prodOf(v); body.querySelector("[data-wdnew]").hidden = !(v.product === "__new" || (pd && pd.wdMeat == null));
-    if (v.product !== lastProd) { lastProd = v.product; const i = body.querySelector("[name=dose]"); if (!i.value || i.value === filledDose) i.value = filledDose = pd ? doseRateText(pd, pd.unit) : ""; }
+    const pd = prodOf(v); body.querySelector("[data-np]").hidden = v.product !== "__new"; body.querySelector("[data-notset]").hidden = !pd?.notSet;
+    if (v.product !== lastProd) { // filled in from the store; what the last medicine filled in is cleared
+      lastProd = v.product; const fill = (k, val) => { const i = body.querySelector(`[name=${k}]`); if (i.value && i.value !== filled[k]) { if (val == null || val === "") return; } i.value = filled[k] = val == null ? "" : String(val); };
+      fill("dose", pd ? doseRateText(pd, pd.unit) : ""); fill("wdNew", pd?.wdMeat); fill("medBatch", pd?.batch); v.wdNew = body.querySelector("[name=wdNew]").value; es.refresh();
+    }
     body.querySelector("[data-mfs]").hidden = v.route !== "In feed";
     body.querySelector("[data-pro]").hidden = forSow || !isAb(v) || !bid || clinicalSigns(snap, bid);
     const d = wd(v); const end = d ? addDays(v.date || snap.today, Math.max(0, (+v.days || 1) - 1) + d) : null;
-    body.querySelector("[data-wd]").textContent = d == null ? "" : d === 0 ? "No meat withdrawal." : `Meat withdrawal ${d} days → not for slaughter before ${dm(end)}.`;
+    body.querySelector("[data-wd]").replaceChildren(...(d == null ? [] : [el(d ? html`<div class="due">Withdrawal: meat ${d} days, not for slaughter before ${dm(end)}</div>` : html`<div class="ok">No meat withdrawal</div>`)]));
+    moreSays(body, [givenDay(v.date, snap.today), v.givenBy && `given by ${v.givenBy}`, v.activeIngredient]);
     const ship = bid && snap.data.tasks.find((t) => t.pig?.kind === "ship" && !t.done && t.pig.batchId === bid);
     body.querySelector("[data-w]").replaceChildren(...(ship && end && ship.due < end ? [el(warn(`${batchName(snap.ix.batches.get(bid))} has a load planned ${dm(ship.due)} — inside this withdrawal.`))] : []));
     if (isAb(v) && !v.antibiotic) { const c = body.querySelector("[data-check=antibiotic]"); c.setAttribute("aria-checked", "true"); }
   };
   const es = entrySheet({ title: forSow ? "Treat a sow" : "Treat a pen", body, label: "Save treatment",
     missing: (v) => {
-      if (forSow ? !who.id() : !bid) return forSow ? "Choose the sow" : "Choose the batch";
-      if (!v.route) return "Choose the route"; if (!v.product || (v.product === "__new" && !v.productName)) return "Choose the product";
+      if (forSow ? !who.id() : !bid) return forSow ? "Choose the sow to save" : "Choose the batch to save";
+      if (!v.product) return "Choose the medicine to save"; if (v.product === "__new" && !v.productName) return "Name the medicine to save";
+      if (!v.reason) return "Choose a reason to save";
       if (wd(v) == null) return "Add the meat withdrawal (0 if none)";
-      if (!v.reason) return "Choose the reason"; if (v.route === "In feed" && !v.mfsNo) return "Add the MFS prescription number";
+      if (!v.route) return "Say how it's given"; if (v.route === "In feed" && !v.mfsNo) return "Add the MFS prescription number";
       if (!forSow && isAb(v) && !clinicalSigns(snap, bid) && (!v.prophylaxis || !v.vet)) return "Prophylaxis: tick and add the vet";
       return null;
     },
@@ -81,7 +91,7 @@ export default function treatSheet(snap, { batchId = null, roomId = null, sowId 
       let p = prodOf(v);
       if (p?.wdMeat == null && p) rememberMedicine(snap.ledger, snap.store, { name: p.name, wdMeat: v.wdNew });
       if (!p && v.productName) { const kept = rememberMedicine(snap.ledger, snap.store, { name: v.productName, wdMeat: v.wdNew, batch: v.medBatch }); if (kept) p = { id: kept, name: v.productName }; }
-      const id = saveTreatment(snap, { ...v, product: p ? { id: p.id, name: p.name, active: v.activeIngredient } : null, productName: p ? p.name : v.productName, antibiotic: isAb(v), wdMeatDays: wd(v), batchId: forSow ? undefined : bid, sowId: forSow ? who.id() : undefined, pens: (v.pens || []).map(Number), pigs: forSow ? 1 : v.pigs || undefined, prophylaxis: v.prophylaxis || undefined });
+      const id = saveTreatment(snap, { ...v, product: p ? { id: p.id, name: p.name, active: v.activeIngredient } : null, productName: p ? p.name : v.productName, antibiotic: isAb(v), wdMeatDays: wd(v), batchId: forSow ? undefined : bid, sowId: forSow ? who.id() : undefined, pens: (v.pens || []).map(Number), days: Math.max(1, Math.round(+v.days) || 1), pigs: forSow ? 1 : Math.round(+v.pigs) || undefined, prophylaxis: v.prophylaxis || undefined });
       sh.close(true, { force: true });
       toast(`${p?.name || v.productName} saved · ${forSow ? "sow " + sowLabel(snap.ix.byId.get(who.id())) : batchName(snap.ix.batches.get(bid))}`, { action: "Undo", onAction: () => undoAdd(snap.lid, "medicines", id) });
     } });

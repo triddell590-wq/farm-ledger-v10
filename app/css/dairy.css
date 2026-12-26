@@ -168,3 +168,9 @@ a.num-tile{color:var(--ink);text-decoration:none}
 .cow-row .main .pill{margin-top:4px;align-self:flex-start}
 .row-actions{display:flex;gap:16px;flex-wrap:wrap;margin-top:6px}
 .row-actions .text-btn{min-height:36px;padding:0}
+
+/* quarters in the treatment pop-up: beside their label, not a block of their own (Tom, 26 Dec) */
+.udder-row{display:flex;align-items:center;gap:12px;padding:8px 16px;border-top:1px solid var(--hair)}
+.udder-row .label{flex:1;font-size:var(--body-size)} .udder-row small{display:block;font-size:14px;color:var(--ink-2)}
+.udder-row .udder{width:188px;margin:0;gap:6px} .udder-row .udder button{height:52px;border-radius:12px;font-size:16px}
+.udder-row .udder button:nth-child(1){border-top-left-radius:26px}.udder-row .udder button:nth-child(2){border-top-right-radius:26px}

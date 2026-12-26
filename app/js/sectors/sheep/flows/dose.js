@@ -6,6 +6,7 @@ import { icon } from "../../../ui/icons.js";
 import { toast } from "../../../ui/toast.js";
 import { confirmSheet } from "../../../ui/sheet.js";
 import { textField, selectField, chipGroup, segmented, checkRow } from "../../../ui/form.js";
+import { chooseField, pair, moreDetails, moreSays, NOT_SET, wdLine, givenDay } from "../../../ui/med-form.js";
 import { todayStr, addDays, daysBetween } from "../../../core/dates.js";
 import { entrySheet, mobPickRow, chipsField, opt, groupChip, short, num } from "../ui.js";
 import { REASONS, WORMER_GROUPS, groupFromProduct, flukeStage, doseEach, totalDose, groupUses, fecVerdict, fecReduction, preDoseFec, isWormer } from "../model/health.js";
@@ -14,32 +15,34 @@ import * as A from "../actions.js";
 import { rememberMedicine } from "../../../services/med-store.js";
 const n = (v) => parseFloat(String(v ?? "").replace(",", ".")) || 0;
 
-export function doseSheet(snap, { reason = "Worms", mob = null } = {}) {
+export function doseSheet(snap, { reason = "", mob = null } = {}) {
   const products = snap.store.slice().sort((a, b) => String(a.name).localeCompare(b.name));
   const lastFor = (name) => snap.data.medicines.filter((m) => m.productName === name && m.rateMl).sort((a, b) => b.date.localeCompare(a.date))[0];
-  const body = el(html`<form novalidate>
-    <div class="form-group" data-mob></div>
-    ${checkRow("some", "Only some of the mob", false, "Count how many, or list their tags")}
-    <div class="form-group" data-some hidden>${textField({ name: "number", label: "How many", inputmode: "numeric" })}${textField({ name: "tags", label: "Tags", optional: true, placeholder: "Last 5 digits, comma between" })}</div>
-    ${chipsField("What for", chipGroup("reason", opt(REASONS), reason, { multi: false }))}
-    <p class="info-card" data-btv hidden>${raw(icon("info"))}<span>${BTV_NOTE} The record exports as a list your vet can use.</span></p>
-    <div class="form-group">${selectField({ name: "productId", label: "Product", value: "", options: [{ value: "", label: products.length ? "Choose from the medicine store" : "No products in the store yet" }, ...products.map((p) => ({ value: p.id, label: p.name })), { value: "_other", label: "Another product (type it)" }] })}
-      <div data-other hidden>${textField({ name: "productName", label: "Product name" })}</div>
-      <p class="hint" data-notset hidden style="margin:0 16px 10px">In the store, but with no sheep dose or withdrawal yet. Add them from the label and they're kept for next time.</p>
-      ${textField({ name: "batch", label: "Batch number", optional: true })}</div>
-    <div data-group-box><p class="form-label">Wormer group</p>${chipGroup("wormerGroup", Object.entries(WORMER_GROUPS).map(([k, g]) => ({ value: k, label: g.label })), [], { multi: false })}<p class="hint" data-rot></p></div>
-    <p class="hint" data-fluke hidden></p>
-    <p class="form-label">Dose</p>${segmented("method", [{ value: "heaviest", label: "Heaviest" }, { value: "bands", label: "By weight band" }, { value: "same", label: "Same for all" }], "heaviest")}
-    <div class="form-group" style="margin-top:12px">
-      <div data-m="heaviest">${textField({ name: "heaviest", label: "Heaviest in mob (kg)", inputmode: "decimal" })}</div>
-      <div data-m="bands" hidden>${[1, 2, 3].map((i) => html`${textField({ name: `b${i}kg`, label: `Band ${i}: up to (kg)`, inputmode: "decimal", value: ["30", "45", "70"][i - 1] })}${textField({ name: `b${i}n`, label: `Band ${i}: how many`, inputmode: "numeric" })}`)}</div>
-      <div data-m="rate">${textField({ name: "rateMl", label: "Dose rate: ml", inputmode: "decimal", value: "1" })}${textField({ name: "perKg", label: "… per kg", inputmode: "decimal", value: "5" })}</div>
-      <div data-m="same" hidden>${textField({ name: "each", label: "Dose each (ml)", inputmode: "decimal" })}</div>
+  const kg = (name, label, value = "", placeholder = "") => textField({ name, label, value, inputmode: "decimal", placeholder });
+  const body = el(html`<form novalidate class="med-form">
+    <div class="form-group"><div data-mob></div>
+      ${checkRow("some", "Only some of the mob", false)}
+      <div data-some hidden>${textField({ name: "number", label: "How many", inputmode: "numeric" })}${textField({ name: "tags", label: "Tags", optional: true, placeholder: "Last 5 digits, comma between" })}</div>
+      ${chooseField("productId", "Medicine", [...products.map((p) => [p.id, p.name]), ["_other", "Not in the store yet: add it"]])}
+      <div data-other hidden>${textField({ name: "productName", label: "Its name" })}</div>${NOT_SET("sheep")}
+      ${chooseField("reason", "Reason", REASONS, reason)}
+      <div data-group-box>${chooseField("wormerGroup", "Wormer group", Object.entries(WORMER_GROUPS).map(([k, g]) => [k, g.label]))}</div>
+      ${pair(textField({ name: "batch", label: "Batch", placeholder: "On the bottle" }), textField({ name: "wd", label: "Meat withdrawal (days)", inputmode: "numeric", placeholder: "0 if none" }))}
     </div>
-    <div class="calc" data-calc></div>
-    <div class="form-group" style="margin-top:12px">${textField({ name: "wd", label: "Meat withdrawal (days)", inputmode: "numeric" })}${textField({ name: "date", label: "Date", type: "date", value: todayStr() })}${textField({ name: "givenBy", label: "Given by", value: A.me() })}${textField({ name: "moveTo", label: "Move after dosing to (field)", optional: true, placeholder: "Dose and move" })}</div>
+    <p class="hint late-ink" data-rot hidden></p><p class="hint" data-fluke hidden></p>
+    <p class="info-card" data-btv hidden style="margin-top:10px">${raw(icon("info"))}<span>${BTV_NOTE} The record exports as a list your vet can use.</span></p>
     <div data-dip hidden><p class="form-label">Dipping</p>${chipGroup("dipType", opt(["OP", "Pyrethroid"]), [], { multi: false })}<div class="form-group" style="margin-top:8px">${textField({ name: "cert", label: "Operator's certificate of competence (no.)" })}${textField({ name: "disposal", label: "Dip disposal method" })}${textField({ name: "niea", label: "NIEA authorisation number", optional: true })}</div><div data-cert-warn></div></div>
-    <p class="wd-line" data-wd></p></form>`);
+    <p class="form-label">Dose</p>
+    <div class="form-group">
+      <div class="field">${segmented("method", [{ value: "heaviest", label: "Heaviest" }, { value: "bands", label: "By weight band" }, { value: "same", label: "Same for all" }], "heaviest")}</div>
+      <div data-m="heaviest">${kg("heaviest", "Heaviest one (kg)")}</div>
+      <div data-m="bands" hidden>${[1, 2, 3].map((i) => pair(kg(`b${i}kg`, `Band ${i}: up to (kg)`, ["30", "45", "70"][i - 1]), textField({ name: `b${i}n`, label: "How many", inputmode: "numeric" })))}</div>
+      <div data-m="rate">${pair(kg("rateMl", "Dose rate (ml)", "", "from the label"), kg("perKg", "for every (kg)", "", "from the label"))}</div>
+      <div data-m="same" hidden>${kg("each", "Dose each (ml)")}</div>
+      <div class="med-dose" data-calc></div>
+    </div>
+    ${moreDetails(html`${textField({ name: "date", label: "Date", type: "date", value: todayStr() })}${textField({ name: "givenBy", label: "Given by", value: A.me() })}${textField({ name: "moveTo", label: "Move after to (field)", optional: true })}`)}
+    ${wdLine()}</form>`);
   const mp = mobPickRow(snap, { mob, onChange: () => upd() }); body.querySelector("[data-mob]").append(mp.node);
   const q = (s) => body.querySelector(s);
   const prod = () => products.find((p) => p.id === q("[name=productId]").value) || null;
@@ -63,18 +66,22 @@ export function doseSheet(snap, { reason = "Worms", mob = null } = {}) {
     q("[data-group-box]").hidden = !showGroup;
     const fl = v.reason === "Fluke" ? flukeStage(name, p?.flukeStages) : ""; q("[data-fluke]").hidden = !fl; q("[data-fluke]").textContent = fl ? `Kills: ${fl}.` : "";
     const g = v.wormerGroup; const uses = g && mp.mob() ? groupUses(snap.data, mp.mob().id, g, snap.today.slice(0, 4)) : 0;
-    q("[data-rot]").textContent = uses >= 2 ? `You've used ${WORMER_GROUPS[g].label} ${uses} times on this mob this year.` : "";
+    q("[data-rot]").hidden = uses < 2; q("[data-rot]").textContent = uses >= 2 ? `You've used ${WORMER_GROUPS[g].label} ${uses} times on this mob this year.` : "";
     const c = calc(v);
-    q("[data-calc]").innerHTML = c.count ? (v.method === "bands" ? (c.bands || []).map((b) => `Up to ${b.to} kg → <b>${b.each} ml</b> each × ${b.n}`).join("<br>") + `<br>Total <b>${c.total} ml</b>` : `${v.method === "heaviest" && n(v.heaviest) ? `Heaviest ${n(v.heaviest)} kg → ` : ""}<b>${c.each || 0} ml each</b><br>Total <b>${c.total} ml</b> (${c.count} × ${c.each || 0})`) + `<p class="hint">Rate ${n(v.rateMl)} ml per ${n(v.perKg) || 1} kg. Check it against the product label.</p>` : `<span class="ink-2">Choose the mob to work out the dose.</span>`;
-    const wd = n(v.wd); q("[data-wd]").textContent = v.wd === "" ? "Add the meat withdrawal from the label (0 if none)." : wd > 0 ? `Meat withdrawal ${wd} days → clear ${short(addDays(v.date || snap.today, wd))}` : "No meat withdrawal.";
+    const ready = v.method === "same" ? n(v.each) > 0 : n(v.rateMl) > 0 && n(v.perKg) > 0 && (v.method === "bands" ? c.count > 0 : n(v.heaviest) > 0);
+    q("[data-calc]").innerHTML = !mp.mob() || !c.count ? `<span class="ink-2">${mp.mob() ? "Add how many were treated" : "Choose the mob to work out the dose"}</span>` : !ready ? `<span class="ink-2">Add the ${v.method === "same" ? "dose" : n(v.rateMl) > 0 && n(v.perKg) > 0 ? "heaviest weight" : "dose rate"}</span>`
+      : v.method === "bands" ? `<span>${(c.bands || []).map((b) => `Up to ${b.to} kg: <b>${b.each} ml</b> × ${b.n}`).join("<br>")}</span><span>${c.total} ml in all</span>` : `<span><b>${c.each} ml</b> each</span><span>${c.total} ml for ${c.count}</span>`;
+    const wd = n(v.wd); q("[data-wd]").innerHTML = v.wd === "" ? "" : wd > 0 ? `<div class="due">Withdrawal: meat ${wd} days, clear ${short(addDays(v.date || snap.today, wd))}</div>` : `<div class="ok">No meat withdrawal</div>`;
+    moreSays(body, [givenDay(v.date, snap.today), v.givenBy && `given by ${v.givenBy}`, v.moveTo && `then to ${v.moveTo}`]);
     const cw = q("[data-cert-warn]"); cw.innerHTML = v.reason === "Scab" && v.dipType === "OP" && !v.cert ? `<div class="field-error" role="alert">${icon("alert")}<span>OP dip needs a certificate of competence. Add one in Training.</span></div>` : "";
   };
   const missing = (v) => {
     if (!mp.mob()) return "Choose the mob to save";
-    if (!(prod() || v.productName)) return "Choose the product to save";
+    if (!(prod() || v.productName)) return q("[name=productId]").value === "_other" ? "Name the medicine to save" : "Choose the medicine to save";
+    if (!v.reason) return "Choose a reason to save";
     const c = calc(v); if (!c.count) return "Add how many were treated";
     if (v.method !== "same" && !(n(v.rateMl) > 0 && n(v.perKg) > 0)) return "Add the dose rate from the label";
-    if (v.wd === "") return "Add the withdrawal days to save";
+    if (v.wd === "") return "Add the meat withdrawal (0 if none)";
     if (v.reason === "Scab" && v.dipType === "OP" && !v.cert) return "Add the dip certificate to save";
     return null;
   };
@@ -90,15 +97,15 @@ export function doseSheet(snap, { reason = "Worms", mob = null } = {}) {
   // product → wormer group, withdrawal, last-used rate
   q("[name=productId]").addEventListener("change", () => {
     const p = prod(); if (p) {
-      q("[name=wd]").value = p.wdMeat ?? ""; // blank when there's none for sheep: another medicine's days must not stay
-      const g = groupFromProduct(p.name); if (g) body.querySelectorAll("[data-chips=wormerGroup] .chip").forEach((x) => x.setAttribute("aria-checked", String(x.dataset.value === g)));
-      const last = lastFor(p.name); const [ml, per] = +p.rateAmount > 0 && +p.rateKg > 0 ? [p.rateAmount, p.rateKg] : last ? [last.rateMl, last.ratePerKg || 5] : ["", ""];
+      q("[name=batch]").value = p.batch || ""; q("[name=wd]").value = p.wdMeat ?? ""; // blank when there's none for sheep: another medicine's days must not stay
+      const g = groupFromProduct(p.name) || ""; q("[name=wormerGroup]").value = g;
+      const last = lastFor(p.name); const [ml, per] = +p.rateAmount > 0 && +p.rateKg > 0 ? [p.rateAmount, p.rateKg] : last?.ratePerKg ? [last.rateMl, last.ratePerKg] : ["", ""];
       q("[name=rateMl]").value = ml; q("[name=perKg]").value = per; q("[name=each]").value = p.dosePerHead ?? "";
       if (!ml && +p.dosePerHead > 0) body.querySelector("[data-seg=method] [data-value=same]").click();
     }
     upd();
   });
-  q("[name=productName]").addEventListener("input", () => { const g = groupFromProduct(q("[name=productName]").value); if (g) body.querySelectorAll("[data-chips=wormerGroup] .chip").forEach((x) => x.setAttribute("aria-checked", String(x.dataset.value === g))); });
+  q("[name=productName]").addEventListener("input", () => { const g = groupFromProduct(q("[name=productName]").value); if (g) q("[name=wormerGroup]").value = g; });
   form.onChange(() => setTimeout(upd, 0)); body.addEventListener("click", () => setTimeout(upd, 0));
   upd();
 }

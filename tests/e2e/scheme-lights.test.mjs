@@ -32,12 +32,17 @@ test("lights on Today, Finishing, Herd, the animal and Groups agree, and tapping
   assert.equal(await p.locator(".finish-row").count(), 6); assert.match(await text(p), /Over both age limits/); await shot(p, "finishing");
   await H.go(p, `/l/${lid}/animal/${ids.fin[0]}`); await H.settle(p, 500); assert.match(await p.locator(".pill.tl-green").textContent(), /BCRS · \d+ days left/); await shot(p, "animal", false);
   await H.go(p, `/l/${lid}/groups`); await H.settle(p, 600); await shot(p, "groups");
-  assert.deepEqual(await counts(".grp-card.kind-finisher"), ["1", "1", "1"]);
-  const over = await p.evaluate(() => [...document.querySelectorAll(".fig, .tl-box, .grp-band")].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent)); assert.deepEqual(over, []);
+  assert.equal(await p.locator(".screen:last-child .tl-box").count(), 0); // the list only says the one thing that needs attention
+  assert.equal(await p.locator(".grp-row.kind-finisher .grp-flag").count(), 1); assert.equal((await p.locator(".grp-row.kind-finisher .grp-flag").textContent()).trim(), "2 over BCRS age"); // one over BCRS, one over both limits
+  assert.equal((await p.locator(".grp-row.kind-finisher .grp-n").textContent()).trim().split(" ")[0], "6");
+  await p.locator(".grp-row.kind-finisher").click(); await H.settle(p, 600); assert.match(p.url(), new RegExp(`/groups/${ids.g}$`)); await shot(p, "group");
+  assert.deepEqual(await counts(".tl-strip"), ["1", "1", "1"]); assert.match(await text(p), /1 more is over both age limits/);
+  const order = await p.locator(".screen:last-child .group-label").allTextContents(); assert.deepEqual(order.map((x) => x.trim()).filter((x) => x !== "Money a day"), ["BCRS age", "Feed a day", "Cattle"]);
+  const over = await p.evaluate(() => [...document.querySelectorAll(".grp-table, .tl-box, .grp-band, .grp-acts .btn")].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent)); assert.deepEqual(over, []);
   await p.setViewportSize({ width: 360, height: 780 }); await H.settle(p, 300); await shot(p, "groups-360");
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await p.emulateMedia({ colorScheme: "dark" }); await H.settle(p, 300); await shot(p, "groups-dark"); await p.emulateMedia({ colorScheme: "light" });
-  await p.locator(".grp-card.kind-finisher .tl-amber").click(); await H.settle(p, 600);
+  await p.locator(".screen:last-child .tl-amber").click(); await H.settle(p, 600);
   assert.equal(await p.locator(".animal-row").count(), 1); assert.match(await p.locator(".animal-row").textContent(), /BCRS · \d+ weeks left/); await shot(p, "herd");
   await p.locator('[data-clear="light"]').click(); await H.settle(p, 300); assert.equal(await p.locator(".animal-row").count(), 6);
   await p.locator("[data-filter]").click(); await H.settle(p, 400); await p.locator('.sheet [data-light="green"]').click(); await H.settle(p, 300);

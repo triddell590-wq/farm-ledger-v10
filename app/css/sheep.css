@@ -80,7 +80,6 @@
 .calc{background:var(--surface);border-radius:var(--r-md);padding:12px 16px;margin-top:12px;font-size:17px;line-height:24px}
 .calc b{font-size:19px}
 .calc .hint{margin:4px 0 0}
-.wd-line{margin:12px 4px;font-weight:600}
 /* buckets (draft) */
 .buckets{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
 .buckets div{background:var(--surface);border-radius:var(--r-md);padding:12px;text-align:center}

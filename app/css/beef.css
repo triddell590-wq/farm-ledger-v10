@@ -59,12 +59,15 @@ body:has(.select-bar) .fab{display:none}
 .ease-chips .chip{min-width:56px;justify-content:center}
 .calf-group{margin-top:16px}
 .calf-group .group-label{display:flex;justify-content:space-between;align-items:center}
-.dose-table{width:100%;border-collapse:collapse;font-size:15px}
-.dose-table td,.dose-table th{padding:8px 6px;border-bottom:1px solid var(--hair);text-align:left}
-.dose-table [data-dose] b{font-size:19px;white-space:nowrap}
-.dose-total{display:flex;justify-content:space-between;gap:12px;margin:12px 6px 0;font-size:17px}
-.dose-table input{width:84px;font:inherit;padding:6px 8px;border-radius:8px;border:1px solid var(--hair);background:var(--surface-2);color:var(--ink)}
-.wd-line{margin:12px 4px}
+.dose-card{margin-top:10px;padding:4px 10px}
+.dose-table{width:100%;border-collapse:collapse;font-size:16px}
+.dose-table td,.dose-table th{padding:6px;border-bottom:1px solid var(--hair);text-align:left}
+.dose-table th{font-size:14px;color:var(--ink-2);font-weight:600}
+.dose-table th:last-child,.dose-table td:last-child{text-align:right}
+.dose-table [data-dose] b{font-size:18px;white-space:nowrap}
+.dose-table .wsrc{display:block;font-size:12px;line-height:15px;color:var(--ink-2)}
+.dose-total{display:flex;justify-content:space-between;gap:12px;margin:8px 6px;font-size:16px}
+.dose-table input{width:84px;min-height:40px;font:inherit;padding:4px 8px;border-radius:8px;border:1px solid var(--hair);background:var(--surface-2);color:var(--ink)}
 /* weigh session (crush mode) */
 .weigh{display:flex;flex-direction:column;gap:12px}
 .weigh .wv{font-size:56px;line-height:64px;font-weight:800;text-align:center;letter-spacing:-.03em;background:var(--surface);border-radius:var(--r-lg);padding:12px;font-variant-numeric:tabular-nums}
@@ -159,46 +162,39 @@ body:has(.select-bar) .fab{display:none}
 .finish-row .book-in{grid-column:1 / -1;grid-row:2;justify-self:start;flex-basis:100%;text-align:left;padding:4px 0 0 0;min-height:40px;color:var(--grass-deep);font-weight:700}
 .load-card{margin:0 0 12px}
 
-/* Herd → Groups (Tom, 5 Nov; colour and clearer figures 25 Dec): band in the colour of the kind of
-   cattle, BCRS lights, then the figures as tinted boxes. Green, amber and red mean the lights only. */
-.grp-feedsum{display:block;color:var(--ink);text-decoration:none;margin-top:4px;padding-bottom:0}
-.grp-sum-h{display:block;font-size:17px;font-weight:800;margin-bottom:10px}
-.grp-fs-open{display:flex;align-items:center;justify-content:space-between;min-height:48px;color:var(--grass);font-weight:600}
-.grp-list{margin-top:16px;display:flex;flex-direction:column;gap:16px}
-.grp-card{--kind:var(--kind-none);padding:0;overflow:hidden}
+/* Herd → Groups (Tom, 26 Dec): a simple list, then a page for each group. The colour is the kind of cattle. */
+.beef-page .grp-list{margin-top:14px;display:flex;flex-direction:column;gap:10px}
+.kind-none{--kind:var(--kind-none)}
 .kind-cow{--kind:var(--kind-cow)} .kind-bull{--kind:var(--kind-bull)} .kind-heifer{--kind:var(--kind-heifer)} .kind-calf{--kind:var(--kind-calf)}
 .kind-weanling{--kind:var(--kind-weanling)} .kind-store{--kind:var(--kind-store)} .kind-finisher{--kind:var(--kind-finisher)}
-.grp-band{display:flex;align-items:center;gap:4px;background:var(--kind);color:var(--on-kind);padding:0 6px 0 16px;min-height:72px}
-.grp-name{flex:1;min-width:0;display:flex;align-items:center;gap:12px;color:inherit;text-decoration:none;padding:10px 0;min-height:52px}
+.beef-page .grp-row{margin:0}
+.grp-row{display:flex;align-items:center;gap:14px;padding:14px 12px;color:var(--ink);text-decoration:none}
+.grp-bar{flex:none;align-self:stretch;width:8px;border-radius:4px;background:var(--kind)}
+.grp-main{flex:1;min-width:0}
+.grp-name{display:block;font-size:19px;line-height:24px;font-weight:700;overflow-wrap:anywhere}
+.grp-sub{display:block;font-size:15px;line-height:20px;color:var(--ink-2)}
+.grp-flag{display:inline-block;margin-top:6px;padding:3px 10px;border-radius:8px;font-size:14px;line-height:20px;font-weight:600;background:var(--surface-2);color:var(--ink-2)}
+.grp-flag.late{background:var(--late-soft);color:var(--late-ink)} .grp-flag.due{background:var(--due-soft);color:var(--due-ink)} .grp-flag.green{background:var(--tl-green);color:var(--tl-on)}
+.grp-n{flex:none;font-size:32px;line-height:36px;font-weight:800;letter-spacing:-.02em}
+.grp-row .chev{flex:none;color:var(--ink-3)}
+a.grp-feedsum:not(.pad){display:flex;align-items:center;gap:8px;min-height:56px;padding:8px 12px 8px 16px;margin-top:10px;color:var(--ink);text-decoration:none;font-size:16px}
+a.grp-feedsum:not(.pad) b{margin-left:auto;text-align:right} a.grp-feedsum:not(.pad) svg{flex:none;color:var(--ink-3)}
+.grp-band{display:flex;align-items:center;gap:12px;background:var(--kind);color:var(--on-kind);border-radius:var(--r-lg);padding:14px 16px;margin-top:4px}
 .grp-t{flex:1;min-width:0}
-.grp-t b{display:block;font-size:20px;line-height:25px;font-weight:800;overflow-wrap:anywhere}
-.grp-t span{display:block;font-size:15px;line-height:20px;font-weight:500}
-.grp-n{flex:none;text-align:center;line-height:1}
-.grp-n b{display:block;font-size:34px;line-height:34px;font-weight:800;letter-spacing:-.02em}
-.grp-n span{font-size:13px;font-weight:600}
-.grp-band .icon-btn{color:inherit;background:none;flex:none}
-.grp-over{display:flex;align-items:center;gap:8px;padding:10px 16px;background:var(--late-soft);color:var(--late-ink);font-weight:700}
+.grp-t h1{margin:0;font-size:24px;line-height:29px;font-weight:800;overflow-wrap:anywhere}
+.grp-t > span{display:block;font-size:15px;line-height:20px;margin-top:2px}
+.grp-head{flex:none;text-align:center} .grp-head b{display:block;font-size:36px;line-height:38px;font-weight:800;letter-spacing:-.02em} .grp-head span{font-size:14px;font-weight:600}
+.grp-over{display:flex;align-items:center;gap:8px;padding:10px 16px;margin-top:10px;border-radius:var(--r-md);background:var(--late-soft);color:var(--late-ink);font-weight:700}
 .grp-over svg{width:20px;height:20px;flex:none}
-.grp-lights{padding:12px 12px 0}
-.grp-cap{display:block;font-size:14px;font-weight:700;color:var(--ink-2);margin:0 4px 6px}
-.grp-card .grp-feed{display:block;width:100%;text-align:left;background:none;border:0;font:inherit;color:var(--ink);padding:12px 12px 0}
-.grp-card .grp-feed[disabled]{cursor:default;opacity:1;padding-bottom:12px}
-.grp-change{display:flex;align-items:center;justify-content:space-between;min-height:46px;padding:0 4px;color:var(--grass);font-weight:600;font-size:15px}
-.grp-change svg,.grp-fs-open svg{width:20px;height:20px;flex:none}
-.grp-nofeed{display:block;background:var(--surface-2);border-radius:var(--r-md);padding:12px 14px}
-.grp-nofeed b,.grp-nofeed span{display:block}
-.grp-nofeed span{color:var(--ink-2);font-size:15px;line-height:20px}
-.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.fig{display:flex;flex-direction:column;border-radius:var(--r-md);padding:10px 12px;min-width:0;background:var(--surface-2);color:var(--ink)}
-.fig:last-child:nth-child(odd){grid-column:1/-1}
-.fig-l{font-size:14px;line-height:18px;font-weight:700;overflow-wrap:anywhere}
-.fig-v{font-size:21px;line-height:27px;font-weight:800;letter-spacing:-.01em;color:var(--ink)}
-.fig-s{font-size:14px;line-height:18px;color:var(--ink)}
-.fig-meal{background:var(--beef-soft)} .fig-meal .fig-l{color:var(--beef-ink)}
-.fig-silage{background:var(--dairy-soft)} .fig-silage .fig-l{color:var(--dairy-ink)}
-.fig-cost{background:var(--info-soft)} .fig-cost .fig-l{color:var(--info-ink)}
-.fig-good{background:var(--ok-soft)} .fig-good .fig-l,.fig-good .fig-v{color:var(--ok-ink)}
-.fig-bad{background:var(--late-soft)} .fig-bad .fig-l,.fig-bad .fig-v{color:var(--late-ink)}
+.grp-table{padding:4px 16px}
+.grp-table table{width:100%;border-collapse:collapse;font-size:17px;line-height:22px}
+.grp-table th,.grp-table td{padding:11px 0 11px 12px;text-align:right;font-weight:400;white-space:nowrap}
+.grp-table th:first-child{padding-left:0;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.grp-table thead th{padding-top:8px;padding-bottom:2px;font-size:14px;line-height:18px;color:var(--ink-2)}
+.grp-table tbody tr + tr > *{border-top:1px solid var(--hair)}
+.grp-table td b{font-weight:800}
+.grp-since{color:var(--ink-2);font-size:15px;margin-left:6px}
+.grp-acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:16px 0 8px}
 /* BCRS traffic lights (Tom, 25 Dec) */
 .tl-green{--tl:var(--tl-green);--tl-ink:var(--tl-on)} .tl-amber{--tl:var(--tl-amber);--tl-ink:var(--tl-on-amber)}
 .tl-red{--tl:var(--tl-red);--tl-ink:var(--tl-on)} .tl-over{--tl:var(--tl-over);--tl-ink:var(--tl-on)}
@@ -214,7 +210,7 @@ body:has(.select-bar) .fab{display:none}
 .tl-strip.small .tl-box{min-height:58px;padding:6px 4px}
 .tl-strip.small .tl-box b{font-size:22px;line-height:24px}
 .tl-strip.small .tl-box span{font-size:13px;line-height:16px}
-.view-pills + .tl-strip,.view-pills + .grp-feedsum{margin-top:12px}
+.view-pills + .tl-strip{margin-top:12px}
 .tl-key{margin:8px 4px 0}
 .tl-sec{margin-top:18px}
 .tl-sec .list{border-left:6px solid var(--tl,transparent)}

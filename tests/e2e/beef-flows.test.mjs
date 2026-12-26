@@ -64,9 +64,9 @@ test("record a calving: Save says what's missing, check digit guarded, calf land
 
 test("group treatment writes one DAERA line per animal and puts them in withdrawal; BTV-3 is a reason", async () => {
   await quick("Treatment");
-  assert.ok(await sheet().locator("[data-chips=reason] .chip", { hasText: "BTV-3 vaccine" }).count() === 1);
+  assert.ok(await sheet().locator("[name=reason] option", { hasText: "BTV-3 vaccine" }).count() === 1);
   await pick("Cattle", ["0182", "0183"]);
-  await sheet().locator("[data-chips=reason] .chip", { hasText: "Pneumonia" }).click();
+  await sheet().locator("[name=reason]").selectOption("Pneumonia");
   await sheet().locator("[name=product]").selectOption({ label: "Draxxin 100 mg/ml" }); await H.settle(p, 300);
   await sheet().locator("[data-seg=mode] [data-value=fixed]").click();
   await sheet().locator("[name=dose]").fill("12");

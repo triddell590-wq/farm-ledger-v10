@@ -129,14 +129,16 @@ test("beef: a new empty ledger shows no inspection %; Money takes supplier and V
   await p.ctx.close();
 });
 
-test("dairy: mastitis defaults to the usual tube, products grouped, a vaccine warns; details folded; robot says Withhold list", { timeout: 120000 }, async () => {
+test("dairy: nothing is chosen for you, the usual mastitis tube is first, products grouped, a vaccine warns; details folded; robot says Withhold list", { timeout: 120000 }, async () => {
   const p = await H.phone(env);
   await H.signUp(p, { email: "w2a-dairy@x.test" }); await H.onboard(p, { types: ["dairy"] });
   const lid = await seedDairy(p);
   await H.go(p, `/l/${lid}/milking`);
   await p.evaluate(async (lid) => { const q = await import("./js/sectors/dairy/quick-add.js"); q.runFlow("treat", window.__fl.session.ledgers.find((l) => l.id === lid)); }, lid); await H.settle(p, 800);
   const sh = sheetOf(p);
-  assert.ok((await sh.locator("select[name=productId]").evaluate((s) => s.options[s.selectedIndex].value)) !== "", "a product is chosen for mastitis");
+  assert.ok((await sh.locator("select[name=productId]").evaluate((s) => s.options[s.selectedIndex].value)) === "", "no medicine is chosen until the person chooses");
+  assert.equal(await sh.locator("select[name=reason]").inputValue(), ""); assert.equal(await sh.locator("optgroup").first().getAttribute("label"), "Used most for mastitis");
+  await sh.locator("select[name=reason]").selectOption("Mastitis");
   assert.ok((await sh.locator("optgroup").count()) >= 3);
   assert.equal(await sh.locator("[data-details]").evaluate((d) => d.open), false, "batch, given by, date and time are folded");
   const v = await sh.locator("select[name=productId] option", { hasText: "Bultavo" }).first().getAttribute("value");

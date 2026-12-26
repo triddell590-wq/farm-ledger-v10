@@ -23,7 +23,7 @@ test("each animal is dosed to its own weight, for wormers too; it follows every 
   const { p, lid, errors } = await farm(["beef"], seedBeef);
   const cows = (await recs(p, lid, "animals")).filter((a) => a.sex === "Cow" && !a.offDate).slice(0, 3).map((a) => a.id);
   await H.go(p, `/l/${lid}/herd`); await H.settle(p, 500); await treat(p, lid, cows); await H.settle(p, 500); const s = p.locator(".sheet"); const dose = (i) => s.locator(`[data-dose="${cows[i]}"]`).textContent(); const w = (i) => s.locator(`[data-w="${cows[i]}"]`);
-  await s.locator("[data-chips=reason] .chip", { hasText: "Worm/fluke" }).click();
+  await s.locator("[name=reason]").selectOption("Worm/fluke");
   await s.locator("[name=product]").selectOption({ label: "Draxxin 100 mg/ml" }); await H.settle(p, 300); // 2.5 ml per 100 kg
   await w(0).fill("600"); assert.equal(await dose(0), "15 ml"); assert.equal(await dose(1), "Add weight"); assert.equal(await dose(2), "Add weight");
   await w(1).fill("500"); assert.equal(await dose(1), "12.5 ml"); assert.equal(await dose(0), "15 ml");
@@ -32,7 +32,7 @@ test("each animal is dosed to its own weight, for wormers too; it follows every 
   assert.match(await s.locator("[data-total]").textContent(), /25\.5 ml for 3 cattle/);
   assert.equal(await p.evaluate(() => document.activeElement?.dataset?.w != null), true, "typing isn't interrupted");
   await s.locator("[data-table]").scrollIntoViewIfNeeded(); await shot(p, "doses");
-  await s.locator("[data-check=heaviest]").click(); await H.settle(p, 200); assert.match(await dose(1), /^15 ml ?at 600 kg/);
+  await s.locator("[data-details] summary").click(); await s.locator("[data-check=heaviest]").click(); await H.settle(p, 200); assert.match(await dose(1), /^15 ml ?at 600 kg/);
   await s.locator("[data-check=heaviest]").click(); await H.settle(p, 200); assert.equal(await dose(1), "7.5 ml");
   // another product: the last one's rate and withdrawal don't stay on it
   await s.locator("[name=product]").selectOption({ label: "Ivomec Super" }); await H.settle(p, 200); assert.equal(await dose(1), "6 ml"); assert.equal(await s.locator("[name=wdMeat]").inputValue(), "66");
@@ -99,7 +99,7 @@ test("one medicine, a different dose and withdrawal for cattle, sheep and pigs",
   await H.go(p, `/l/${ls.beef}/herd`); await p.evaluate(async (id) => { const { session } = await import("./js/services/session.js"); (await import("./js/sectors/beef/flows/treatment.js")).default(await (await import("./js/sectors/beef/data.js")).loadBeef(session.ledger(id))); }, ls.beef); await H.settle(p, 500);
   await s.locator("[name=product]").selectOption({ label: "Ivomec" }); await H.settle(p, 200); assert.deepEqual([await s.locator("[name=rate]").inputValue(), await s.locator("[name=wdMeat]").inputValue()], ["2", "49"]); await shut();
   // pigs: not set up, so nothing is borrowed: the withdrawal is asked for
-  await H.go(p, `/l/${ls.pigs}/sows`); await open("pigs", "treat.js", "default"); await H.settle(p, 500); await s.locator("[data-chips=product] .chip", { hasText: "Ivomec" }).click(); await H.settle(p, 200);
-  assert.equal(await s.locator("[name=dose]").inputValue(), ""); assert.equal(await s.locator("[data-wdnew]").isVisible(), true);
+  await H.go(p, `/l/${ls.pigs}/sows`); await open("pigs", "treat.js", "default"); await H.settle(p, 500); await s.locator("[name=product]").selectOption({ label: "Ivomec" }); await H.settle(p, 200);
+  assert.equal(await s.locator("[name=dose]").inputValue(), ""); assert.equal(await s.locator("[name=wdNew]").inputValue(), ""); assert.equal(await s.locator("[data-notset]").isVisible(), true);
   assert.deepEqual(errors, []); await p.context().close();
 });

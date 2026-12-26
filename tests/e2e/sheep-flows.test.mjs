@@ -66,7 +66,9 @@ test("treat a mob: dose from the store sets the withdrawal and one medicine line
   await flow("treat");
   await pickMob("Ewe lambs");
   const opt = await sheet().locator("[name=productId] option", { hasText: "Zolvix" }).getAttribute("value");
-  await sheet().locator("[name=productId]").selectOption(opt); await H.settle(p, 300);
+  assert.equal(await sheet().locator("[name=rateMl]").inputValue(), "", "no rate made up"); await sheet().locator("[name=productId]").selectOption(opt); await H.settle(p, 300);
+  assert.match(await foot().textContent(), /Choose a reason/); await sheet().locator("[name=reason]").selectOption("Worms");
+  if (!(await sheet().locator("[name=rateMl]").inputValue())) { await sheet().locator("[name=rateMl]").fill("1"); await sheet().locator("[name=perKg]").fill("10"); }
   await sheet().locator("[name=heaviest]").fill("45"); await H.settle(p, 300);
   if (await sheet().locator("[name=wd]").inputValue() === "") await sheet().locator("[name=wd]").fill("7");
   await H.settle(p, 300);
