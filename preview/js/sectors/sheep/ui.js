@@ -69,6 +69,15 @@ export function bigStepper({ value = 0, min = 0, max = 99999, jumps = [5, 10], l
   node.addEventListener("click", (e) => { const b = e.target.closest("[data-d]"); if (!b) return; vibrate(8); set(v + +b.dataset.d); });
   return { node, value: () => v, set, onChange(cb) { subs.add(cb); } };
 }
+/** The same count as one row in a form: type it, or tap − and +. Same handle as bigStepper. */
+export function countRow({ value = 0, min = 0, max = 99999, label = "How many" } = {}) {
+  let v = value; const subs = new Set();
+  const node = el(html`<div class="field stepper-field count-row"><span class="label">${label}</span><span class="spacer"></span><div class="stepper"><button type="button" class="step-btn" data-d="-1" aria-label="One fewer">−</button><input inputmode="numeric" data-count value="${v || ""}" placeholder="0" aria-label="${label}"><button type="button" class="step-btn" data-d="1" aria-label="One more">+</button></div></div>`);
+  const inp = node.querySelector("input"); const put = (n, show = true) => { v = Math.max(min, Math.min(max, Math.round(+n) || 0)); if (show || String(v) !== inp.value.trim()) inp.value = v || (show ? "" : inp.value.trim() && "0"); subs.forEach((cb) => cb(v)); };
+  inp.addEventListener("input", () => put(inp.value.replace(/\D/g, ""), false));
+  node.addEventListener("click", (e) => { const b = e.target.closest("[data-d]"); if (!b) return; vibrate(8); put(v + +b.dataset.d); });
+  return { node, value: () => v, set: (n) => put(n), onChange(cb) { subs.add(cb); } };
+}
 /**
  * Entry sheet with an honest Save button. missing(values) -> reason|null; save(values, sheet).
  */

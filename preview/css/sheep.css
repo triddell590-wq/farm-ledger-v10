@@ -90,6 +90,8 @@
 .keypad button{height:60px;border-radius:var(--r-md);background:var(--surface);font-size:26px;font-weight:700;color:var(--ink)}
 .keypad button.next{background:var(--grass);color:var(--on-grass);font-size:19px}
 .weigh-v{font-size:52px;line-height:60px;font-weight:800;text-align:center;background:var(--surface);border-radius:var(--r-lg);padding:8px;font-variant-numeric:tabular-nums}
+.lamb-weigh .buckets{margin:10px 0 6px} .lamb-weigh .buckets div{padding:6px} .lamb-weigh .buckets b{font-size:24px;line-height:28px}
+.lamb-weigh .weigh-v{font-size:40px;line-height:44px;padding:4px} .lamb-weigh .keypad{margin-top:8px !important} .lamb-weigh .keypad button{height:52px}
 .weigh-v small{font-size:22px;font-weight:600;color:var(--ink-2);margin-left:6px}
 /* pens board */
 .pens{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}

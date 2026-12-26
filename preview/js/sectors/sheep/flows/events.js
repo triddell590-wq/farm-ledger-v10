@@ -8,7 +8,8 @@ import { icon } from "../../../ui/icons.js";
 import { toast } from "../../../ui/toast.js";
 import { textField, chipGroup, checkRow, selectField, segmented } from "../../../ui/form.js";
 import { todayStr, daysBetween } from "../../../core/dates.js";
-import { entrySheet, mobPickRow, chipsField, opt, bigStepper, short, num } from "../ui.js";
+import { pair, moreDetails, autoMore, givenDay, chooseField } from "../../../ui/med-form.js";
+import { entrySheet, mobPickRow, chipsField, opt, countRow, short, num } from "../ui.js";
 import { DEATH_CAUSES, LAMB_AGES } from "../model/lambing.js";
 import { CULL_REASONS } from "../model/selling.js";
 import { activeMobs } from "../model/mobs.js";
@@ -30,30 +31,32 @@ export function fieldMoveSheet(snap, { mob = null } = {}) {
 
 export function deathSheet(snap, { mob = null, sheep = null } = {}) {
   const causes = ["Twin lamb", "Prolapse", "Mastitis", "Pneumonia", "Fluke", "Clostridial", "Misadventure", "Unknown", "Other"];
-  const body = el(html`<form novalidate><div class="form-group" data-mob></div>
-    <div class="form-group">${textField({ name: "number", label: "How many", inputmode: "numeric", value: "1" })}${textField({ name: "tag", label: "Tag", optional: true, value: sheep?.tag || "" })}${textField({ name: "date", label: "Date", type: "date", value: todayStr() })}</div>
-    ${chipsField("Cause", chipGroup("cause", opt(causes), [], { multi: false }))}
-    ${checkRow("found", "Found dead at inspection")}
-    ${chipsField("Age", chipGroup("age", [{ value: "under", label: "Under 18 months" }, { value: "over", label: "Over 18 months" }], [], { multi: false }))}
+  const body = el(html`<form novalidate class="med-form"><div class="form-group" data-mob>
+      ${pair(textField({ name: "number", label: "How many", inputmode: "numeric", value: "1" }), textField({ name: "tag", label: "Tag", placeholder: "optional", value: sheep?.tag || "" }))}
+      ${chooseField("age", "Age", [["under", "Under 18 months"], ["over", "Over 18 months"]])}${chooseField("cause", "Cause", causes)}
+      ${checkRow("found", "Found dead at inspection")}</div>
     <p class="hint">Over 18 months = 2 or more permanent incisors.</p>
     <div data-tse></div>
-    <div class="form-group">${selectField({ name: "disposal", label: "Disposal", value: "Knackery", options: opt(["Knackery", "Fallen stock scheme collection", "Hunt kennels", "Other approved"]) })}${textField({ name: "docket", label: "Docket number", optional: true })}</div></form>`);
-  const mp = mobPickRow(snap, { mob }); body.querySelector("[data-mob]").append(mp.node);
+    <div class="form-group">${selectField({ name: "disposal", label: "Disposal", value: "Knackery", options: opt(["Knackery", "Fallen stock scheme collection", "Hunt kennels", "Other approved"]) })}</div>
+    ${moreDetails(html`${textField({ name: "date", label: "Date", type: "date", value: todayStr() })}${textField({ name: "docket", label: "Docket number", optional: true })}`)}</form>`);
+  const mp = mobPickRow(snap, { mob }); body.querySelector("[data-mob]").prepend(mp.node);
   const strip = photoStrip({ lid: snap.lid, role: snap.role, parent: { coll: "deaths", label: "Death" }, title: "Photos", hint: "Docket, carcass, tag" });
-  body.appendChild(strip.node);
+  body.querySelector(".more-in").append(strip.node);
   const { form } = entrySheet({ title: "Death", body, label: "Save death", missing: (v) => (!mp.mob() ? "Choose the mob to save" : !v.age ? "Choose the age" : !(+v.number > 0) ? "Add how many" : null),
     checks: (v) => [...checkDate(v.date, snap.today, { what: "The date of death" }), ...(mp.mob() ? checkCapacity(v.number, countsAt(snap.data, v.date || snap.today).get(mp.mob().id), { what: "sheep", where: mp.mob().name }) : [])],
-    save: (v, sh) => { const deathId = A.death(snap.lid, { date: v.date, mobId: mp.mob().id, mobName: mp.mob().name, number: +v.number, tag: v.tag, sheepId: sheep?.id, cause: v.cause, found: v.found, over18m: v.age === "over", tagged: true, disposal: v.disposal, docket: v.docket }); strip.commit(deathId, `Death · ${mp.mob().name}${v.tag ? " · " + v.tag : ""}`); if (sheep) A.updateSheep(snap.lid, sheep, { status: "died", offDate: v.date }); sh.close(true, { force: true }); toast(v.age === "over" ? "Death saved. Phone the TSE sampling site within 24 hours." : "Death saved"); } });
+    save: (v, sh) => { const deathId = A.death(snap.lid, { date: v.date, mobId: mp.mob().id, mobName: mp.mob().name, number: +v.number, tag: v.tag, sheepId: sheep?.id, cause: v.cause || null, found: v.found, over18m: v.age === "over", tagged: true, disposal: v.disposal, docket: v.docket }); strip.commit(deathId, `Death · ${mp.mob().name}${v.tag ? " · " + v.tag : ""}`); if (sheep) A.updateSheep(snap.lid, sheep, { status: "died", offDate: v.date }); sh.close(true, { force: true }); toast(v.age === "over" ? "Death saved. Phone the TSE sampling site within 24 hours." : "Death saved"); } });
+  autoMore(body, form, (v) => [givenDay(v.date, snap.today), v.docket ? `docket ${v.docket}` : "docket", "photos"]);
   form.onChange(() => { body.querySelector("[data-tse]").innerHTML = form.values().age === "over" ? `<div class="field-error" role="alert">${icon("alert")}<span>Phone the TSE sampling site within 24 hours.</span></div>` : ""; });
 }
 
 export function deadLambSheet(snap) {
-  const body = el(html`<form novalidate>
-    ${chipsField("Cause", chipGroup("cause", opt(DEATH_CAUSES), [], { multi: false }))}
-    ${chipsField("Age", chipGroup("age", Object.entries(LAMB_AGES).map(([value, label]) => ({ value, label })), "<48h", { multi: false }))}
-    <div class="form-group">${textField({ name: "number", label: "How many", inputmode: "numeric", value: "1" })}${textField({ name: "date", label: "Date", type: "date", value: todayStr() })}${textField({ name: "tag", label: "Tag (if tagged)", optional: true })}</div>
-    <div class="form-group" data-mob></div></form>`);
-  const mp = mobPickRow(snap, { label: "Mob (if tagged)" }); body.querySelector("[data-mob]").append(mp.node);
+  const body = el(html`<form novalidate class="med-form"><div class="form-group">
+      ${chooseField("cause", "Cause", DEATH_CAUSES)}
+      ${selectField({ name: "age", label: "Age", value: "<48h", options: Object.entries(LAMB_AGES).map(([value, label]) => ({ value, label })) })}
+      ${pair(textField({ name: "number", label: "How many", inputmode: "numeric", value: "1" }), textField({ name: "date", label: "Date", type: "date", value: todayStr() }))}</div>
+    <p class="form-label">If it was tagged</p>
+    <div class="form-group" data-mob>${textField({ name: "tag", label: "Tag", optional: true })}</div></form>`);
+  const mp = mobPickRow(snap, { label: "Mob" }); body.querySelector("[data-mob]").append(mp.node);
   entrySheet({ title: "Dead lamb", body, label: "Save dead lamb", missing: (v) => (!v.cause ? "Choose the cause" : null),
     save: (v, sh) => { const tagged = !!v.tag && !!mp.mob(); A.death(snap.lid, { date: v.date, lamb: true, ageBand: v.age, cause: v.cause, number: +v.number || 1, tag: v.tag, tagged, mobId: tagged ? mp.mob().id : undefined, mobName: tagged ? mp.mob().name : undefined }); sh.close(true, { force: true }); toast("Dead lamb saved"); } });
 }
@@ -72,9 +75,9 @@ export function ramsSheet(snap) {
 }
 
 export function weanSheet(snap, { mob = null } = {}) {
-  const body = el(html`<form novalidate><div class="form-group" data-mob></div><p class="form-label">Lambs weaned</p><div data-st></div><div class="form-group">${textField({ name: "date", label: "Date", type: "date", value: todayStr() })}</div></form>`);
-  const st = bigStepper({ label: "Lambs weaned", jumps: [10, 50] });
-  const mp = mobPickRow(snap, { mob, label: "Lamb mob", onChange: (m) => st.set(snap.counts.get(m.id) || 0) }); body.querySelector("[data-mob]").append(mp.node); body.querySelector("[data-st]").append(st.node);
+  const body = el(html`<form novalidate class="med-form"><div class="form-group" data-mob>${textField({ name: "date", label: "Date", type: "date", value: todayStr() })}</div></form>`);
+  const st = countRow({ label: "Lambs weaned" });
+  const mp = mobPickRow(snap, { mob, label: "Lamb mob", onChange: (m) => st.set(snap.counts.get(m.id) || 0) }); body.querySelector("[data-mob]").prepend(mp.node, st.node);
   const { refresh } = entrySheet({ title: "Weaning count", body, label: "Save weaning count", missing: () => (!mp.mob() ? "Choose the lamb mob" : !st.value() ? "Count the lambs" : null),
     save: (v, sh) => { A.wean(snap.lid, mp.mob(), st.value(), v.date); sh.close(true, { force: true }); toast(`${st.value()} lambs weaned`); } });
   st.onChange(refresh);

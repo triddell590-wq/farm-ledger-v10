@@ -2,6 +2,7 @@
 import { html } from "../../../core/html.js";
 import { el } from "../../../ui/dom.js";
 import { textField, selectField, checkRow } from "../../../ui/form.js";
+import { pair, moreDetails, autoMore, rowChips } from "../../../ui/med-form.js";
 import { toast } from "../../../ui/toast.js";
 import { todayStr, daysBetween, addDays } from "../../../core/dates.js";
 import { regionRule } from "../../../content/region-rules.js";
@@ -17,27 +18,33 @@ import { rulesFor } from "../model/duties.js";
 const breeds = DAERA_BREEDS.map(([c, n]) => ({ value: c, label: n }));
 
 function cowForm(a = {}) {
-  return el(html`<form novalidate><div class="form-group">${textField({ name: "cowNo", label: "Cow number", value: a.cowNo ?? "", inputmode: "numeric", placeholder: "214" })}${textField({ name: "name", label: "Name", value: a.name || "", optional: true })}
-    ${textField({ name: "tag", label: "Ear tag", value: a.tag || "", placeholder: "UK9 223344 0214 1" })}<div class="field"><label>Born</label><input type="date" name="dob" value="${a.dob || ""}"></div>
-    ${selectField({ name: "breed", label: "Breed", value: a.breed || "HOL", options: breeds })}${chipsField("sex", "Sex", ["Female", "Bull", "Steer"], a.sex && /bull/i.test(a.sex) ? "Bull" : a.sex && /steer/i.test(a.sex) ? "Steer" : "Female")}</div>
-    <p class="form-label">Milking history (cows you already have)</p>
-    <div class="form-group">${textField({ name: "lactationBase", label: "Lactations before this app", value: a.lactationBase ?? "", inputmode: "numeric", optional: true })}<div class="field"><label>Last calved</label><input type="date" name="calvedDateBase" value="${a.calvedDateBase || ""}"></div>
-      ${textField({ name: "marks", label: "Freeze brand / collar no.", value: a.marks || "", optional: true })}</div>
-    <div class="form-group">${chipsField("sirePlan", "Sire plan", ["Sexed dairy", "Conventional dairy", "Beef sire"], a.sirePlan || null)}${checkRow("doNotBreed", "Do not breed", !!a.doNotBreed)}${checkRow("cull", "On the cull list", !!a.cull?.on)}${textField({ name: "cullReason", label: "Cull reason", value: a.cull?.reason || "", optional: true })}</div></form>`);
+  return el(html`<form novalidate class="med-form"><div class="form-group">${pair(textField({ name: "cowNo", label: "Cow number", value: a.cowNo ?? "", inputmode: "numeric", placeholder: "214" }), textField({ name: "name", label: "Name", value: a.name || "", placeholder: "optional" }))}
+    ${textField({ name: "tag", label: "Ear tag", value: a.tag || "", placeholder: "UK9 223344 0214 1" })}
+    ${pair(textField({ name: "dob", label: "Born", type: "date", value: a.dob || "" }), selectField({ name: "breed", label: "Breed", value: a.breed || "HOL", options: breeds }))}
+    ${rowChips("sex", "Sex", ["Female", "Bull", "Steer"], a.sex && /bull/i.test(a.sex) ? "Bull" : a.sex && /steer/i.test(a.sex) ? "Steer" : "Female")}</div>
+    <p class="form-label">If she calved before you used this app</p>
+    <div class="form-group">${pair(textField({ name: "lactationBase", label: "Lactations so far", value: a.lactationBase ?? "", inputmode: "numeric", placeholder: "before this app" }), textField({ name: "calvedDateBase", label: "Last calved", type: "date", value: a.calvedDateBase || "" }))}</div>
+    ${moreDetails(html`${textField({ name: "marks", label: "Freeze brand or collar", value: a.marks || "", optional: true })}
+      ${selectField({ name: "sirePlan", label: "Sire plan", value: a.sirePlan || "", options: [{ value: "", label: "Not set" }, ...["Sexed dairy", "Conventional dairy", "Beef sire"].map((x) => ({ value: x, label: x }))] })}
+      ${checkRow("doNotBreed", "Do not breed", !!a.doNotBreed)}${checkRow("cull", "On the cull list", !!a.cull?.on)}${textField({ name: "cullReason", label: "Cull reason", value: a.cull?.reason || "", optional: true })}`)}</form>`);
 }
-const fromForm = (v) => ({ cowNo: v.cowNo, name: v.name, tag: parseTag(v.tag)?.formatted || v.tag, dob: v.dob, breed: v.breed, sex: v.sex, lactationBase: v.lactationBase === "" ? null : +v.lactationBase, calvedDateBase: v.calvedDateBase || null, marks: v.marks, sirePlan: v.sirePlan, doNotBreed: v.doNotBreed, cull: v.cull ? { on: true, reason: v.cullReason || "" } : null });
+const fromForm = (v) => ({ cowNo: v.cowNo, name: v.name, tag: parseTag(v.tag)?.formatted || v.tag, dob: v.dob, breed: v.breed, sex: v.sex, lactationBase: v.lactationBase === "" ? null : +v.lactationBase, calvedDateBase: v.calvedDateBase || null, marks: v.marks, sirePlan: v.sirePlan || null, doNotBreed: v.doNotBreed, cull: v.cull ? { on: true, reason: v.cullReason || "" } : null });
 const checkTag = (v) => (v.tag && parseTag(v.tag) && !parseTag(v.tag).valid ? `Check digit should be ${parseTag(v.tag).expected}` : null);
 
 export function addCowSheet(snap) {
   const body = cowForm();
-  return entrySheet({ title: "Add a cow", body, label: "Save cow", missing: (v) => (!v.cowNo && !v.tag ? "Add the cow number or tag" : snap.ix.byNo.has(String(v.cowNo)) ? `Cow ${v.cowNo} is already in the herd` : checkTag(v)),
-    save(v, sh) { addCow(snap.lid, { ...fromForm(v), onDate: todayStr() }); sh.close(true, { force: true }); toast(`Cow ${v.cowNo || v.tag} added`); } }).sheet.done;
+  const es = entrySheet({ title: "Add a cow", body, label: "Save cow", missing: (v) => (!v.cowNo && !v.tag ? "Add the cow number or tag" : snap.ix.byNo.has(String(v.cowNo)) ? `Cow ${v.cowNo} is already in the herd` : checkTag(v)),
+    save(v, sh) { addCow(snap.lid, { ...fromForm(v), onDate: todayStr() }); sh.close(true, { force: true }); toast(`Cow ${v.cowNo || v.tag} added`); } });
+  autoMore(body, es.form, cowSays); return es.sheet.done;
 }
 export function editCowSheet(snap, a) {
   const body = cowForm(a);
-  return entrySheet({ title: "Edit cow", body, label: "Save changes", missing: (v) => (!v.cowNo && !v.tag ? "Add the cow number or tag" : v.cowNo && String(v.cowNo) !== String(a.cowNo) && snap.ix.byNo.has(String(v.cowNo)) ? `Cow ${v.cowNo} is already in the herd` : checkTag(v)),
-    save(v, sh) { updateCow(snap.lid, a, fromForm(v)); sh.close(true, { force: true }); toast("Saved"); } }).sheet.done;
+  const es = entrySheet({ title: "Edit cow", body, label: "Save changes", missing: (v) => (!v.cowNo && !v.tag ? "Add the cow number or tag" : v.cowNo && String(v.cowNo) !== String(a.cowNo) && snap.ix.byNo.has(String(v.cowNo)) ? `Cow ${v.cowNo} is already in the herd` : checkTag(v)),
+    save(v, sh) { updateCow(snap.lid, a, fromForm(v)); sh.close(true, { force: true }); toast("Saved"); } });
+  autoMore(body, es.form, cowSays); return es.sheet.done;
 }
+
+const cowSays = (v) => [v.marks ? `collar ${v.marks}` : "collar", v.sirePlan ? v.sirePlan.toLowerCase() : "sire plan", v.doNotBreed ? "do not breed" : "", v.cull ? "on the cull list" : "cull list"];
 
 /** Off the farm: sold, died, culled. Writes movement / death records with NIFAIS jobs. */
 export function offSheet(snap, { animalIds = [] } = {}) {

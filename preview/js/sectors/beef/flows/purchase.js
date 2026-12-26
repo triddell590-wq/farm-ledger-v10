@@ -7,6 +7,7 @@ import { el } from "../../../ui/dom.js";
 import { icon } from "../../../ui/icons.js";
 import { textField, selectField, checkRow, stepperField } from "../../../ui/form.js";
 import { toast } from "../../../ui/toast.js";
+import { pair, moreDetails, autoMore, givenDay } from "../../../ui/med-form.js";
 import { openSheet } from "../../../ui/sheet.js";
 import { todayStr } from "../../../core/dates.js";
 import { canRead } from "../../../core/policy.js";
@@ -21,33 +22,27 @@ import { photoStrip } from "../../../ui/photo-strip.js";
 export default function purchaseSheet(snap) {
   const money = canRead(snap.role, "finance");
   let rows = [{}];
-  const body = el(html`<form novalidate data-sector="beef">
+  const body = el(html`<form novalidate data-sector="beef" class="med-form">
     <button type="button" class="btn secondary" data-read>${raw(icon("camera"))}Read a mart docket</button>
-    <div class="form-group" style="margin-top:12px">
-      ${textField({ name: "date", label: "Date", type: "date", value: todayStr() })}
-      ${textField({ name: "fromName", label: "Bought from", placeholder: "Mart or farm" })}
-      ${textField({ name: "fromAddress", label: "Address", optional: true })}
-      ${textField({ name: "herdNo", label: "Their herd no.", inputmode: "numeric", optional: true })}
-      ${textField({ name: "statementNo", label: "Statement no.", optional: true })}
-      ${stepperField("prevMoves", "Farm moves before this", 0, { min: 0, max: 9 })}
-    </div><p class="hint due-ink" data-moves-warn hidden></p>
+    <div class="form-group" style="margin-top:10px">${textField({ name: "fromName", label: "Bought from", placeholder: "Mart or farm" })}</div>
     <p class="form-label"><span>Cattle</span><button type="button" class="text-btn" data-add>+ Add another</button></p>
     <div data-rows></div>
-    ${money ? html`<div class="form-group" style="margin-top:12px">${textField({ name: "total", label: "Total paid (£)", inputmode: "decimal", optional: true, placeholder: "sum of prices" })}</div>
-      <p class="hint"><a href="#/l/${snap.lid}/tools/max-bid">Work out max bid ›</a></p>` : ""}
-    <div class="form-group" style="margin-top:12px">${checkRow("notified", "Move notified on NIFAIS already", false, "Marts usually notify for you. Otherwise you have 7 days.")}</div>
-    <p class="hint">Keeps them apart for 28 days, dose on arrival and BVD test within 30 days if untested — these go on your Today list.</p>
+    ${money ? html`<div class="form-group" style="margin-top:10px">${textField({ name: "total", label: "Total paid (£)", inputmode: "decimal", optional: true, placeholder: "sum of prices" })}</div>` : ""}
+    <p class="hint due-ink" data-moves-warn hidden></p>
+    ${moreDetails(html`${textField({ name: "date", label: "Date", type: "date", value: todayStr() })}
+      ${pair(textField({ name: "herdNo", label: "Their herd no.", inputmode: "numeric", placeholder: "optional" }), textField({ name: "statementNo", label: "Statement no.", placeholder: "optional" }))}
+      ${textField({ name: "fromAddress", label: "Address", optional: true })}
+      ${stepperField("prevMoves", "Moves before", 0, { min: 0, max: 9 })}
+      ${checkRow("notified", "Move notified on NIFAIS already", false, "Marts usually notify for you. Otherwise you have 7 days.")}`)}
+    <p class="hint">28 days apart, a dose on arrival and a BVD test if untested go on your Today list.${money ? html` <a href="#/l/${snap.lid}/tools/max-bid">Work out max bid ›</a>` : ""}</p>
   </form>`);
-  const breedOpts = [{ value: "", label: "Breed" }, ...DAERA_BREEDS.map(([c, n]) => ({ value: c, label: n }))];
+  const breedOpts = [{ value: "", label: "Choose" }, ...DAERA_BREEDS.map(([c, n]) => ({ value: c, label: n }))];
   const paintRows = () => {
     body.querySelector("[data-rows]").replaceChildren(el(html`<div>${rows.map((r, i) => html`<div class="form-group" data-row="${i}" style="margin-top:${i ? 12 : 0}px">
       ${textField({ name: `tag${i}`, label: `Tag${rows.length > 1 ? " " + (i + 1) : ""}`, value: r.tag || "", placeholder: "UK 9 123456 7001 2" })}
-      ${textField({ name: `dob${i}`, label: "Born", type: "date", value: r.dob || "" })}
-      ${selectField({ name: `sex${i}`, label: "Sex", value: r.sex || "", options: opt([["", "Choose"], ["Steer"], ["Heifer"], ["Bull"], ["Cow"]]) })}
-      ${selectField({ name: `breed${i}`, label: "Breed", value: breedCode(r.breed) || "", options: breedOpts })}
-      ${textField({ name: `kg${i}`, label: "Weight (kg)", value: r.weight || "", inputmode: "decimal", optional: true })}
-      ${money ? textField({ name: `price${i}`, label: "Price (£)", value: r.price || "", inputmode: "decimal", optional: true }) : ""}
-      ${selectField({ name: `bvd${i}`, label: "BVD", value: r.bvd || "", options: opt([["", "Not known (untested)"], ["BVDN", "Negative"], ["INDNEG", "Indirect negative"]]) })}
+      ${pair(selectField({ name: `sex${i}`, label: "Sex", value: r.sex || "", options: opt([["", "Choose"], ["Steer"], ["Heifer"], ["Bull"], ["Cow"]]) }), textField({ name: `dob${i}`, label: "Born", type: "date", value: r.dob || "" }))}
+      ${pair(selectField({ name: `breed${i}`, label: "Breed", value: breedCode(r.breed) || "", options: breedOpts }), selectField({ name: `bvd${i}`, label: "BVD", value: r.bvd || "", options: opt([["", "Not known"], ["BVDN", "Negative"], ["INDNEG", "Indirect negative"]]) }))}
+      ${pair(textField({ name: `kg${i}`, label: "Weight (kg)", value: r.weight || "", inputmode: "decimal", placeholder: "optional" }), money ? textField({ name: `price${i}`, label: "Price (£)", value: r.price || "", inputmode: "decimal", placeholder: "optional" }) : "")}
       ${r.checkMismatch || r.dobFlag ? html`<p class="hint late-ink" style="padding:0 16px 8px">${r.checkMismatch ? "Check digit looked wrong on the docket — check the tag. " : ""}${r.dobFlag || ""}</p>` : ""}
     </div>`)}</div>`));
   };
@@ -66,7 +61,7 @@ export default function purchaseSheet(snap) {
   let F = null;
   // Docket photos are kept on the purchase (the movement paperwork an inspector or vet asks for).
   const strip = photoStrip({ lid: snap.lid, role: snap.role, parent: { coll: "purchases", label: "Purchase" }, title: "Docket photos", hint: "Mart docket, passports" });
-  body.appendChild(strip.node);
+  body.querySelector(".more-in").append(strip.node);
   const { form, refresh } = entrySheet({
     title: "Purchase", body, label: "Save purchase", missing,
     checks: (v) => [...checkDate(v.date, snap.today, { future: true, what: "The purchase date" }), ...read().filter((x) => x.tag).flatMap((x) => [...checkLiveKg(x.kg, x.tag), ...checkLineTotal(x.price, x.tag)]), ...checkMoney(v.total, "The total paid")],
@@ -80,6 +75,7 @@ export default function purchaseSheet(snap) {
     },
   });
   F = form;
+  const says = autoMore(body, form, (v) => [givenDay(v.date, snap.today), v.herdNo ? `herd ${v.herdNo}` : "", v.prevMoves ? `${v.prevMoves} farm move${v.prevMoves > 1 ? "s" : ""} before` : "", v.notified ? "NIFAIS told" : "NIFAIS not told yet"]);
   paintRows();
   body.querySelector("[data-add]").onclick = () => { const cur = read(); rows = cur.map((x, i) => ({ ...rows[i], ...x, weight: x.kg })); rows.push({}); paintRows(); refresh(); };
   body.querySelector("[data-read]").onclick = async () => {
@@ -89,7 +85,7 @@ export default function purchaseSheet(snap) {
     if (!d.animals.length) { toast("No tags found on that docket. Type them in instead."); return; }
     const set = (n, val) => { const i = body.querySelector(`[name=${n}]`); if (i && val) i.value = val; };
     if (d.date) set("date", d.date); if (d.mart) { set("fromName", d.mart.name); set("fromAddress", d.mart.address); } set("herdNo", d.herdNo); set("statementNo", d.statementNo); if (money) set("total", d.total);
-    rows = d.animals; paintRows(); refresh();
+    rows = d.animals; paintRows(); refresh(); says();
     toast(`${d.animals.length} cattle read from the docket — check them before saving`);
   };
 }

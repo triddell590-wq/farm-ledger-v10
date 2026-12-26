@@ -193,7 +193,7 @@ button.num-tile{text-align:left;font:inherit;border:0;cursor:pointer}
 .pick-row svg{flex:none;color:var(--ink-3)}
 .pg-ins{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:10px 16px;border-top:1px solid var(--hair);font-size:15px}
 .pg-ins .text-btn{min-height:32px}
-.pg-wean-row{gap:10px}
+.pg-wean-row{gap:10px;min-height:60px;padding-top:4px;padding-bottom:4px}
 .pg-wean-row .checkbox{flex:none;border:0;cursor:pointer}
 .pg-mini{display:flex;flex-direction:column;align-items:center;flex:none}
 .pg-mini input{width:54px;height:44px;border-radius:10px;border:1.5px solid var(--hair);background:var(--surface-2);text-align:center;font:inherit;font-size:19px;font-weight:700;color:var(--ink)}
