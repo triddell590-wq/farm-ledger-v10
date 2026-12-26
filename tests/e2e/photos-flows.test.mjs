@@ -25,7 +25,8 @@ const photos = (lid) => p.evaluate(async (lid) => { const s = await import("./js
 const chunk = (lid, id) => p.evaluate(async ([lid, id]) => { const s = await import("./js/core/store.js"); return (await s.store.get(`ledgers/${lid}/photos/${id}/chunks/0`)).data; }, [lid, id]);
 async function attach(scope, files, which = "[data-ph-library]") {
   const n0 = await scope.locator(".ph-thumb").count();
-  const [fc] = await Promise.all([p.waitForEvent("filechooser"), scope.locator(which).first().click()]);
+  const fold = scope.locator("details[data-details]:not([open]):has(" + which + ") > summary"); if (await fold.count()) await fold.first().click(); // photos are under More details on some
+      const [fc] = await Promise.all([p.waitForEvent("filechooser"), scope.locator(which).first().click()]);
   await fc.setFiles(files.map((f) => FIX + f));
   for (let t = 0; t < 100 && await scope.locator(".ph-thumb").count() < n0 + files.length; t++) await p.waitForTimeout(200);
   assert.equal(await scope.locator(".ph-thumb").count(), n0 + files.length, "photos ready");

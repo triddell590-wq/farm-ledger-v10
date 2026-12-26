@@ -4,8 +4,9 @@ import { checkDate } from "../../../core/sanity.js";
 import { html, raw } from "../../../core/html.js";
 import { el } from "../../../ui/dom.js";
 import { icon } from "../../../ui/icons.js";
-import { textField, selectField, chipGroup, segmented, checkRow, fieldError } from "../../../ui/form.js";
+import { textField, selectField, segmented, checkRow, fieldError } from "../../../ui/form.js";
 import { toast } from "../../../ui/toast.js";
+import { pair, moreDetails, moreSays, rowChips } from "../../../ui/med-form.js";
 import { confirmSheet } from "../../../ui/sheet.js";
 import { todayStr } from "../../../core/dates.js";
 import { cattleRow, entrySheet, nowHM, opt } from "./common.js";
@@ -35,32 +36,27 @@ export default function calvingSheet(snap, { damId } = {}) {
   const colourOpts = [{ value: "", label: "Choose" }, ...DAERA_COLOURS.map(([c, n]) => ({ value: c, label: n }))];
   const calfGroup = (i) => {
     const tagGuess = i === 0 ? snap.s.nextTag || "" : snap.s.nextTag ? nextTag(snap.s.nextTag) : "";
-    return html`<div class="calf-group" data-calf="${i}"><p class="form-label"><span>Calf${i ? " " + (i + 1) : ""}</span>${i ? html`<button type="button" class="text-btn" data-rm-calf>Remove</button>` : ""}</p>
+    return html`<div class="calf-group" data-calf="${i}"><p class="form-label"><span>Calf${i ? " " + (i + 1) : ""}</span>${i ? html`<button type="button" class="text-btn" data-rm-calf>Remove</button>` : html`<button type="button" class="text-btn" data-twin>+ Add a twin</button>`}</p>
     <div class="form-group">
+      ${rowChips(`sex${i}`, "Sex", ["Bull", "Heifer"])}
       <div class="field"><span class="label">Born</span><span style="flex:1"></span>${segmented(`alive${i}`, opt([["yes", "Alive"], ["no", "Stillborn"]]), "yes")}</div>
-      <div class="field chips-field"><span class="label">Sex</span>${chipGroup(`sex${i}`, opt([["Bull"], ["Heifer"]]), [], { multi: false })}</div>
       ${textField({ name: `tag${i}`, label: "Tag number", value: tagGuess, placeholder: "UK 9 123456 7001 2", autocomplete: "off" })}
       <div data-tagerr="${i}"></div>
-      ${selectField({ name: `breed${i}`, label: "Breed", value: breedCode(lastBreed), options: breedOpts })}
-      ${selectField({ name: `colour${i}`, label: "Colour", value: "", options: colourOpts })}
-      ${textField({ name: `sire${i}`, label: "Sire", placeholder: "Bull's name or AI code", optional: true })}
-      ${textField({ name: `kg${i}`, label: "Birth weight (kg)", inputmode: "decimal", optional: true })}
-      <div class="field chips-field"><span class="label">Colostrum</span>${chipGroup(`col${i}`, opt([["2h", "Within 2 h"], ["6h", "2–6 h"], ["none", "Not seen"]]), [], { multi: false })}</div>
+      ${pair(selectField({ name: `breed${i}`, label: "Breed", value: breedCode(lastBreed), options: breedOpts }), selectField({ name: `colour${i}`, label: "Colour", value: "", options: colourOpts }))}
     </div>
-    <p class="hint" data-still="${i}" hidden>Stillborn calves still need a BVD tag and sample.</p></div>`;
+    <p class="hint" data-still="${i}" hidden>Stillborn calves still need a BVD tag and sample.</p>
+    ${moreDetails(html`${textField({ name: `sire${i}`, label: "Sire", placeholder: "Bull's name or AI code", optional: true })}
+      ${pair(textField({ name: `kg${i}`, label: "Birth weight (kg)", inputmode: "decimal", placeholder: "optional" }), selectField({ name: `col${i}`, label: "Colostrum", value: "", options: opt([["", "Not filled in"], ["2h", "Within 2 hours"], ["6h", "2 to 6 hours"], ["none", "Not seen"]]) }))}`)}</div>`;
   };
-  const body = el(html`<form novalidate data-sector="beef">
-    <p class="form-label">Dam</p>
+  const body = el(html`<form novalidate data-sector="beef" class="med-form">
     <div class="form-group" data-dam>
-      ${textField({ name: "date", label: "Date", type: "date", value: todayStr() })}
-      ${textField({ name: "time", label: "Time", type: "time", value: nowHM() })}
-      <div class="field chips-field ease-chips"><span class="label">Calving ease</span>${chipGroup("ease", opt([["1", "1 Easy"], ["2", "2 Help"], ["3", "3 Hard"], ["4", "4 Vet"], ["5", "5 Caesar"]]), ["1"], { multi: false })}</div>
+      ${pair(textField({ name: "date", label: "Date", type: "date", value: todayStr() }), textField({ name: "time", label: "Time", type: "time", value: nowHM() }))}
+      ${selectField({ name: "ease", label: "Calving ease", value: "1", options: opt([["1", "1 Easy"], ["2", "2 Some help"], ["3", "3 Hard pull"], ["4", "4 Vet"], ["5", "5 Caesarean"]]) })}
     </div>
     <div data-calves>${calfGroup(0)}</div>
-    <button type="button" class="btn secondary" data-twin style="margin-top:12px">${raw(icon("plus"))}Add a twin</button>
-    <p class="form-label">Tagged and sampled now?</p>
-    <div class="form-group">${checkRow("tagged", "Tagged today (both tags, BVD tag)", false)}${checkRow("bvd", "BVD sample posted", false)}</div>
+    <div class="form-group" style="margin-top:10px">${checkRow("tagged", "Tagged now (both tags, BVD tag)", false)}${checkRow("bvd", "BVD sample posted", false)}</div>
   </form>`);
+  const says = () => body.querySelectorAll(".calf-group").forEach((g, i) => { const q = (n) => g.querySelector(`[name=${n}${i}]`); const c = q("col"); moreSays(g, [q("sire").value ? `sire ${q("sire").value}` : "sire", q("kg").value ? `${q("kg").value} kg` : "birth weight", c.value ? `colostrum ${c.selectedOptions[0].textContent.toLowerCase()}` : "colostrum"]); });
   body.querySelector("[data-dam]").prepend(dam.node);
   const fillSire = () => {
     const d = snap.ix.byId.get(dam.ids()[0]); if (!d) return;
@@ -71,8 +67,9 @@ export default function calvingSheet(snap, { damId } = {}) {
     const def = calfDefaults(snap, d, s);
     if (def.breed) body.querySelectorAll("[name^=breed]").forEach((i) => { i.value = def.breed; });
     if (def.colour) body.querySelectorAll("[name^=colour]").forEach((i) => { if (!i.value) i.value = def.colour; });
+    says();
   };
-  fillSire();
+  fillSire(); says();
   const tagIssue = (v, i, values) => {
     const t = v[`tag${i}`]; if (!t) return null;
     const p = parseTag(t);
@@ -98,15 +95,15 @@ export default function calvingSheet(snap, { damId } = {}) {
     checks: (v) => { const out = checkDate(v.date, snap.today, { what: "The calving date" }); for (let i = 0; i < calves; i++) { const k = +v[`kg${i}`]; if (k && (k < 15 || k > 90)) out.push(`Calf${calves > 1 ? " " + (i + 1) : ""}: ${k} kg is an unusual birth weight (most are 25–60 kg).`); } return out; },
     dirty: () => !!dam.ids().length,
     async save(v, sh) {
-      const list = []; for (let i = 0; i < calves; i++) list.push({ alive: v[`alive${i}`] !== "no", sex: v[`sex${i}`], tag: v[`tag${i}`], breed: v[`breed${i}`], colour: v[`colour${i}`], sireText: v[`sire${i}`], birthKg: v[`kg${i}`], colostrum: v[`col${i}`], tagged: v.tagged, bvdSample: v.bvd });
+      const list = []; for (let i = 0; i < calves; i++) list.push({ alive: v[`alive${i}`] !== "no", sex: v[`sex${i}`], tag: v[`tag${i}`], breed: v[`breed${i}`], colour: v[`colour${i}`], sireText: v[`sire${i}`], birthKg: v[`kg${i}`], colostrum: v[`col${i}`] || null, tagged: v.tagged, bvdSample: v.bvd });
       const r = recordCalving(snap.lid, snap, { damId: dam.ids()[0], date: v.date, time: v.time, ease: +v.ease || 1, sireText: v.sire0 || "", calves: list });
       sh.close(true, { force: true });
       toast("Calving saved", { action: "Undo", onAction: () => { softDelete(snap.lid, "calvings", r.calvingId); r.calfIds.forEach((id) => softDelete(snap.lid, "animals", id)); toast("Calving removed"); } });
       if (snap.s.navelPrompt && list.some((c) => c.alive)) setTimeout(async () => { if (await confirmSheet({ title: "Treat the calf?", body: "Navel spray now, while you're there.", confirm: "Navel spray", cancel: "Not now" })) (await import("./treatment.js")).default(snap, { animalIds: r.calfIds, reason: "Navel" }); }, 400);
     },
   });
-  form.onChange(() => paintErrors(form.values()));
-  body.querySelector("[data-twin]").onclick = () => { if (calves >= 3) return; const g = el(calfGroup(calves)); body.querySelector("[data-calves]").append(g); calves++; g.querySelector("[data-seg] [aria-checked=true]")?.click(); fillSire(); wireNew(); refresh(); if (calves >= 3) body.querySelector("[data-twin]").hidden = true; };
+  form.onChange(() => { paintErrors(form.values()); says(); });
+  body.querySelector("[data-twin]").onclick = () => { if (calves >= 3) return; const g = el(calfGroup(calves)); body.querySelector("[data-calves]").append(g); calves++; g.querySelector("[data-seg] [aria-checked=true]")?.click(); fillSire(); says(); wireNew(); refresh(); if (calves >= 3) body.querySelector("[data-twin]").hidden = true; };
   const wireNew = () => body.querySelectorAll("[data-rm-calf]").forEach((b) => (b.onclick = () => { const all = body.querySelectorAll(".calf-group"); all[all.length - 1].remove(); calves--; body.querySelector("[data-twin]").hidden = false; refresh(); }));
   paintErrors(form.values());
 }

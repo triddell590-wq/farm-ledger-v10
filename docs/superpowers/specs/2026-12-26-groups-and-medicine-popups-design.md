@@ -25,6 +25,14 @@ then "well ordered, relevant and easy to read"; pop-ups are "clumsy", e.g. scrol
   withdrawal of nought. Filling in from the medicine store after a medicine is picked is fine.
 - Batch and withdrawal come straight after the medicine, not below a long list of doses.
 
+## Stage 2: every other pop-up
+- Same shape: what a save can stop on is in view; short boxes sit in pairs; optional or already filled-in fields go
+  under More details (Date, VAT, House checks and time where that is all it holds), which says what's inside.
+- Counts are one row you can type into. Lists of choices are dropdowns; two or three short choices stay as buttons.
+- Weaning asks for the date, room and reason before the litters. Contract pig deaths keep the photo in view.
+- The broiler check no longer saves a humidity of 60% that nobody read.
+- Lists of cattle or rooms to pick from still scroll (stage 3).
+
 ## Not in this stage
-All other pop-ups (stage 2); Today, long lists incl. dairy Groups and sheep Feeding, the + menu (stage 3).
+Today, long lists incl. dairy Groups and sheep Feeding, the + menu (stage 3).
 No change to what is saved, except that a route or egg withdrawal nobody entered is no longer made up.

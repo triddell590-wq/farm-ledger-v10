@@ -9,8 +9,9 @@ import { icon } from "../../../ui/icons.js";
 import { openSheet } from "../../../ui/sheet.js";
 import { toast } from "../../../ui/toast.js";
 import { checkRow } from "../../../ui/form.js";
+import { chooseField } from "../../../ui/med-form.js";
 import { daysBetween } from "../model/dates.js";
-import { entrySheet, chipsField, warn, lawNote } from "./common.js";
+import { entrySheet, warn, lawNote } from "./common.js";
 import { weanLitters } from "../actions.js";
 import { aliveNow, weaningCheck } from "../model/litters.js";
 import { sowLabel } from "../model/sows.js";
@@ -40,15 +41,16 @@ function weanSheet(snap, rid) {
   const dest = snap.data.rooms.filter((r) => ["weaner", "grower", "hospital"].includes(r.kind));
   const ready = dest.filter((r) => canFill(r, snap.today)); const notReady = dest.filter((r) => !canFill(r, snap.today) && !r.batchId);
   const bn = batchName(snap.ix.batches.get(ls[0]?.batchId));
-  const body = el(html`<form novalidate>
-    <p class="hint" style="margin:0 4px 10px">${room.name}${bn ? " · " + bn : ""} · ${ls.length} litters. Change a count or add the weight (kg per litter) where you weighed.</p>
-    <div class="list" data-rows></div>
-    <div class="form-group" style="margin-top:12px"><div class="field"><label>Weaned</label><input type="date" name="date" value="${snap.today}"></div>
-      <div class="field"><label>Total weight (kg)</label><input name="totalKg" inputmode="decimal" placeholder="optional — or per crate above"></div></div>
-    <div class="form-group" ${roomless ? "hidden" : ""}>${chipsField("to", "To room", [...ready.map((r) => [r.id, `${r.name} ✓`]), ...notReady.map((r) => [r.id, `${r.name} (not ready)`])], ready[0]?.id || null)}
-      <div data-fill hidden>${checkRow("fillAnyway", "Fill anyway", false, "The room isn't through its wash yet — this is recorded as an exception")}</div></div>
-    <div data-young hidden><div class="form-group">${checkRow("cleanedHousing", "Going to specialised, cleaned housing", false, "Emptied, cleaned and disinfected, separate from sows")}<div class="field"><label>Reason</label><input name="reason" placeholder="Why before 28 days"></div></div></div>
+  // what a save needs (date, room, reason) comes before the litters, however many there are
+  const body = el(html`<form novalidate class="med-form">
+    <div class="form-group"><div class="field"><label>Weaned</label><input type="date" name="date" value="${snap.today}"></div>
+      <div ${roomless ? "hidden" : ""}>${chooseField("to", "To room", [...ready.map((r) => [r.id, r.name]), ...notReady.map((r) => [r.id, `${r.name} (not ready)`])], ready[0]?.id || "")}
+      <div data-fill hidden>${checkRow("fillAnyway", "Fill anyway", false, "The room isn't through its wash yet. This is recorded as an exception")}</div></div></div>
     <div data-w></div>
+    <div data-young hidden style="margin-top:10px"><div class="form-group">${checkRow("cleanedHousing", "Going to specialised, cleaned housing", false, "Emptied, cleaned and disinfected, separate from sows")}<div class="field"><label>Reason</label><input name="reason" placeholder="Why before 28 days"></div></div></div>
+    <p class="form-label">${bn ? bn + " · " : ""}${ls.length} litters</p>
+    <div class="list" data-rows></div>
+    <div class="form-group" style="margin-top:10px"><div class="field"><label>Total weight (kg)</label><input name="totalKg" inputmode="decimal" placeholder="or by litter above"></div></div>
     ${lawNote("Weaning before 28 days is only allowed if pigs go to specially cleaned housing (then 21 days minimum).")}
   </form>`);
   const age = (v) => Math.min(...ls.filter((l) => rows.get(l.id).on).map((l) => daysBetween(l.farrowedAt.slice(0, 10), v.date || snap.today)));

@@ -6,6 +6,7 @@ import { el } from "../ui/dom.js";
 import { icon } from "../ui/icons.js";
 import { openSheet, confirmSheet } from "../ui/sheet.js";
 import { textField, selectField, chipGroup, wireForm, guardButton } from "../ui/form.js";
+import { pair } from "../ui/med-form.js";
 import { toast } from "../ui/toast.js";
 import { session } from "../services/session.js";
 import { updateRecord, addRecord, softDelete } from "../services/records.js";
@@ -31,19 +32,19 @@ export function medicineSheet(ledger, r = null) {
   const old = r && !Object.keys(has).length ? labelOf(r) : {}; // saved before the app asked which animal
   const block = (k) => {
     const l = has[k] || {}; const n = (name, label, ph, mode = "numeric") => textField({ name: `${k}_${name}`, label, value: l[name] ?? "", inputmode: mode, placeholder: ph });
-    return html`<div class="med-kind" data-kind="${k}" hidden><h3>${kindName(k)}</h3><div class="form-group">${n("rateAmount", "Dose amount", "e.g. 1", "decimal")}${n("rateKg", "for every (kg)", k === "cattle" ? "e.g. 50" : k === "sheep" ? "e.g. 5" : "e.g. 10", "decimal")}
-      ${n("dosePerHead", "or the same for every animal", "e.g. 2", "decimal")}</div><p class="hint" data-rate></p>
-      <div class="form-group">${n("wdMeat", "Meat withdrawal (days)", "0 if none")}${k === "cattle" && (types.includes("dairy") || l.wdMilkHours != null) ? n("wdMilkHours", "Milk withdrawal (hours)", "0 if none") : ""}${k === "poultry" && (types.includes("layers") || l.wdEggs != null) ? n("wdEggs", "Egg withdrawal (days)", "0 if none") : ""}</div></div>`;
+    return html`<div class="med-kind" data-kind="${k}" hidden><h3>${kindName(k)}</h3><div class="form-group">${pair(n("rateAmount", "Dose amount", "e.g. 1", "decimal"), n("rateKg", "for every (kg)", k === "cattle" ? "e.g. 50" : k === "sheep" ? "e.g. 5" : "e.g. 10", "decimal"))}
+      ${n("dosePerHead", "Or the same for all", "e.g. 2", "decimal")}
+      <div class="pair">${n("wdMeat", "Meat withdrawal (days)", "0 if none")}${k === "cattle" && (types.includes("dairy") || l.wdMilkHours != null) ? n("wdMilkHours", "Milk withdrawal (hours)", "0 if none") : ""}${k === "poultry" && (types.includes("layers") || l.wdEggs != null) ? n("wdEggs", "Egg withdrawal (days)", "0 if none") : ""}</div></div><p class="hint" data-rate></p></div>`;
   };
   const units = [...new Set([...UNITS, r?.unit].filter(Boolean))];
-  const body = el(html`<form novalidate>
+  const body = el(html`<form novalidate class="med-form">
     <div class="form-group">${textField({ name: "name", label: "Medicine", value: r?.name || "", placeholder: "e.g. Draxxin", autofocus: !r })}
       ${selectField({ name: "unit", label: "Measured in", value: r?.unit || "ml", options: units.map((u) => ({ value: u, label: u })) })}</div>
-    ${kinds.length > 1 ? html`<p class="form-label">Which animals is it for?</p>${chipGroup("kinds", kinds.map((k) => ({ value: k, label: kindName(k) })), picked)}<p class="hint">The label's dose and withdrawal can differ for each, so each has its own.</p>` : ""}
+    ${kinds.length > 1 ? html`<p class="form-label">Which animals is it for?</p>${chipGroup("kinds", kinds.map((k) => ({ value: k, label: kindName(k) })), picked)}` : ""}
     ${Object.keys(old).length ? html`<p class="hint" data-old>Saved before without saying which animal: ${[doseRateText(old, r.unit), old.wdMeat != null ? `meat ${old.wdMeat} days` : ""].filter(Boolean).join(", ")}. Check the label and add it to the right one.</p>` : ""}
     ${kinds.map(block)}
     <p class="form-label">On the bottle</p>
-    <div class="form-group">${textField({ name: "batch", label: "Batch number", value: r?.batch || r?.batchNumber || "", optional: true })}${textField({ name: "expiry", label: "Expiry date", type: "date", value: r?.expiry || "", optional: true })}${textField({ name: "source", label: "Bought from", value: r?.source || "", optional: true })}</div>
+    <div class="form-group">${pair(textField({ name: "batch", label: "Batch number", value: r?.batch || r?.batchNumber || "", placeholder: "optional" }), textField({ name: "expiry", label: "Expiry date", type: "date", value: r?.expiry || "" }))}${textField({ name: "source", label: "Bought from", value: r?.source || "", optional: true })}</div>
     ${r && can ? html`<button type="button" class="text-btn danger" data-del style="margin-top:12px">Remove this medicine</button>` : ""}</form>`);
   if (!can) body.querySelectorAll("input,select,.chip").forEach((i) => (i.disabled = true));
   const btn = el(html`<button type="button" class="btn">Save medicine</button>`); const f = wireForm(body);

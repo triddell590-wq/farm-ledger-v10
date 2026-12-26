@@ -85,7 +85,7 @@ test("treat a mob: dose from the store sets the withdrawal and one medicine line
 test("draft & sell to an abattoir: movement + sale carry no £, the money sits only in finance", async () => {
   await flow("draft");
   await pickMob("Lambs 2026");
-  await sheet().locator(".jumps [data-d='-5']").click(); await H.settle(p, 200); // picking the mob fills in its whole count; draft 5 fewer
+  const cnt = sheet().locator("[data-count]"); await cnt.fill(String(+(await cnt.inputValue()) - 5)); await H.settle(p, 200); // picking the mob fills in its whole count; draft 5 fewer
   await sheet().locator("[name=otherName]").fill("Dunbia Dungannon");
   const total = sheet().locator("[name=total]"); if (await total.count()) await total.fill("1300");
   await H.settle(p, 300);

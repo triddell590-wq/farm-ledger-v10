@@ -122,17 +122,15 @@ test("Alarm test: must say whether it sounded; saving clears the overdue alert (
 test("Death: Put down needs the signs-of-life check; saved against the batch (§7.4)", async () => {
   const before = (await recs("deaths")).length;
   await flow("death", { roomId: R("Finisher 2") });
-  const chip = (g, v) => sheet().locator(`[data-chips=${g}] [data-value="${v}"]`);
-  if (await chip("cause", "Put down").count()) await chip("cause", "Put down").click(); else await sheet().locator(".chip", { hasText: "Put down" }).click();
+  await sheet().locator("[name=cause]").selectOption("Put down");
   await H.settle(p, 300);
   const why = (await foot().textContent()).trim();
   assert.notEqual(why, "Save death", "Put down can't save without the euthanasia check");
   // fill whatever the sheet still asks for (method + signs of life)
   for (let i = 0; i < 4 && (await foot().textContent()).trim() !== "Save death"; i++) {
     const t = (await foot().textContent()).trim();
-    if (/method/i.test(t)) await sheet().locator("[data-chips=method] .chip").first().click();
+    if (/method/i.test(t)) await sheet().locator("[name=method]").selectOption({ index: 1 });
     else if (/signs of life/i.test(t)) await sheet().locator("[data-check=checked]").click();
-    else if (/collection|fallen/i.test(t)) await sheet().locator("[data-chips=collection] .chip").first().click();
     else break;
     await H.settle(p, 200);
   }
@@ -157,8 +155,8 @@ test("Gate visitor form signs a visitor in from the QR page; record carries last
   await closeAll(); await H.go(p, `/l/${lid}/gate/form`); await H.settle(p, 600);
   const f = p.locator("form").last();
   await f.locator("[name=name]").fill("Mark Feeds"); await f.locator("[name=company]").fill("Feeds Ltd");
-  await f.locator("[data-chips=reason] [data-value]").first().click();
-  await f.locator("[data-chips=lastPigContact] [data-value]").first().click();
+  await f.locator("[name=reason]").selectOption({ index: 1 });
+  await f.locator("[name=lastPigContact]").selectOption({ index: 1 });
   await f.locator("[data-check=readRules]").click(); await f.locator("[data-check=bootsChanged]").click();
   await H.settle(p, 300);
   assert.equal((await f.locator("[data-go]").textContent()).trim(), "Sign in");
@@ -178,7 +176,7 @@ test("Feed delivery: read the docket text → fields filled → saved to the bin
   assert.equal(await sheet().locator("[name=tonnes]").inputValue(), "16.4");
   assert.equal(await sheet().locator("[name=pricePerT]").inputValue(), "312.5");
   assert.equal(await sheet().locator("[name=date]").inputValue(), "2026-10-14");
-  await sheet().locator("[data-chips=binId] .chip", { hasText: "Bin 3" }).click(); await H.settle(p, 300);
+  await sheet().locator("[name=binId]").selectOption({ label: "Bin 3" }); await H.settle(p, 300);
   assert.equal((await foot().textContent()).trim(), "Save delivery");
   await foot().click(); await H.settle(p, 800);
   const all = await recs("feedDeliveries"); assert.equal(all.length, before + 1);

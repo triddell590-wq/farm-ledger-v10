@@ -119,7 +119,7 @@ test("beef: a new empty ledger shows no inspection %; Money takes supplier and V
   await p.locator(".fab").click(); await H.settle(p, 600);
   await sheetOf(p).locator("[name=amount]").fill("25000");
   await sheetOf(p).locator("[name=supplier]").fill("Thompsons Feeds");
-  await sheetOf(p).locator("[data-seg=vat] [data-value=ex]").click();
+  await sheetOf(p).locator("[data-vatbox] summary").click(); await sheetOf(p).locator("[data-seg=vat] [data-value=ex]").click();
   await sheetOf(p).locator(".sheet-foot .btn").click(); await H.settle(p, 600);
   assert.match(await p.locator("[data-sanity]").textContent(), /£25,000 — more than £20,000/);
   await p.locator("[data-sanity] [data-yes]").click(); await H.settle(p, 800);

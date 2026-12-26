@@ -45,15 +45,15 @@ test("Crop home: day countdown per house, mortality alarm with Call vet / Call D
   assert.deepEqual(p.errors, []);
 });
 
-test("PM check: steppers for dead and culls by reason → one Schedule 5 record; card shows PM done (§4)", async () => {
+test("PM check: dead and culls by reason → one Schedule 5 record; card shows PM done (§4)", async () => {
   await closeAll(); await H.go(p, `/l/${lid}/crop`);
   await p.locator(`[data-house="${Hid("House 1")}"] [data-flow="pm"]`).click(); await H.settle(p, 800);
   assert.match(await sheet().textContent(), /House 1 · PM check · Day 23/);
-  await plus("dead", 3); await plus("cull_legs", 2); await plus("cull_runt", 1);
+  await plus("dead", 3); await sheet().locator("[name=cull_legs]").fill("2"); await sheet().locator("[name=cull_runt]").fill("1");
   assert.match(await sheet().locator("[data-sum]").textContent(), /This check: 6 out/);
   await foot().click(); await H.settle(p, 800);
   const T = await today(); const pm = (await recs("checks")).find((c) => c.cropId === cur("House 1").id && c.date === T && c.slot === "pm");
-  assert.equal(pm.dead, 3); assert.equal(pm.culls.legs, 2); assert.equal(pm.culls.runt, 1); assert.deepEqual(pm.checks, ["Feeders", "Drinkers", "Lights", "Ventilation"]);
+  assert.equal(pm.dead, 3); assert.equal(pm.rh ?? null, null, "a humidity nobody read isn't made up");  assert.equal(pm.culls.legs, 2); assert.equal(pm.culls.runt, 1); assert.deepEqual(pm.checks, ["Feeders", "Drinkers", "Lights", "Ventilation"]);
   assert.ok(await p.locator(`[data-house="${Hid("House 1")}"] .br-done`, { hasText: "PM" }).count());
 });
 

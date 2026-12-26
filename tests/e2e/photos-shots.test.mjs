@@ -22,6 +22,7 @@ for (const mode of ["light", "dark"]) {
     const close = async () => { for (let i = 0; i < 4 && await p.locator(".sheet").count(); i++) { const d = p.locator(".sheet .btn", { hasText: /^\s*Discard/ }); if (await d.count()) await d.first().click(); else await p.keyboard.press("Escape"); await H.settle(p, 400); } };
     const attach = async (scope, files, which = "[data-ph-library]") => {
       const n0 = await scope.locator(".ph-thumb").count();
+      const fold = scope.locator("details[data-details]:not([open]):has(" + which + ") > summary"); if (await fold.count()) await fold.first().click(); // photos are under More details on some
       const [fc] = await Promise.all([p.waitForEvent("filechooser"), scope.locator(which).first().click()]);
       await fc.setFiles(files.map((f) => FIX + f));
       for (let t = 0; t < 100 && await scope.locator(".ph-thumb").count() < n0 + files.length; t++) await p.waitForTimeout(200);
