@@ -3,6 +3,8 @@
 import { html } from "../../../core/html.js";
 import { el } from "../../../ui/dom.js";
 import { textField } from "../../../ui/form.js";
+import { chooseField, pair, moreDetails, moreSays, medField, NOT_SET, wdLine, givenDay } from "../../../ui/med-form.js";
+import { rememberMedicine } from "../../../services/med-store.js";
 import { toast } from "../../../ui/toast.js";
 import { checkRow } from "../../../ui/form.js";
 import { entrySheet, chipsField, numField, dateField, timeField, lawNote, liveHouses, nowHM, warn } from "./common.js";
@@ -39,35 +41,43 @@ export function salmSheet(snap, { flockId = null, sampleId = null } = {}) {
 /** Whole-house treatment (§7.4). mite=true: red-mite treatment (method, contractor). */
 export function treatSheet(snap, { houseId = null, mite = false } = {}) {
   const hs = liveHouses(snap).filter((x) => x.f).map((x) => x.h);
-  const store = (snap.store || []).filter((p) => !p.deleted);
-  const body = el(html`<form novalidate>
-    ${hs.length > 1 ? chipsField("houseIds", "House", hs.map((h) => [h.id, h.name]), houseId ? [houseId] : [], { multi: true }) : ""}
-    <div class="form-group" style="margin-top:12px">${dateField("date", "First dose", snap.today)}
-      ${textField({ name: "productName", label: "Product", value: mite ? "" : "", placeholder: mite ? "e.g. Exzolt (fluralaner)" : "From the vet's prescription" })}
-      ${textField({ name: "batch", label: "Batch no.", optional: true })}
-      ${textField({ name: "dose", label: "Dose and route", placeholder: mite ? "in drinking water" : "e.g. in water, 7 days", optional: true })}
-      ${mite ? html`${chipsField("method", "Method", ["In water", "Spray", "Silica dust", "Heat treatment", "Predatory mites"], "In water")}${textField({ name: "contractor", label: "Contractor", optional: true })}` : textField({ name: "reason", label: "Reason", placeholder: "e.g. E. coli, worms" })}
-      ${numField("doses", "Number of doses", 1, { step: 1 })}${numField("intervalDays", "Days between doses", 1, { step: 1 })}</div>
-    <h2 class="group-label"><span>Withdrawal</span></h2>
-    <div class="form-group">${numField("eggDays", "Eggs — days after the last dose", 0, { step: 1 })}${numField("meatDays", "Meat (spent hens) — days", 0, { step: 1 })}
-      ${textField({ name: "vet", label: "Prescribing vet", optional: true })}</div>
-    <div class="ly-sumbar" data-wd></div>
-    ${store.length ? html`<p class="ly-note">In the medicine store (tap the product box to pick): ${store.slice(0, 6).map((p) => p.name || p.productName).filter(Boolean).join(", ")}.</p>` : ""}
+  const store = (snap.store || []).filter((p) => !p.deleted && p.name).sort((a, b) => a.name.localeCompare(b.name));
+  const num = (name, label, value = "", placeholder = "") => textField({ name, label, value, inputmode: "numeric", placeholder });
+  const body = el(html`<form novalidate class="med-form">
+    <div class="form-group">${hs.length > 1 ? chipsField("houseIds", "House", hs.map((h) => [h.id, h.name]), houseId ? [houseId] : [], { multi: true }) : ""}
+      ${medField("product", store)}
+      <div data-other hidden>${textField({ name: "productName", label: "Its name", placeholder: mite ? "e.g. Exzolt (fluralaner)" : "From the prescription" })}</div>${NOT_SET("poultry")}
+      ${mite ? chooseField("method", "Method", ["In water", "Spray", "Silica dust", "Heat treatment", "Predatory mites"]) : textField({ name: "reason", label: "Reason", placeholder: "e.g. E. coli, worms" })}
+      ${textField({ name: "batch", label: "Batch", placeholder: "On the bottle" })}
+      ${pair(num("eggDays", "Egg withdrawal (days)", "", "0 if none"), num("meatDays", "Meat withdrawal (days)", "", "0 if none"))}</div>
+    <p class="form-label">Dose</p>
+    <div class="form-group">${textField({ name: "dose", label: "Dose", placeholder: mite ? "in drinking water" : "e.g. in water, 7 days" })}
+      ${pair(num("doses", "Number of doses", "1"), num("intervalDays", "Days between doses", "1"))}</div>
+    ${moreDetails(html`${dateField("date", "First dose", snap.today)}${mite ? textField({ name: "contractor", label: "Contractor", optional: true }) : ""}${textField({ name: "vet", label: "Prescribing vet", optional: true })}`)}
+    ${wdLine()}
   </form>`);
+  const prodOf = (v) => store.find((p) => p.id === v.product) || null;
   const es = entrySheet({ title: mite ? "Mite treatment" : "Treatment", body, label: "Save treatment",
-    missing: (v) => (!v.productName ? "Add the product" : hs.length > 1 && !(v.houseIds || []).length ? "Choose the house" : null),
+    missing: (v) => (hs.length > 1 && !(v.houseIds || []).length ? "Choose the house to save" : !v.product ? "Choose the medicine to save" : !prodOf(v) && !v.productName ? "Name the medicine to save" : v.eggDays === "" ? "Add the egg withdrawal (0 if none)" : v.meatDays === "" ? "Add the meat withdrawal (0 if none)" : null),
     save(v, sh) {
-      const r = saveTreatment(snap, { ...v, houseIds: hs.length > 1 ? v.houseIds : hs.map((h) => h.id), reason: mite ? "Red mite" : v.reason });
+      const p = prodOf(v); const name = p ? p.name : v.productName;
+      const kept = !p || p.notSet ? rememberMedicine(snap.ledger, snap.store, { name, batch: v.batch, wdEggs: v.eggDays, wdMeat: v.meatDays }) : p.id;
+      const r = saveTreatment(snap, { ...v, productName: name, productId: kept || p?.id, houseIds: hs.length > 1 ? v.houseIds : hs.map((h) => h.id), reason: mite ? "Red mite" : v.reason });
       sh.close(true, { force: true }); toast(r.eggsOkFrom ? `Saved · eggs withheld until ${dm(r.eggsOkFrom)}` : "Treatment saved");
     } });
-  const paint = () => { const v = es.form.values(); const w = withdrawalDates(v.date || snap.today, v); body.querySelector("[data-wd]").textContent = `Last dose ${dm(w.lastDose)} · ${w.eggsOkFrom ? `eggs can't be sold until ${dm(w.eggsOkFrom)}` : "no egg withdrawal"} · ${w.meatOkFrom ? `spent hens not before ${dm(w.meatOkFrom)}` : "no meat withdrawal"}`; };
-  const nameBox = body.querySelector("[name=productName]"); nameBox.setAttribute("list", "ly-meds"); body.append(el(html`<datalist id="ly-meds">${store.map((p) => html`<option value="${p.name}"></option>`)}</datalist>`));
-  nameBox.addEventListener("input", () => {
-    const p = store.find((x) => x.name.toLowerCase() === nameBox.value.trim().toLowerCase()); if (!p) return;
-    const set = (k, val) => { if (val != null && val !== "") body.querySelector(`[name=${k}]`).value = val; };
-    set("eggDays", p.wdEggs); set("meatDays", p.wdMeat); set("batch", p.batch); paint();
-  });
-  es.form.onChange(paint); paint();
+  let last = null; const filled = {};
+  const paint = () => {
+    let v = es.form.values(); const p = prodOf(v);
+    if (v.product !== last) { // filled in from the store; what the last medicine filled in is cleared
+      last = v.product; for (const [k, val] of [["eggDays", p?.wdEggs], ["meatDays", p?.wdMeat], ["batch", p?.batch]]) { const i = body.querySelector(`[name=${k}]`); if (val != null && val !== "") i.value = filled[k] = String(val); else if (i.value === filled[k]) i.value = ""; }
+      v = es.form.values(); es.refresh();
+    }
+    body.querySelector("[data-other]").hidden = v.product !== "__new"; body.querySelector("[data-notset]").hidden = !p?.notSet;
+    const w = withdrawalDates(v.date || snap.today, v); const known = v.eggDays !== "" && v.meatDays !== "";
+    body.querySelector("[data-wd]").replaceChildren(...(!known ? [] : [el(w.eggsOkFrom || w.meatOkFrom ? html`<div class="due">${w.eggsOkFrom ? `Eggs can't be sold until ${dm(w.eggsOkFrom)}` : "No egg withdrawal"}. ${w.meatOkFrom ? `Spent hens not before ${dm(w.meatOkFrom)}` : "No meat withdrawal"}</div>` : html`<div class="ok">No egg or meat withdrawal</div>`)]));
+    moreSays(body, [`first dose ${givenDay(v.date, snap.today)}`, v.contractor, v.vet && `vet ${v.vet}`]);
+  };
+  es.form.onChange(paint); paint(); es.rebase();
   return es.sheet.done;
 }
 

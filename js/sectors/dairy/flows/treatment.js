@@ -3,7 +3,8 @@
 // live "Milk out of the tank until …" panel worked out from the farm's milking times.
 import { html, raw } from "../../../core/html.js";
 import { el } from "../../../ui/dom.js";
-import { textField } from "../../../ui/form.js";
+import { textField, selectField } from "../../../ui/form.js";
+import { chooseField, pair, moreDetails, moreSays, NOT_SET, givenDay } from "../../../ui/med-form.js";
 import { toast } from "../../../ui/toast.js";
 import { todayStr } from "../../../core/dates.js";
 import { cowPickRow, entrySheet, chipsField, nowHM } from "./common.js";
@@ -42,39 +43,33 @@ export function mastitisWarning(reason, p, anyMilking) {
 }
 const MARKS = ["Red leg band", "Spray", "AMS flag", "Collar"];
 
-export default function treatmentSheet(snap, { reason = "Mastitis", animalIds = [], quarters = [], edit = null } = {}) {
+export default function treatmentSheet(snap, { reason = "", animalIds = [], quarters = [], edit = null } = {}) {
   // edit: a saved medicines record — the same form, filled in, saving changes (review B #1)
   if (edit) { reason = edit.reason || reason; animalIds = edit.animalIds || []; quarters = edit.quarters || []; }
   const quarterSel = new Set(quarters);
   const store = snap.store.filter((p) => !p.deleted).sort((a, b) => String(a.name).localeCompare(String(b.name)));
   const opt = (p) => html`<option value="${p.id}">${p.name}${p.wdMilkHours != null ? ` · milk ${p.wdMilkHours} h` : ""}</option>`;
-  const grouped = PRODUCT_GROUPS.map(([g, label]) => [label, store.filter((p) => productGroup(p) === g)]).filter(([, l]) => l.length);
+  const usual = usualMastitisProduct(snap, store); // first in the list, never chosen for them
+  const grouped = [["Used most for mastitis", usual ? [usual] : []], ...PRODUCT_GROUPS.map(([g, label]) => [label, store.filter((p) => p !== usual && productGroup(p) === g)])].filter(([, l]) => l.length);
   const cowRow = cowPickRow(snap, { label: reason === "BTV-3 vaccine" ? "Cows" : "Cow", multi: true, ids: animalIds, title: "Which cow?", onChange: () => setTimeout(update, 0) });
-  const body = el(html`<form novalidate class="treat">
-    <div class="form-group" data-cow></div>
-    <div class="form-group">${chipsField("reason", "What for", REASONS, reason)}</div>
-    <div data-mast><p class="form-label">Which quarters? (from behind the cow)</p><div class="form-group" style="padding:12px 0 16px" data-udder></div>
-      <div class="form-group">${chipsField("severity", "Severity", [["Mild", "Mild (milk only)"], ["Moderate", "Moderate (udder)"], ["Severe", "Severe (cow sick)"]], null)}</div></div>
-    <p class="form-label">Medicine</p>
-    <div class="form-group">
-      <div class="field"><label for="tr-prod">Product</label><select id="tr-prod" name="productId"><option value="">Choose…</option>${edit && !store.some((p) => p.id === edit.productId) && edit.productName ? html`<option value="__cur">${edit.productName}</option>` : ""}${grouped.map(([label, l]) => html`<optgroup label="${label}">${l.map(opt)}</optgroup>`)}<option value="__new">Add a product…</option></select></div>
+  const body = el(html`<form novalidate class="treat med-form">
+    <div class="form-group"><div data-cow></div>
+      <div class="field"><label for="tr-prod">Medicine</label><select id="tr-prod" name="productId"><option value="">Choose</option>${edit && !store.some((p) => p.id === edit.productId) && edit.productName ? html`<option value="__cur">${edit.productName}</option>` : ""}${grouped.map(([label, l]) => html`<optgroup label="${label}">${l.map(opt)}</optgroup>`)}<option value="__new">Not in the store yet: add it</option></select></div>
       <div data-prodwarn></div>
-      <div data-newprod hidden>${textField({ name: "newName", label: "Product name", placeholder: "Synulox LC" })}${chipsField("kind", "Type", ["Intramammary tube", "Dry cow tube", "Injection", "Vaccine", "Other"], "Intramammary tube")}</div>
-      ${textField({ name: "wdMilkHours", label: "Milk withdrawal (hours)", inputmode: "numeric", placeholder: "84" })}
-      ${textField({ name: "wdMeatDays", label: "Meat withdrawal (days)", inputmode: "numeric", placeholder: "7" })}
-      ${textField({ name: "doses", label: "Course (number of doses)", inputmode: "numeric", value: "1" })}
-      ${chipsField("intervalH", "Every", [["12", "12 h (each milking)"], ["24", "24 h"], ["48", "48 h"]], "12")}
+      <div data-newprod hidden>${textField({ name: "newName", label: "Its name", placeholder: "e.g. Synulox LC" })}${chooseField("kind", "Type", ["Intramammary tube", "Dry cow tube", "Injection", "Vaccine", "Other"])}</div>${NOT_SET("cattle")}
+      ${chooseField("reason", "Reason", REASONS, reason)}
+      <div data-mast><div class="udder-row"><span class="label">Quarters<small>from behind the cow</small></span><div data-udder></div></div>
+        ${chooseField("severity", "Severity", [["Mild", "Mild (milk only)"], ["Moderate", "Moderate (udder)"], ["Severe", "Severe (cow sick)"]], edit?.severity || "")}</div>
+      ${pair(textField({ name: "wdMilkHours", label: "Milk withdrawal (hours)", inputmode: "numeric", placeholder: "0 if none" }), textField({ name: "wdMeatDays", label: "Meat withdrawal (days)", inputmode: "numeric", placeholder: "0 if none" }))}
+      ${pair(textField({ name: "doses", label: "Doses in the course", inputmode: "numeric", value: "1" }), selectField({ name: "intervalH", label: "Every", value: String(edit?.intervalH || 12), options: [{ value: "12", label: "12 hours" }, { value: "24", label: "24 hours" }, { value: "48", label: "48 hours" }] }))}
+      ${pair(textField({ name: "batch", label: "Batch", placeholder: "On the box" }), textField({ name: "dose", label: "Dose", placeholder: "1 tube a quarter" }))}
     </div>
-    <details class="tr-details" data-details ${raw(edit ? "open" : "")} style="margin-top:16px"><summary style="display:block;cursor:pointer;padding:8px 4px;font-size:15px;line-height:20px"><b>Details (pre-filled) ▾</b><br><span class="ink-2" data-detsum></span></summary>
-    <div class="form-group">
-      ${textField({ name: "batch", label: "Batch", optional: true })}
-      ${textField({ name: "expiry", label: "Expiry", optional: true, placeholder: "06/2027" })}
-      ${textField({ name: "dose", label: "Dose", optional: true, placeholder: "1 tube per quarter" })}
-      ${textField({ name: "givenBy", label: "Given by", value: me() })}
-      <div class="field"><label>Date</label><input type="date" name="date" value="${todayStr()}"></div><div class="field"><label>Time</label><input type="time" name="time" value="${nowHM()}"></div></div></details>
-    <div class="form-group" data-marks>${chipsField("marks", "Marked with", MARKS, [], { multi: true })}</div>
     <div data-btv hidden class="info-card" style="margin-top:12px">${raw(dIcon("info", 22))}<span>${BTV_LICENCE_NOTE}. No reporting deadline is set yet; the record exports as a list your vet can use.</span></div>
-    <div data-panel></div>
+    ${moreDetails(html`<div class="field"><label>Date</label><input type="date" name="date" value="${todayStr()}"></div><div class="field"><label>Time</label><input type="time" name="time" value="${nowHM()}"></div>
+      ${textField({ name: "givenBy", label: "Given by", value: me() })}
+      ${textField({ name: "expiry", label: "Expiry", optional: true, placeholder: "06/2027" })}
+      <div data-marks>${chipsField("marks", "Marked with", MARKS, [], { multi: true })}</div><div data-photos></div>`, { open: !!edit })}
+    <div class="wd-keep" data-panel role="status"></div>
   </form>`);
   body.querySelector("[data-cow]").appendChild(cowRow.node);
   const udder = body.querySelector("[data-udder]");
@@ -85,7 +80,7 @@ export default function treatmentSheet(snap, { reason = "Mastitis", animalIds = 
   const prod = () => store.find((p) => p.id === body.querySelector("[name=productId]").value) || null;
   body.querySelector("[name=productId]").addEventListener("change", () => {
     const p = prod(); const isNew = body.querySelector("[name=productId]").value === "__new";
-    body.querySelector("[data-newprod]").hidden = !isNew;
+    body.querySelector("[data-newprod]").hidden = !isNew; body.querySelector("[data-notset]").hidden = !p?.notSet;
     if (p) {
       const set = (n, v) => { const i = body.querySelector(`[name=${n}]`); if (v != null && v !== "") i.value = v; };
       for (const k of ["wdMilkHours", "wdMeatDays"]) body.querySelector(`[name=${k}]`).value = p[k] ?? ""; // blank when there's none for cattle: another medicine's must not stay
@@ -99,35 +94,35 @@ export default function treatmentSheet(snap, { reason = "Mastitis", animalIds = 
     const milking = cowRow.ids().some((id) => { const a = snap.ix.byId.get(id); return a && !isDry(snap.ix, a); });
     const w = mastitisWarning(r, prod(), milking); const wb = body.querySelector("[data-prodwarn]");
     wb.innerHTML = w ? `<div class="warn-card" style="margin:8px 0" role="alert">${dIcon("alert", 22)}<span>${w}</span></div>` : "";
-    body.querySelector("[data-detsum]").textContent = `${[v.batch && `batch ${v.batch}`, v.givenBy, v.date === todayStr() ? `today ${v.time}` : `${v.date} ${v.time}`].filter(Boolean).join(" · ")}`;
+    moreSays(body, [`${givenDay(v.date, todayStr())} ${v.time}`, v.givenBy && `given by ${v.givenBy}`, v.marks?.length ? v.marks.join(" and ").toLowerCase().replace("ams", "AMS") : "not marked"]);
     body.querySelector("[data-mast]").hidden = r !== "Mastitis";
     body.querySelector("[data-btv]").hidden = r !== "BTV-3 vaccine";
     const ids = cowRow.ids(); const dry = ids.length && ids.every((id) => isDry(snap.ix, snap.ix.byId.get(id)));
     const h = +v.wdMilkHours || 0; const panel = body.querySelector("[data-panel]");
     if (!ids.length || v.wdMilkHours === "") { panel.innerHTML = ""; es && es.refresh(); return; }
     const wd = withdrawalFor(snap.s, { date: v.date, time: v.time, doses: v.doses, intervalH: v.intervalH, wdMilkHours: h });
-    const meat = +v.wdMeatDays ? `Meat: ${v.wdMeatDays} days` : "Meat: no withdrawal";
-    panel.innerHTML = !h ? `<div class="withpanel none"><span class="inl">${dIcon("check", 20)}Milk can go in the tank</span><span class="t-callout">No milk withdrawal · ${meat}</span></div>`
-      : dry ? `<div class="withpanel"><span class="inl">${dIcon("stop", 20)}Dry cow — milk out of the tank until</span><b>calving + ${milkingsIn(snap.s, h)}</b><span class="t-callout">${meat}</span></div>`
-      : `<div class="withpanel" role="status"><span class="inl">${dIcon("stop", 20)}Milk out of the tank until</span><b>${wd.label}</b><span class="t-callout">Last dose + ${h} hours · ${meat}</span></div>`;
+    const meat = +v.wdMeatDays ? `Meat ${v.wdMeatDays} days.` : "No meat withdrawal.";
+    panel.innerHTML = !h ? `<div class="ok">Milk can go in the tank. ${meat}</div>`
+      : dry ? `<div class="late">Milk out of the tank until calving + ${milkingsIn(snap.s, h)} (dry cow). ${meat}</div>`
+      : `<div class="late">Milk out of the tank until ${wd.label}. ${meat}</div>`;
     es && es.refresh();
   }
   let es = null;
   // Photos (clots on the strip cup, a CMT paddle, the product label) go on the treatment record.
   const strip = photoStrip({ lid: snap.lid, role: snap.role, parent: { coll: "medicines", label: "Treatment" }, title: "Photos", hint: "Strip cup, CMT, label" });
-  body.appendChild(strip.node);
+  body.querySelector("[data-photos]").appendChild(strip.node);
   if (edit) { // fill in the saved values
     const setv = (n, val) => { const i = body.querySelector(`[name=${n}]`); if (i && val != null) i.value = val; };
     setv("productId", store.some((p) => p.id === edit.productId) ? edit.productId : edit.productName ? "__cur" : "");
     setv("wdMilkHours", edit.wdMilkHours); setv("wdMeatDays", edit.wdMeatDays); setv("batch", edit.batch); setv("expiry", edit.expiry); setv("dose", edit.dose);
     setv("doses", edit.doses); setv("givenBy", edit.givenBy); setv("date", edit.date); setv("time", edit.time);
     const chips = (name, vals) => body.querySelectorAll(`[data-chips=${name}] .chip`).forEach((c) => { const want = [].concat(vals ?? []).map(String); c.setAttribute("aria-checked", String(want.includes(c.dataset.value) || want.includes(c.textContent.trim()))); });
-    chips("intervalH", String(edit.intervalH || 12)); chips("severity", edit.severity); chips("marks", edit.marks || []);
+    chips("marks", edit.marks || []);
   }
   es = entrySheet({
     title: edit ? "Edit treatment" : "Treatment", body, label: edit ? "Save changes" : "Save treatment",
     checks: (v) => { const milking = cowRow.ids().some((id) => { const a = snap.ix.byId.get(id); return a && !isDry(snap.ix, a); }); return [mastitisWarning(v.reason, prod(), milking), ...checkDate(v.date, snap.today, { what: "The treatment date" })].filter(Boolean); },
-    missing: (v) => !cowRow.ids().length ? "Choose the cow to save" : !v.reason ? "Say what it's for" : v.reason === "Mastitis" && !quarterSel.size ? "Tap the quarter to save" : !v.productId || (v.productId === "__new" && !v.newName) ? "Choose the product to save" : v.wdMilkHours === "" ? "Add the milk withdrawal to save" : prod() && prod().wdMeatDays == null && v.wdMeatDays === "" ? "Add the meat withdrawal (0 if none)" : null,
+    missing: (v) => !cowRow.ids().length ? "Choose the cow to save" : !v.productId ? "Choose the medicine to save" : v.productId === "__new" && !v.newName ? "Name the medicine to save" : !v.reason ? "Choose a reason to save" : v.reason === "Mastitis" && !quarterSel.size ? "Tap the quarter to save" : v.wdMilkHours === "" ? "Add the milk withdrawal to save" : prod() && prod().wdMeatDays == null && v.wdMeatDays === "" ? "Add the meat withdrawal (0 if none)" : null,
     async save(v, sh) {
       if (edit) {
         let product = prod(); if (v.productId === "__cur") product = { id: edit.productId || null, name: edit.productName };
@@ -146,10 +141,8 @@ export default function treatmentSheet(snap, { reason = "Mastitis", animalIds = 
       if (r.notes.length) setTimeout(() => toast(r.notes.join(" ")), 4200);
     },
   });
-  // default to the farm's usual mastitis product (B #7) when nothing is chosen yet
-  const preselect = () => { const sel = body.querySelector("[name=productId]"); if (edit || sel.value || values().reason !== "Mastitis") return; const u = usualMastitisProduct(snap, store); if (u) { sel.value = u.id; sel.dispatchEvent(new Event("change", { bubbles: true })); } };
-  preselect(); es.rebase?.();
-  es.form.onChange((n) => { if (n === "reason") preselect(); setTimeout(update, 0); });
+  es.rebase?.();
+  es.form.onChange(() => setTimeout(update, 0));
   body.addEventListener("click", () => setTimeout(update, 0));
   update();
   return es.sheet.done;

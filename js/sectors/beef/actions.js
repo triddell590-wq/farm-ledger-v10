@@ -163,7 +163,7 @@ function recordMove_(lid, snap, { animalIds, groupId, date, housing = false, not
   for (const id of animalIds) { const a = snap.ix.byId.get(id); if (a && a.groupId !== groupId) updateRecord(lid, "animals", a, { groupId, ...(housing ? { housedOn: date } : {}) }); }
   return addRecord(lid, "movements", { kind: housing ? "housing" : "internal", date, animalIds, to: g ? g.name : "", groupId, note });
 }
-export const addGroup = (lid, { name, cls = "", shed = "", fieldId = "" }) => addRecord(lid, "groups", clean({ name, class: cls || null, shed, fieldId }));
+export const addGroup = (lid, { name, cls = "", shed = "", fieldId = "", spaces = null }) => addRecord(lid, "groups", clean({ name, class: cls || null, shed, fieldId, spaces }));
 
 /** Lost tag: fitted now (same number, or new number = IDQ) or a job to fit within the limit. */
 export function recordRetag(lid, a, { date, which = "one", newTag = "", fitted = true }) {
