@@ -154,14 +154,14 @@ async function paint(body, snap) {
     <div data-title>${largeTitle(weekLabel(snap.today), contextLine(snap))}</div>
     ${snap.s.contract.on ? html`<p class="pg-line">Contract finishing${snap.s.contract.integrator ? ` for ${snap.s.contract.integrator}` : ""} · paid ${snap.s.contract.basis}</p>` : ""}
     ${banners.map((b) => html`<div class="pg-banner info">${raw(icon("info"))}<span>${b.text}</span></div>`)}
-    <div class="section" data-strip-wrap>${stripHtml(snap, off)}</div>
     ${alerts.length ? html`<div class="section">${alerts.map((a) => alertCard(a, false))}</div>` : ""}
-    ${pigsMoneyCard(snap)}
+    <div class="section" data-tasks></div>
+    <div class="section" data-strip-wrap>${stripHtml(snap, off)}</div>
     <div class="section">${groupLabel("This week")}${snap.s.breeding ? tilesBreeding(snap) : tilesFinishing(snap)}</div>
     <div class="section">${headRow("Rooms", html`<a class="text-btn" href="${L("rooms")}">See all</a>`)}
       ${allEmpty ? html`<p class="pg-quiet">All rooms empty — record pigs in or a weaning to start.</p>` : ""}<div class="pg-rb">${board.map((x) => roomTile(lid, x))}</div></div>
-    <div class="section" data-tasks></div>
     <div class="section">${deathsLine(snap)}</div>
+    ${pigsMoneyCard(snap)}
   </div>`);
   await taskSection(snap, node);
   body.replaceChildren(node);
@@ -223,11 +223,11 @@ async function paintSmall(body, snap) {
   const perPig = costPerPigSold(costs, pigsOut);
   const node = el(html`<div>
     ${largeTitle("Pigs", `${plural(sows.length, "sow")} · ${plural(boars.length, "boar")} · ${n0(growing)} growing`)}
+    <div class="section" data-tasks></div>
     <div class="section pg-next">${groupLabel("Next")}${next.length ? html`<div class="list">${next.slice(0, 3).map((x) => html`<div class="row no-lead"><span class="main"><span class="primary">${x.t}</span></span><span class="when">${dm(x.d)}</span></div>`)}</div>` : okCard("Nothing coming up. Record a service or a litter to see dates here.")}</div>
     ${money ? html`<div class="section"><div class="list">
       <div class="row no-lead pg-kv"><span class="main"><span class="primary">Cost per pig sold</span><span class="secondary">${perPig != null ? `feed and other costs, last 6 months ÷ ${pl(pigsOut, "pig", "pigs")} sold` : `${pounds(costs)} spent in 6 months · no pigs sold yet`}</span></span><span class="v">${perPig != null ? pounds(perPig) : "—"}</span></div>
       <a class="row no-lead pg-kv" href="${L("sales")}"><span class="main"><span class="primary">Sold this year</span></span><span class="v">${pounds(mf.totalIn)}</span><span class="chev">${raw(icon("chevron"))}</span></a></div></div>` : ""}
-    <div class="section" data-tasks></div>
   </div>`);
   await taskSection(snap, node);
   body.replaceChildren(node);

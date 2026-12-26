@@ -13,7 +13,7 @@ const S = (name, extra = {}) => async (ctx) => { ensureCss(); const m = await im
 
 const routes = [
   { pattern: /^cow\/(?<id>[^/]+)$/, load: S("cow") },
-  { pattern: /^groups$/, load: S("groups") },
+  { pattern: /^groups(?:\/(?<key>[a-z]+))?$/, load: S("groups") },
   { pattern: /^fertility\/(?<view>vet|sires|kpis)$/, load: S("fert-more") },
   { pattern: /^milk\/(?<seg>tank|quality|mastitis|cheques)$/, load: S("milk") },
   { pattern: /^paperwork$/, load: S("paperwork") },

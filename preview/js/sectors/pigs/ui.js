@@ -64,9 +64,11 @@ export function sowRow(snap, sow, cy, { selectable = false, selected = false } =
   const wk = weekDates(snap.today, snap.s.weekStart);
   const p = sow.type === "boar" ? ["neutral", "Boar"] : sowPill(snap.s, c, sow, snap.today, wk[6]);
   const line = sow.type === "boar" ? [sow.breed, sow.tag].filter(Boolean).join(" · ") : sowLine(c, snap.ix, (id) => batchName(snap.ix.batches.get(id))) || (sow.type === "gilt" ? "Gilt · not served yet" : "");
+  // one line a sow (Tom, 26 Dec): what she is doing. Parity, batch and crate are on her page.
+  const brief = { served: `Served ${plural(c.days, "day")} ago`, inpig: `In pig ${plural(c.days, "day")}`, farrowing: `In pig ${plural(c.days, "day")}`, suckling: "Suckling", weaned: `Weaned ${plural(c.weanedDays, "day")} ago`, empty: "To serve" }[c.status] || line || "Not served yet";
   const inner = html`${selectable ? html`<span class="checkbox" aria-hidden="true">${raw(icon("check"))}</span>` : ""}<span class="pg-no">${sowLabel(sow)}</span>
-    <span class="main"><span class="primary">${sow.type === "boar" ? "Boar" : html`<span class="par">P${c.parity}</span>${sow.type === "gilt" && !c.litters.length ? "Gilt" : ""}`}</span><span class="secondary">${line}</span></span>
-    ${p ? pill(p[0], p[1]) : ""}${selectable ? "" : html`<span class="chev">${raw(icon("chevron"))}</span>`}`;
+    <span class="main"><span class="primary">${selectable || sow.type === "boar" ? line : p?.[0] === "late" && /^Overdue/.test(p[1]) ? "In pig" : brief}</span></span>
+    ${p && p[1] !== "Suckling" && p[1] !== "Boar" ? pill(p[0], p[1]) : ""}${selectable ? "" : html`<span class="chev">${raw(icon("chevron"))}</span>`}`;
   if (selectable) return html`<button type="button" class="row pg-sow-row" role="checkbox" aria-checked="${!!selected}" data-sid="${sow.id}">${inner}</button>`;
   return html`<a class="row pg-sow-row" href="#/l/${snap.lid}/sow/${sow.id}" data-sid="${sow.id}">${inner}</a>`;
 }

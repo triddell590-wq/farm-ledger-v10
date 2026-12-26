@@ -61,7 +61,14 @@ function paintBell(items) {
   c.hidden = !n; c.textContent = n > 99 ? "99+" : String(n); c.classList.toggle("late", late);
   b.setAttribute("aria-label", n ? `Needs attention: ${n} legal ${n === 1 ? "deadline" : "deadlines"} late or due soon` : "Needs attention");
 }
-function onScroll() { topbar.classList.toggle("collapsed", window.scrollY > 44); }
+let lastY = 0;
+function onScroll() {
+  const y = Math.max(0, window.scrollY); topbar.classList.toggle("collapsed", y > 44);
+  // the + steps aside while you read down a page, and is back on the way up, at the top and at the end
+  const end = y + window.innerHeight >= document.documentElement.scrollHeight - 40;
+  if (y < 44 || end || y < lastY - 6) fab.classList.remove("away"); else if (y > lastY + 6) fab.classList.add("away");
+  if (Math.abs(y - lastY) > 6) lastY = y;
+}
 
 export function paintSync(state) {
   const s = syncLabel(state);
@@ -142,7 +149,7 @@ export function updateShell(screen) {
   compact.textContent = chrome.compactTitle || "";
   if (!topbar.hidden) paintRail(screen);
   paintTabs(screen);
-  fab.hidden = !chrome.fab;
+  fab.hidden = !chrome.fab; fab.classList.remove("away"); lastY = Math.max(0, window.scrollY);
   app.classList.toggle("has-fab", !!chrome.fab);
   screen.el.classList.toggle("no-chrome", !chrome.tabs);
   onScroll();

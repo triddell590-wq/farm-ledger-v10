@@ -17,6 +17,7 @@ const state = new Map(); // per ledger: { g, q }
 export default async function cows(ctx) {
   const body = el(html`<div class="dairy-page"></div>`);
   const st = state.get(ctx.ledger.id) || { g: "milking", q: "" }; state.set(ctx.ledger.id, st);
+  const from = ctx.params?.query?.g; if (from && GROUPS.some(([g]) => g === from)) { st.g = from; st.q = ""; } // opened from a group
   let last = null;
   const { first, stop } = liveSnap(ctx.ledger, (snap) => { last = snap; paint(body, snap, st); });
   await first; void last;

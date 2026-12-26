@@ -5,12 +5,13 @@ import { html, raw } from "../../core/html.js";
 import { el } from "../../ui/dom.js";
 import { icon } from "../../ui/icons.js";
 import { num } from "../../ui/format.js";
-import { largeTitle, emptyState, groupLabel } from "../../screens/common.js";
+import { largeTitle, emptyState, groupLabel, backLink } from "../../screens/common.js";
 import { liveScreen } from "./screen.js";
 import { sheepFeed, LAMB_GAIN } from "./feed-groups.js";
 import { feedTable, pricesCard, pricesSheet, rationSheet, rationLines, saveGroupFeed, stopGroupFeed, saveFeedPrices } from "../feed-kit.js";
 import { renameMeals } from "../meal-fields.js";
-import { costSection, groupCostLine } from "../beef/feed-cards.js";
+import { costSection } from "../beef/feed-cards.js";
+import { groupRow, groupPage } from "../group-kit.js";
 
 const kgT = (v) => (v >= 1000 ? `${num(v / 1000, 2)} t` : `${num(v, v < 10 ? 1 : 0)} kg`);
 const p2 = (v) => `${v < 0 ? "−" : ""}£${Math.abs(v).toFixed(2)}`;
@@ -30,10 +31,20 @@ export function openMobFeed(snap, f, g) {
     save: (rec) => saveGroupFeed(snap.lid, f.feedGroups, { groupId: g.id, name: g.name }, rec), remove: () => stopGroupFeed(snap.lid, f.feedGroups, g.id) });
 }
 
+const KIND = { ewes: "calf", ewesWithLambs: "calf", rams: "bull", lambs: "lambs", hoggets: "store", eweLambs: "heifer", goats: "cow" };
+
+/** One mob's feed and what it costs: tapped from Feeding. */
+function one(snap, f, id) {
+  const { lid } = snap; const g = f.groups.find((x) => x.mob.id === id); const back = [`#/l/${lid}/feeding`, "Feeding"];
+  if (!g) return html`<div>${backLink(...back)}<div class="card pad">This mob isn't there any more.</div></div>`;
+  return groupPage({ back, kind: KIND[g.mob.class] || "cow", name: g.name, n: g.heads, fg: g.fg, feed: g.fg ? f.rowOf.get(g.fg.id) || null : null,
+    cost: g.fg && f.costs?.priced ? f.costs.byGroup.get(g.fg.id) || null : null, canFeed: f.k.canFeed, animals: [`#/l/${lid}/mob/${id}`, "Open the mob"] });
+}
+
 export default async function feeding(ctx) {
-  let f = null;
-  return liveScreen(ctx, { title: "Feeding", tab: "mobs", depth: 0, paint: (snap) => {
-    f = sheepFeed(snap); const k = f.costs; const lid = snap.lid;
+  let f = null; const id = ctx.match?.groups?.id || null;
+  return liveScreen(ctx, { title: "Feeding", tab: "mobs", depth: id ? 1 : 0, paint: (snap) => {
+    f = sheepFeed(snap); if (id) return one(snap, f, id); const k = f.costs; const lid = snap.lid;
     return html`<div class="feed-kit">${largeTitle("Feeding", "What each mob eats, its cost a head and the margin")}${viewPills(lid, [["mobs", "Mobs"], ["feeding", "Feeding"], ["worms", "Worm & fluke"]], "feeding", "Mob views")}
       ${f.groups.length ? html`<div class="card pad grp-feedsum">
           <span class="grp-fs-line"><span>Meal a day</span><b>${kgT(f.day.kg)}</b></span>
@@ -41,19 +52,15 @@ export default async function feeding(ctx) {
           ${k && k.priced && k.rows.length ? html`<span class="grp-fs-line"><span>Feed cost</span><b>${p2(k.dayCost)} a day</b></span>
             ${k.marginDay != null ? html`<span class="grp-fs-line"><span>Margin over feed (lambs, est.)</span><b class="${k.marginDay >= 0 ? "ok-ink" : "late-ink"}">${p2(k.marginDay)} a day</b></span>` : ""}` : ""}</div>
         <div class="grp-list">${f.groups.map((g) => { const L = g.fg ? rationLines(f.rowOf.get(g.fg.id)) : null; const c = g.fg && k ? k.byGroup.get(g.fg.id) : null;
-          return html`<div class="card grp-card">
-            <div class="row"><a class="main" href="#/l/${lid}/mob/${g.mob.id}"><span class="primary">${g.name}</span><span class="secondary">${num(g.heads)} head</span></a></div>
-            <button type="button" class="row grp-feed" data-mobfeed="${g.mob.id}" ${f.k.canFeed ? "" : "disabled"}><span class="tile neutral">${raw(icon("feed"))}</span><span class="main">
-              <span class="primary">${L ? L.group : "Feed not set"}</span>
-              <span class="secondary">${L ? L.head : f.k.canFeed ? "Tap to set what this mob eats" : "Nobody has set this mob's feed"}</span>
-              ${c && k.priced ? html`<span class="secondary grp-cost">${groupCostLine(c)}</span>` : ""}</span>${f.k.canFeed ? html`<span class="chev">${raw(icon("chevron"))}</span>` : ""}</button></div>`; })}</div>
+          return groupRow({ href: `#/l/${lid}/feeding/${g.mob.id}`, kind: KIND[g.mob.class] || "cow", name: g.name, sub: L ? L.group : "", n: g.heads, attr: `data-mobfeed="${g.mob.id}"`,
+            flag: !L ? ["none", "Feed not set"] : c?.unpricedToday?.length ? ["due", "Feed price needed"] : null }); })}</div>
         ${feedTable(f.day, f.winter, "silage", { canFeed: f.k.canFeed, where: "above" })}
         ${feedTable(f.day, f.winter, "meal", { meals: f.prices.meals, canFeed: f.k.canFeed, where: "above" })}
         ${f.k.money ? html`<div class="section">${groupLabel("Prices")}${pricesCard(f.k, f.prices, { valueLabel: "Lamb price", valueText: +f.prices.lambPpk ? `${num(+f.prices.lambPpk)}p a kg dead` : "" })}</div>` : ""}
         ${f.k.money ? costSection(snap, k, { lid, groupsHref: `#/l/${lid}/feeding`, setWhere: "Mobs → Feeding", pricesAt: "feeding" }) : ""}`
         : emptyState({ sector: "sheep", title: "No mobs yet", body: "Add your mobs first, then set what each one eats." })}</div>`;
   }, after: (node, snap) => {
-    node.querySelectorAll("[data-mobfeed]").forEach((b) => (b.onclick = () => { const g = f.groups.find((x) => x.mob.id === b.dataset.mobfeed); if (g && f.k.canFeed) openMobFeed(snap, f, g); }));
+    node.querySelector("[data-feed]")?.addEventListener("click", () => { const g = f.groups.find((x) => x.mob.id === id); if (g && f.k.canFeed) openMobFeed(snap, f, g); });
     node.querySelectorAll("[data-fg]").forEach((b) => (b.onclick = () => { const fg = f.feedGroups.find((x) => x.id === b.dataset.fg); const g = fg && f.groups.find((x) => x.id === fg.groupId); if (g && f.k.canFeed) openMobFeed(snap, f, g); }));
     node.querySelector("[data-prices]")?.addEventListener("click", () => f.k.canPrices && pricesSheet(f.prices, (v) => { saveFeedPrices(snap.lid, snap.data.finance, v); if (f.k.canFeed) renameMeals(snap.lid, f.feedGroups, v.mealPrices); }, {
       extra: [{ name: "lambPpk", label: "Lamb price (pence a kg dead)", value: f.prices.lambPpk ?? "", hint: "The lamb price is only used for the lambs' margin over feed: their gain × the price × 46% kill-out." }] }));

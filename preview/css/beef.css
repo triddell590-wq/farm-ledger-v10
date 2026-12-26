@@ -162,39 +162,6 @@ body:has(.select-bar) .fab{display:none}
 .finish-row .book-in{grid-column:1 / -1;grid-row:2;justify-self:start;flex-basis:100%;text-align:left;padding:4px 0 0 0;min-height:40px;color:var(--grass-deep);font-weight:700}
 .load-card{margin:0 0 12px}
 
-/* Herd → Groups (Tom, 26 Dec): a simple list, then a page for each group. The colour is the kind of cattle. */
-.beef-page .grp-list{margin-top:14px;display:flex;flex-direction:column;gap:10px}
-.kind-none{--kind:var(--kind-none)}
-.kind-cow{--kind:var(--kind-cow)} .kind-bull{--kind:var(--kind-bull)} .kind-heifer{--kind:var(--kind-heifer)} .kind-calf{--kind:var(--kind-calf)}
-.kind-weanling{--kind:var(--kind-weanling)} .kind-store{--kind:var(--kind-store)} .kind-finisher{--kind:var(--kind-finisher)}
-.beef-page .grp-row{margin:0}
-.grp-row{display:flex;align-items:center;gap:14px;padding:14px 12px;color:var(--ink);text-decoration:none}
-.grp-bar{flex:none;align-self:stretch;width:8px;border-radius:4px;background:var(--kind)}
-.grp-main{flex:1;min-width:0}
-.grp-name{display:block;font-size:19px;line-height:24px;font-weight:700;overflow-wrap:anywhere}
-.grp-sub{display:block;font-size:15px;line-height:20px;color:var(--ink-2)}
-.grp-flag{display:inline-block;margin-top:6px;padding:3px 10px;border-radius:8px;font-size:14px;line-height:20px;font-weight:600;background:var(--surface-2);color:var(--ink-2)}
-.grp-flag.late{background:var(--late-soft);color:var(--late-ink)} .grp-flag.due{background:var(--due-soft);color:var(--due-ink)} .grp-flag.green{background:var(--tl-green);color:var(--tl-on)}
-.grp-n{flex:none;font-size:32px;line-height:36px;font-weight:800;letter-spacing:-.02em}
-.grp-row .chev{flex:none;color:var(--ink-3)}
-a.grp-feedsum:not(.pad){display:flex;align-items:center;gap:8px;min-height:56px;padding:8px 12px 8px 16px;margin-top:10px;color:var(--ink);text-decoration:none;font-size:16px}
-a.grp-feedsum:not(.pad) b{margin-left:auto;text-align:right} a.grp-feedsum:not(.pad) svg{flex:none;color:var(--ink-3)}
-.grp-band{display:flex;align-items:center;gap:12px;background:var(--kind);color:var(--on-kind);border-radius:var(--r-lg);padding:14px 16px;margin-top:4px}
-.grp-t{flex:1;min-width:0}
-.grp-t h1{margin:0;font-size:24px;line-height:29px;font-weight:800;overflow-wrap:anywhere}
-.grp-t > span{display:block;font-size:15px;line-height:20px;margin-top:2px}
-.grp-head{flex:none;text-align:center} .grp-head b{display:block;font-size:36px;line-height:38px;font-weight:800;letter-spacing:-.02em} .grp-head span{font-size:14px;font-weight:600}
-.grp-over{display:flex;align-items:center;gap:8px;padding:10px 16px;margin-top:10px;border-radius:var(--r-md);background:var(--late-soft);color:var(--late-ink);font-weight:700}
-.grp-over svg{width:20px;height:20px;flex:none}
-.grp-table{padding:4px 16px}
-.grp-table table{width:100%;border-collapse:collapse;font-size:17px;line-height:22px}
-.grp-table th,.grp-table td{padding:11px 0 11px 12px;text-align:right;font-weight:400;white-space:nowrap}
-.grp-table th:first-child{padding-left:0;text-align:left;white-space:normal;overflow-wrap:anywhere}
-.grp-table thead th{padding-top:8px;padding-bottom:2px;font-size:14px;line-height:18px;color:var(--ink-2)}
-.grp-table tbody tr + tr > *{border-top:1px solid var(--hair)}
-.grp-table td b{font-weight:800}
-.grp-since{color:var(--ink-2);font-size:15px;margin-left:6px}
-.grp-acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:16px 0 8px}
 /* BCRS traffic lights (Tom, 25 Dec) */
 .tl-green{--tl:var(--tl-green);--tl-ink:var(--tl-on)} .tl-amber{--tl:var(--tl-amber);--tl-ink:var(--tl-on-amber)}
 .tl-red{--tl:var(--tl-red);--tl-ink:var(--tl-on)} .tl-over{--tl:var(--tl-over);--tl-ink:var(--tl-on)}

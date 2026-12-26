@@ -16,14 +16,20 @@ export function wordsOf(tsv) {
 }
 /** Least squares x = a + b*y. */
 function fit(pts) { const n = pts.length; const my = pts.reduce((t, p) => t + p.y, 0) / n, mx = pts.reduce((t, p) => t + p.x, 0) / n; let a = 0, b = 0; for (const p of pts) { a += (p.y - my) * (p.x - mx); b += (p.y - my) ** 2; } const k = b ? a / b : 0; return { a: mx - k * my, b: k }; }
+const mean = (pts, k) => pts.reduce((t, p) => t + p[k], 0) / pts.length;
 const at = (l, y) => l.a + l.b * y;
 
-/** Rows and the two date lines from the words of a whole-page read. null when it isn't this table. */
+// Where a date is, in the quick read: small print beside a rule often loses a slash or has it read as a
+// figure ("14122026", "141022024[912345"). Only its place is used; the date itself is read again later.
+const DATE = /(^|\D)[0-3]\d[\/147]?[01]\d[\/147]?(?:19|20)\d{2}|\d{2}\/\d{1,2}[\/147]?\d{4}/g;
+
+/** Rows and the two date lines from the words of a whole-page read. null when it isn't this table.
+ *  few = there were hardly any dates to go on (a short last page): findGrid then wants every rule seen. */
 export function findRows(words, W) {
   const pts = [];
-  for (const w of words) for (const m of w.text.matchAll(/\d{2}\/\d{1,2}[\/147]?\d{4}/g)) pts.push({ x: w.x + (w.w * m.index) / w.text.length, y: w.y + w.h / 2, h: w.h });
-  if (pts.length < 4) return null;
-  const tol = W * 0.009; let left = pts; const lines = [];
+  for (const w of words) for (const m of w.text.matchAll(DATE)) pts.push({ x: w.x + (w.w * (m.index + (m[1] || "").length)) / w.text.length, y: w.y + w.h / 2, h: w.h });
+  if (pts.length < 4) return onePair(pts, W);
+  const tol = W * 0.009; let left = pts, few = false; const lines = [];
   while (left.length >= 2 && lines.length < 4) {
     let best = [];
     for (let i = 0; i < left.length; i++) for (let j = i + 1; j < left.length; j++) {
@@ -31,12 +37,19 @@ export function findRows(words, W) {
       const b = (q.x - p.x) / (q.y - p.y); if (Math.abs(b) > 0.25) continue; const l = { a: p.x - b * p.y, b };
       const on = left.filter((r) => Math.abs(r.x - at(l, r.y)) < tol); if (on.length > best.length) best = on;
     }
-    if (best.length < 2 || (lines[0] && best.length < lines[0].pts.length * 0.3)) break;
+    if (best.length < 2) break;
+    if (lines[0] && best.length < lines[0].pts.length * 0.3) { if (lines.length > 1) break; few = true; }
     lines.push({ ...fit(best), pts: best }); left = left.filter((p) => !best.includes(p));
   }
-  if (lines.length < 2) return null;
+  if (lines.length < 2) return onePair(pts, W);
   const midY = med(pts.map((p) => p.y)); lines.sort((p, q) => at(p, midY) - at(q, midY));
-  const [L1, L2] = lines; const unit = (y) => at(L2, y) - at(L1, y);
+  const [L1, L2] = lines;
+  // on a short page one date read a little to the side tips its whole line, so the two share their lean
+  if (Math.min(L1.pts.length, L2.pts.length) < 5) {
+    let up = 0, down = 0; for (const { pts: on } of [L1, L2]) { const y = mean(on, "y"), x = mean(on, "x"); for (const p of on) { up += (p.y - y) * (p.x - x); down += (p.y - y) ** 2; } }
+    const b = down ? up / down : 0; for (const l of [L1, L2]) { l.b = b; l.a = mean(l.pts, "x") - b * mean(l.pts, "y"); }
+  }
+  const unit = (y) => at(L2, y) - at(L1, y);
   if (unit(midY) < W * 0.05) return null;
   // the page's tilt: how far an In Date sits above or below the birth date on its row
   const near = unit(midY) * 0.12; const pairs = [];
@@ -46,13 +59,24 @@ export function findRows(words, W) {
   const rows = []; for (const y of ys) { const r = rows[rows.length - 1]; if (r && y - r.y < near) { r.n++; r.y += (y - r.y) / r.n; } else rows.push({ y, n: 1 }); }
   const pitch = med(rows.slice(1).map((r, i) => r.y - rows[i].y)) || unit(midY) * 0.38;
   for (let i = 0; i < rows.length - 1; i++) { const k = Math.round((rows[i + 1].y - rows[i].y) / pitch); if (k > 1 && k < 6) { const step = (rows[i + 1].y - rows[i].y) / k; rows.splice(i + 1, 0, ...Array.from({ length: k - 1 }, (_, j) => ({ y: rows[i].y + step * (j + 1), n: 0 }))); i += k - 1; } }
-  return { L1, L2, tilt, rows: rows.map((r) => r.y), pitch };
+  return { L1, L2, tilt, rows: rows.map((r) => r.y), pitch, few };
+}
+/** A page with one animal (or one row that could be read): its birth date and In Date, side by side. The
+ *  columns run square to the row. */
+function onePair(pts, W) {
+  const s = [...pts].sort((a, b) => a.x - b.x);
+  for (const p of s) {
+    const q = s.find((r) => r.x - p.x > W * 0.05 && Math.abs(r.y - p.y) < (r.x - p.x) * 0.12); if (!q) continue;
+    const t = (q.y - p.y) / (q.x - p.x); const line = (r) => ({ a: r.x + t * r.y, b: -t, pts: [r] });
+    return { L1: line(p), L2: line(q), tilt: { a: t, b: 0 }, rows: [p.y], pitch: (q.x - p.x) * 0.38, few: true };
+  }
+  return null;
 }
 
 /** Grey picture + rows -> the place of every box. img = { g: Uint8Array, w, h }; found is from
  *  findRows, already in img's pixels. */
 export function findGrid(img, found) {
-  const { g, w, h } = img; const { L1, L2, tilt, rows, pitch } = found;
+  const { g, w, h } = img; const { L1, L2, tilt, rows, pitch, few } = found;
   const unit = (y) => at(L2, y) - at(L1, y); const X = (u, y) => at(L1, y) + u * unit(y);
   const Y = (y, x) => y + (at(tilt, y) * (x - at(L1, y))); // y is measured on the birth-date line
   const px = (x, y) => { x = Math.round(x); y = Math.round(y); return x < 0 || y < 0 || x >= w || y >= h ? 255 : g[y * w + x]; };
@@ -61,7 +85,7 @@ export function findGrid(img, found) {
   // a rule is a thin line darker than the paper on both sides
   const vInk = (u, y, d0) => { const x = X(u, y) + d0; const yy = Y(y, x); let c = 255; for (let d = -1; d <= 1; d++) c = Math.min(c, px(x + d, yy)); return Math.min(px(x - reach, yy), px(x + reach, yy)) - c > 14 ? 1 : 0; };
   // the middle of the page first: in perspective a column drifts off its u towards the top and bottom
-  const half = Math.min((rows[rows.length - 1] - rows[0]) / 2 + pitch * 0.2, Math.max(pitch * 2, (rows[rows.length - 1] - rows[0]) * 0.22)), mid = (rows[0] + rows[rows.length - 1]) / 2; const top = mid - half, bot = mid + half; const du = 1 / U; const cov = [];
+  const half = Math.min((rows[rows.length - 1] - rows[0]) / 2 + pitch * (rows.length > 1 ? 0.2 : 0.4), Math.max(pitch * 2, (rows[rows.length - 1] - rows[0]) * 0.22)), mid = (rows[0] + rows[rows.length - 1]) / 2; const top = mid - half, bot = mid + half; const du = 1 / U; const cov = [];
   const step = Math.max(2, (bot - top) / 160);
   // each rule has its own lean in a slanted photo, so try a few either side of what the dates suggest
   const lean = 0.075, dk = 1.2 / half;
@@ -73,12 +97,14 @@ export function findGrid(img, found) {
   let peaks = []; for (let i = 0; i < cov.length; i++) { if (cov[i][1] < 0.45) continue; const p = peaks[peaks.length - 1]; if (p && cov[i][0] - p[0] < 0.07) { if (cov[i][1] > p[1]) peaks[peaks.length - 1] = cov[i]; } else peaks.push(cov[i]); }
   const lean4 = (u) => peaks.reduce((b, p) => (Math.abs(p[0] - u) < Math.abs(b[0] - u) ? p : b), [99, 0, 0])[2]; // a rule not seen leans like its neighbour
   // letters lined up down a column look like a faint rule: a real one runs nearly the whole way
-  peaks = peaks.filter((p) => p[1] >= 0.68);
+  // (down a single row letters nearly do too, so there it must be clearer still)
+  peaks = peaks.filter((p) => p[1] >= (few ? 0.8 : 0.68));
   let us = peaks.map((p) => p[0]); const seen = us.length;
   // count outwards from the two rules beside the births: 4 more to the left, then on to the right
   const born = us.findIndex((u) => u > -0.16 && u < 0.03), came = us.findIndex((u) => u > 0.86 && u < 1.03); let cutOff = false;
   const sound = born === 4 && came === 6;
   const lastX = X(us[us.length - 1] ?? 0, rows[0]);
+  if (few && !(sound && seen === 14)) return null; // so few dates prove nothing by themselves
   if (!(sound && us.length === 14)) {
     if (sound && us.length > 7 && us.length < 14 && (w - lastX) / unit(rows[0]) < 0.75) { cutOff = true; while (us.length < 14) us.push(us[us.length - 1] + 1); } // ran out of picture
     else if (us.length > 7 && born >= 0 && born < 4 && came === born + 2 && us.length === 10 + born && X(us[0], rows[0]) / unit(rows[0]) < 0.5) { cutOff = true; while (us.length < 14) us.unshift(us[0] - 1); }
@@ -89,7 +115,7 @@ export function findGrid(img, found) {
   const rule = (from, to) => { let b = [0.4, null]; for (let y = from; y <= to; y += 0.5) { const v = hInk(y); if (v > b[0]) b = [v, y]; } return b[1]; };
   // the rows are the spaces between the rules: never guessed from which dates happened to be read
   let marks = []; for (let y = 6 * s; y < h - 4; y++) { const v = hInk(y); if (v < 0.55) continue; const p = marks[marks.length - 1]; if (p && y - p[0] < 30 * s) { if (v > p[1]) marks[marks.length - 1] = [y, v]; } else marks.push([y, v]); }
-  if (marks.length < 3) return null;
+  if (marks.length < (few ? 2 : 3)) return null;
   marks = marks.map((m) => m[0]); const gaps = marks.slice(1).map((y, i) => y - marks[i]); const boxes = [];
   marks.slice(1).forEach((y1, i) => {
     const y0 = marks[i], usual = med(gaps.slice(Math.max(0, i - 3), i + 4)); const k = Math.round((y1 - y0) / usual); const cuts = [y0]; let guess = false;
