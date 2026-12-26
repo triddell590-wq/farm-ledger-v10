@@ -25,6 +25,14 @@ export function mobLines(snap, m) {
   return out;
 }
 
+/** The one thing to know about a mob in the list; the rest is on its own page. */
+function mobFlag(snap, m) {
+  const w = mobWithdrawal(snap.data, m.id, snap.today); if (w) return ["late", `Withdrawal to ${short(w.until)}`];
+  const l = lastLame(snap.data, m.id); if (l && l.pct > snap.s.lameTarget) return ["due", `${l.pct}% lame`];
+  if (m.class !== "rams" && fecDue(snap.data, m.id, snap.today)) return ["due", "Egg count due"];
+  return null;
+}
+
 export default async function mobs(ctx) {
   return liveScreen(ctx, { title: "Mobs", tab: "mobs", depth: 0, paint: (snap) => {
     const t = snap.totals; const list = activeMobs(snap.data); const write = canWrite(snap.role, "mobs");
@@ -33,7 +41,7 @@ export default async function mobs(ctx) {
     return html`<div>${largeTitle("Mobs", ctxLine)}${viewPills(snap.lid, [["mobs", "Mobs"], ["feeding", "Feeding"], ["worms", "Worm & fluke"]], "mobs", "Mob views")}
       ${write && list.length ? html`<div style="display:flex;justify-content:flex-end;margin-top:-4px"><button type="button" class="text-btn" data-flow="newMob">${raw(icon("plus"))} New mob</button></div>` : ""}
       <div class="field search-field card" style="display:flex;align-items:center;gap:8px;padding:0 14px;margin:8px 0 12px">${raw(icon("search"))}<input type="search" placeholder="Find a sheep: tag or last 5 digits" aria-label="Find a sheep by tag" data-q style="flex:1;border:0;background:transparent;font:inherit;min-height:48px;color:var(--ink);outline:none"></div><div data-hits></div>
-      ${list.length ? html`<div class="list">${list.map((m) => mobRow(snap, m, { lines: mobLines(snap, m) }))}</div>`
+      ${list.length ? html`<div class="list">${list.map((m) => mobRow(snap, m, { flag: mobFlag(snap, m) }))}</div>`
         : emptyState({ sector: "sheep", title: "No sheep yet", body: "Start with your mobs — how many ewes, rams and lambs and where they are. Add tags later if you use EID.", action: write ? "Add a mob" : null, actAttr: 'data-flow="newMob"' })}
       <p class="foot-note">Counts change with lambing, tagging, deaths, sales and moves. Individual sheep appear inside a mob when you use EID.</p>
       ${closed.length ? html`<details class="card pad"><summary class="t-strong">Closed mobs (${closed.length})</summary><div class="list" style="margin-top:8px">${closed.map((m) => html`<a class="row no-lead" href="#/l/${snap.lid}/mob/${m.id}"><span class="main"><span class="primary">${m.name}</span><span class="secondary">merged or emptied</span></span></a>`)}</div></details>` : ""}</div>`;

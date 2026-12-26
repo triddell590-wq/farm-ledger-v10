@@ -10,6 +10,9 @@ import { liveScreen, flowArg } from "./live.js";
 import { dm, d2, n0, n1, pctText, pounds, pill } from "../ui.js";
 import { batchName } from "../model/batches.js";
 
+import { batchMoney } from "./batches.js";
+import { twoWay, p2 } from "../../group-kit.js";
+
 export default async function batch(ctx) {
   const id = ctx.match.groups.id;
   return liveScreen(ctx, { title: "Batch", tab: "batches", paint: (snap) => {
@@ -17,6 +20,7 @@ export default async function batch(ctx) {
     if (!b) return html`<div>${back}${largeTitle("Batch not found")}</div>`;
     const f = snap.c.bf.get(id); const room = snap.ix.rooms.get(b.roomId); const money = canRead(snap.role, "finance");
     if (!f) return html`<div>${back}${largeTitle(batchName(b), "Being served — no pigs growing yet")}<div class="card pad t-callout ink-2">This breeding batch becomes a growing batch when its litters are weaned.</div></div>`;
+    const bm = money && !b.closed ? batchMoney(f, snap.s) : null;
     const est = f.final ? "" : " (estimate)";
     const tile = (label, value, delta, formula, tone = "") => html`<button type="button" class="num-tile" data-f="${formula}"><span class="label">${label}</span><span class="value ${tone}">${raw(value)}</span><span class="delta">${delta}</span></button>`;
     const ws = [...(b.sampleWeighs || [])].sort((x, y) => y.date.localeCompare(x.date));
@@ -36,6 +40,7 @@ export default async function batch(ctx) {
         ${money ? tile("Feed cost / kg gain", f.costPerKgGain != null ? `${Math.round(f.costPerKgGain * 100)}p` : "—", f.feedPounds ? `${pounds(f.feedPounds)} feed` : "no feed £ yet", `Feed £ ÷ kg gained = ${pounds(f.feedPounds)} ÷ ${n0(f.kgGain)} kg.`) : tile("Feed used", `${n1(f.feedUsed / 1000)}<small> t</small>`, `${f.feedLoads} loads`, "Feed delivered to this batch minus the last bin reading.")}
         ${tile("Mortality", pctText(f.mortPct), `${f.died} of ${n0(f.numberIn)}`, `Deaths ÷ pigs in = ${f.died} ÷ ${n0(f.numberIn)}. Target ${f.targetMort}%.`, f.mortPct * 100 > f.targetMort ? "due" : "")}
       </div><p class="pg-note" data-formula hidden></p></div>
+      ${bm ? html`<div class="section">${groupLabel("Feed money so far (est.)")}${twoWay([["Feed", bm.perPig != null ? p2(bm.perPig) : "—", p2(bm.feed)], bm.margin != null ? ["Left after feed", bm.marginPerPig != null ? p2(bm.marginPerPig) : "—", p2(bm.margin), bm.margin >= 0 ? "ok-ink" : "late-ink"] : null].filter(Boolean))}${bm.perKg != null ? html`<p class="hint">${p2(bm.perKg)} of feed for each kg gained.</p>` : ""}</div>` : ""}
       ${!b.closed && b.stage !== "weaner" ? html`<div class="section"><div class="list"><a class="row no-lead pg-kv" href="#/l/${lid}/ship/${id}"><span class="main"><span class="primary">Ship from</span><span class="secondary">at ${snap.s.targetLive} kg live · ${f.shipDays} days on farm</span></span><span class="v">${f.shipDate ? dm(f.shipDate) : "—"}</span><span class="chev">${raw(icon("chevron"))}</span></a></div></div>` : ""}
       <div class="section"><div class="list">
         <div class="row no-lead pg-kv"><span class="main"><span class="primary">Pigs</span><span class="secondary">In ${n0(f.numberIn)} · Died ${f.died} · Culled ${f.culled} · Out ${n0(f.out)}</span></span><span class="v">${n0(f.onFarm)}<small>on farm</small></span></div>

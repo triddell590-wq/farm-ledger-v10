@@ -33,6 +33,15 @@ then "well ordered, relevant and easy to read"; pop-ups are "clumsy", e.g. scrol
 - The broiler check no longer saves a humidity of 60% that nobody read.
 - Lists of cattle or rooms to pick from still scroll (stage 3).
 
-## Not in this stage
-Today, long lists incl. dairy Groups and sheep Feeding, the + menu (stage 3).
+## What is saved
 No change to what is saved, except that a route or egg withdrawal nobody entered is no longer made up.
+
+## Stage 3: Today, the lists and the + menu
+- Every ledger's first screen runs: warnings, jobs, the season's figures, money. Two exceptions: dairy keeps the
+  milk-out-of-the-tank board first, and broilers keep the house cards (they hold the AM/PM checks) above the job list.
+- The + menu shows the few entries for the screen, then everything else under headings.
+- The + button steps aside while reading down and is back on the way up, at the top and at the end.
+- A list row has one key figure and at most one warning (beef cattle can show their light and a withdrawal). What
+  came off the rows is on the animal's, batch's or mob's own page; pig batch feed money moved to the batch page.
+- Dairy Groups and sheep Feeding work like beef Groups: a row a group, then a page with feed and money.
+- An overdue sow shows days past her due date (it showed days in pig).

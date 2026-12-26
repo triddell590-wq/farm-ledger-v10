@@ -70,16 +70,17 @@ async function paint(body, snap) {
   const notIn = stage.stage === "tupping" && !snap.cy.actual && !snap.data.events.some((e) => !e.deleted && e.kind === "raddle" && e.date >= snap.cy.ramsIn && e.date < snap.cy.nextRamsIn);
   const node = el(html`<div>
     ${largeTitle("Flock", contextLine(snap))}${viewPills(snap.lid, [["flock", "Flock"], ["rams", "Rams"]], "flock", "Flock views")}
-    ${/* one stage control (review B #25): the Sheep year tab has the stages; Flock keeps the chip */ ""}
-    ${notIn ? html`<p class="ynote">Rams not in yet · planned ${short(snap.cy.ramsIn)}${auto ? "" : ` · showing ${STAGE_NAMES[shown].toLowerCase()} (set by you)`}</p>` : html`<p class="ynote">Today: day ${stage.day} of ${STAGE_NAMES[stage.stage].toLowerCase()}${auto ? "" : ` · showing ${STAGE_NAMES[shown].toLowerCase()} (set by you)`}</p>`}
-    <button type="button" class="stage-chip" data-stage>${raw(icon("clock"))}Stage: ${STAGE_NAMES[shown]} · change</button>
     ${restricted ? banner("late", restricted.title, restricted.body) : ""}
-    ${sheepMoneyCard(snap)}
     ${bannerA.map((a) => banner("info", a.title, " " + a.body))}
     ${alerts.length ? html`<div class="section" data-alerts>${alerts.slice(0, 3).map((a) => alertCard(a, false))}${alerts.length > 3 ? html`<button type="button" class="text-btn" data-more-alerts style="margin-top:4px">${alerts.length - 3} more ${alerts.length - 3 === 1 ? "thing needs" : "things need"} attention ›</button>` : ""}</div>` : ""}
-    <div class="section">${groupLabel(STAGE_NAMES[shown])}${board(shown, snap)}</div>
     <div class="section" data-tasks>${groupLabel("To do today", nowCount(tasks, snap.today) || "")}${morning ? html`<div class="info-card" style="margin-bottom:8px">${raw(icon("info"))}<span>${morning}</span></div>` : ""}</div>
+    <div class="section">${groupLabel(STAGE_NAMES[shown])}
+    ${/* one stage control (review B #25): the Sheep year tab has the stages; Flock keeps the chip */ ""}
+    ${notIn ? html`<p class="ynote">Rams not in yet · planned ${short(snap.cy.ramsIn)}${auto ? "" : ` · showing ${STAGE_NAMES[shown].toLowerCase()} (set by you)`}</p>` : html`<p class="ynote">Today: day ${stage.day} of ${STAGE_NAMES[stage.stage].toLowerCase()}${auto ? "" : ` · showing ${STAGE_NAMES[shown].toLowerCase()} (set by you)`}</p>`}
+    <button type="button" class="stage-chip" style="margin-bottom:12px" data-stage>${raw(icon("clock"))}Stage: ${STAGE_NAMES[shown]} · change</button>
+      ${board(shown, snap)}</div>
     <div class="section">${groupLabel(`Lamb funnel · ${f.crop}`, html`<a class="text-btn" href="#/l/${lid}/funnel">Full funnel</a>`)}${f.enough ? funnelView(f, { compact: true }) : html`<div class="card pad t-callout ink-2">The funnel fills as you record rams in, scanning, lambing and weaning.</div>`}</div>
+    ${sheepMoneyCard(snap)}
     <p class="mob-strip"><a href="#/l/${lid}/mobs">${plural(mobs.length, "mob")} · ${plural(t.ewes, "ewe")} · ${plural(t.rams, "ram")} · ${t.eweLambs ? `${plural(t.eweLambs, "ewe lamb")} · ` : ""}${plural(t.lambs, "lamb")}${t.goats ? " · " + plural(t.goats, "goat") : ""}</a></p>
   </div>`);
   const tb = node.querySelector("[data-tasks]");

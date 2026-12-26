@@ -31,6 +31,7 @@ for (const mode of ["light", "dark"]) {
     await p.locator("[data-wk='1']").click(); await H.settle(p, 500); await s("02-week-next");
     await p.locator("[data-wk='-1']").click(); await H.settle(p, 400);
     await p.locator(".pg-wd.today").click(); await H.settle(p, 500); await s("03-day-sheet"); await close();
+    await p.evaluate(() => window.scrollTo(0, 0)); await H.settle(p, 400); // the + is out of the way part way down a page
     await p.locator(".fab").click(); await H.settle(p, 500); await s("04-quick-add"); await close();
     await L("/sows"); await s("10-sows");
     await L(`/sow/${S("1190")}`); await s("11-sow-suckling");

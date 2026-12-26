@@ -12,10 +12,10 @@ import { liveSnap } from "./data.js";
 import { onFarm, classOf, CLASS_NAMES } from "./model/animals.js";
 import { feedForGroup, rationOn, mealToday, pitGeom, silageList } from "./model/feed.js";
 import { costsFor } from "./feed-cards.js";
+import { groupRow, kgT, p2 } from "../group-kit.js";
+export { kgT, p2 };
 
 const plural = (n, one, many) => `${num(n)} ${n === 1 ? one : many}`;
-export const kgT = (v) => (v >= 1000 ? `${num(v / 1000, 2)} t` : `${num(v, v < 10 ? 1 : 0)} kg`);
-export const p2 = (v) => `${v < 0 ? "−" : ""}£${Math.abs(v).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 /** The group's kind sets its colour: what was picked for it, or else what most of its cattle are. */
 function kindOf(snap, g, members) {
   if (g.class) return g.class;
@@ -60,10 +60,7 @@ function render(snap) {
   const loose = data.animals.filter((a) => onFarm(a) && !a.groupId).length;
   const feedDay = k && k.priced && k.rows.length ? p2(k.dayCost) : book.meal.kg ? `${kgT(book.meal.kg)} meal` : "";
   const node = el(html`<div>${largeTitle("Groups", `${plural(gs.length, "group", "groups")}${loose ? ` · ${plural(loose, "animal", "cattle")} not in a group` : ""}`)}${herdViews(lid, "groups")}
-    ${gs.length ? html`<div class="grp-list">${gs.map((f) => { const [tone, words] = groupFlag(f, book);
-        return html`<a class="card grp-row kind-${f.kind}" href="#/l/${lid}/groups/${f.g.id}"><span class="grp-bar" aria-hidden="true"></span>
-          <span class="grp-main"><b class="grp-name">${f.g.name}</b>${f.kindName || f.place ? html` <span class="grp-sub">${[f.kindName, f.place].filter(Boolean).join(", ")}</span>` : ""} <span class="grp-flag ${tone}">${words}</span></span>
-          <span class="grp-n">${num(f.n)}<span class="sr-only"> head</span></span><span class="chev">${raw(icon("chevron"))}</span></a>`; })}</div>
+    ${gs.length ? html`<div class="grp-list">${gs.map((f) => groupRow({ href: `#/l/${lid}/groups/${f.g.id}`, kind: f.kind, name: f.g.name, sub: [f.kindName, f.place].filter(Boolean).join(", "), flag: groupFlag(f, book), n: f.n }))}</div>
         <a class="card grp-feedsum" href="#/l/${lid}/feed"><span>Feed for all groups</span><b>${feedDay ? `${feedDay} a day` : "Not set yet"}</b>${raw(icon("chevron"))}</a>`
       : emptyState({ sector: "beef", title: "No groups yet", body: "Groups are how you treat, weigh, feed and move cattle together — e.g. “Shed 2 finishers”." })}
     ${can ? html`<div class="act-grid"><button type="button" class="btn" data-new>Add a group</button><button type="button" class="btn secondary" data-move>Move cattle</button></div>` : ""}

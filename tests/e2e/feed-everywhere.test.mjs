@@ -29,26 +29,28 @@ test("dairy: Paperwork is a tab; Feed and silage has the fodder budget; Cows →
   await H.go(p, `/l/${lid}/paperwork`); assert.match(await text(p), /Medicine/);
   assert.equal(await p.locator(".screen:last-child .back-link").count(), 0, "a tab has no back link");
   await H.go(p, `/l/${lid}/groups`); assert.match(await text(p), /Milking/);
-  await p.locator('[data-group="milking"]').click(); await setFeed(p, 280, 1400);
-  const t = await text(p); assert.match(t, /280 kg meal \+ 1,400 kg silage a day/);
+  await p.locator('[data-group="milking"]').click(); await H.settle(p, 500); await p.locator("[data-feed]").click(); await setFeed(p, 280, 1400);
+  assert.match(await text(p), /Meal ?[\d.]+ kg ?280 kg/); assert.match(await text(p), /See the \d+ cows/);
+  await H.go(p, `/l/${lid}/groups`); const t = await text(p); assert.match(t, /280 kg meal \+ 1,400 kg silage a day/);
   await H.go(p, `/l/${lid}/feed`); const f = await text(p);
   assert.match(f, /Silage a day/); assert.match(f, /Meal a day/); assert.match(f, /Milking/);
   assert.match(f, /Fodder budget|No silage recorded/);
   assert.deepEqual(errors, []); await p.context().close();
 });
 
-test("sheep: Mobs → Feeding sets a mob's feed; the Mobs list shows it", async () => {
+test("sheep: Mobs → Feeding sets a mob's feed; the mob's page shows it", async () => {
   const { p, lid, errors } = await farm("sheep", seedSheep);
   await H.go(p, `/l/${lid}/feeding`); assert.match(await text(p), /What each mob eats/);
-  await p.locator("[data-mobfeed]").first().click(); await setFeed(p, 60, null);
+  await p.locator("[data-mobfeed]").first().click(); await H.settle(p, 500); await p.locator("[data-feed]").click(); await setFeed(p, 60, null);
+  await H.go(p, `/l/${lid}/feeding`);
   assert.match(await text(p), /60 kg meal a day/);
-  await H.go(p, `/l/${lid}/mobs`); assert.match(await text(p), /Fed 60 kg meal a day/);
+  await p.locator("[data-mobfeed]").first().click(); await H.settle(p, 500); await p.getByText("Open the mob").click(); await H.settle(p, 500); assert.match(await text(p), /Fed 60 kg meal a day/);
   assert.deepEqual(errors, []); await p.context().close();
 });
 
 test("pigs: Batches shows feed money for the owner, no errors", async () => {
   const { p, lid, errors } = await farm("pigs", seedPigs);
   await H.go(p, `/l/${lid}/batches`); const t = await text(p);
-  assert.match(t, /Feed so far|Feed £/);
+  assert.match(t, /Feed so far/); assert.doesNotMatch(t, /a kg gained/, "one fact a row"); await p.locator(".pg-batch-row").last().click(); await H.settle(p, 500); assert.match(await text(p), /Feed money so far/);
   assert.deepEqual(errors, []); await p.context().close();
 });

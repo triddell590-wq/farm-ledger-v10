@@ -232,3 +232,6 @@ button.num-tile{text-align:left;font:inherit;border:0;cursor:pointer}
 
 .pg-pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .pg-kv .v.wrap{white-space:normal}
+
+.pg-sow-row{min-height:52px;padding-top:6px;padding-bottom:6px}
+.pg-batch-row .main .pill{align-self:flex-start;margin-top:4px}

@@ -64,8 +64,9 @@ for (const [type, seed, path, open] of [["dairy", seedDairy, "groups", '[data-gr
   test(`${type}: a group's own meal and price`, async () => {
     const { p, lid, errors } = await farm(type, seed);
     await H.go(p, `/l/${lid}/${path}`); await H.settle(p, 500);
-    await p.locator(open).first().click(); await feedNewMeal(p, "18% nut", 350, 100);
-    const t = await text(p); assert.match(t, /100 kg meal \(18% nut\) a day/); assert.match(t, /£35\.00 a day/);
+    await p.locator(open).first().click(); await H.settle(p, 500); await p.locator("[data-feed]").click(); await feedNewMeal(p, "18% nut", 350, 100);
+    assert.match(await text(p), /18% nut.*100 kg/); assert.match(await text(p), /Feed cost.*£35\.00/);
+    await H.go(p, `/l/${lid}/${path}`); await H.settle(p, 500); const t = await text(p); assert.match(t, /100 kg meal \(18% nut\) a day/); assert.match(t, /£35\.00 a day/);
     await H.go(p, `/l/${lid}/${type === "sheep" ? "feeding" : "feed"}`); await H.settle(p, 500);
     await p.locator("[data-prices]").click(); await H.settle(p, 400);
     await p.locator(".sheet [data-addmeal]").click(); await p.locator(".sheet input[name=mn1]").fill("Rolled barley"); await p.locator(".sheet input[name=mp1]").fill("210"); await save(p);

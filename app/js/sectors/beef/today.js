@@ -1,5 +1,5 @@
-// Beef → Today (design/10 §3): header with season mode, alerts, the season block, To do today,
-// Coming up this week, herd strip. Season modes reorder, never hide.
+// Beef → Today. The order (Tom, 26 Dec), the same in every ledger: what is wrong, what to do today,
+// the figures for the season, then money. Season modes only change which figures come first.
 import { newsworthy } from "../../content/region-rules.js";
 import { html, raw } from "../../core/html.js";
 import { el } from "../../ui/dom.js";
@@ -77,15 +77,15 @@ async function paint(body, snap) {
 
   const node = el(html`<div>
     ${largeTitle("Today", contextLine(snap))}
-    <button type="button" class="mode-chip" data-mode>${raw(icon("clock"))}${MODE_NAMES[mode]} mode${auto ? "" : " (set by you)"} · change</button>
+    ${snap.meta.settings?.suspicion ? html`<div class="alert late" style="margin-top:12px"><span class="a-icon">${raw(icon("alert"))}</span><div><div class="a-title">Holding restricted: ${snap.meta.settings.suspicion.what} suspicion</div><div class="a-body">Cattle can only go direct to slaughter until the results are back.</div><div class="a-actions"><a class="text-btn" href="#/l/${lid}/disease">Record the result</a></div></div></div>` : ""}
     ${alerts.length ? html`<div class="section" data-alerts>${alerts.slice(0, 3).map((a) => alertCard(a, false))}${alerts.length > 3 ? html`<button type="button" class="text-btn" data-more-alerts style="margin-top:4px">${alerts.length - 3} more ${alerts.length - 3 === 1 ? "thing needs" : "things need"} attention ›</button>` : ""}</div>` : ""}
     ${beefBanner(snap.s).filter((b) => newsworthy(b, today)).map((n) => html`<div class="info-card disease-banner ${n.level}" style="margin-top:12px">${raw(icon(n.level === "info" ? "info" : "alert"))}<span>${n.text}</span></div>`)}
-    ${snap.meta.settings?.suspicion ? html`<div class="alert late" style="margin-top:12px"><span class="a-icon">${raw(icon("alert"))}</span><div><div class="a-title">Holding restricted: ${snap.meta.settings.suspicion.what} suspicion</div><div class="a-body">Cattle can only go direct to slaughter until the results are back.</div><div class="a-actions"><a class="text-btn" href="#/l/${lid}/disease">Record the result</a></div></div></div>` : ""}
+    <div class="section" data-tasks>${groupLabel("To do today", nowCount(tasks, today) || "")}</div>
     ${lightsCard(snap)}
-    ${money ? costTodayCard(snap, costsFor(snap)) : ""}
+    <div class="section" style="margin-bottom:-8px"><button type="button" class="mode-chip" data-mode>${raw(icon("clock"))}${MODE_NAMES[mode]} mode${auto ? "" : " (set by you)"} · change</button></div>
     ${blocks.map((b) => html`<div class="section">${groupLabel(MODE_NAMES[b])}<div class="season">${seasonBlock(b, snap, money)}</div></div>`)}
     ${blocks.includes("winter") ? "" : feedCard(snap)}
-    <div class="section" data-tasks>${groupLabel("To do today", nowCount(tasks, today) || "")}</div>
+    ${money ? costTodayCard(snap, costsFor(snap)) : ""}
     <p class="herd-strip">${herdStrip(snap, head)}</p>
   </div>`);
   const tb = node.querySelector("[data-tasks]");
@@ -178,7 +178,7 @@ function seasonBlock(mode, snap, money) {
   const reasons = {}; fort.forEach((m) => { if (m.reason) reasons[m.reason] = (reasons[m.reason] || 0) + 1; });
   const topR = Object.entries(reasons).sort((a, b) => b[1] - a[1])[0];
   return html`<a class="num-tile hero" href="${L("feed")}"><span class="label">Silage</span>
-      ${sil && sil.runOut ? html`<span class="value">Lasts until ${listDate(sil.runOut).slice(4)}</span>${sil.short != null ? html`<span class="sub ${sil.short > 0 ? "late" : "ok"}">${sil.short > 0 ? `${sil.short} days short of turnout` : `${-sil.short} days spare before turnout`}</span>` : html`<span class="sub">Add a turnout date to see if it'll last</span>`}` : html`<span class="value" style="font-size:24px">No silage recorded</span><span class="sub">Measure your pit to see how long it'll last</span>`}</a>
+      ${sil && sil.runOut ? html`<span class="value" style="font-size:24px;line-height:30px">Lasts until ${listDate(sil.runOut).slice(4)}</span>${sil.short != null ? html`<span class="sub ${sil.short > 0 ? "late" : "ok"}">${sil.short > 0 ? `${sil.short} days short of turnout` : `${-sil.short} days spare before turnout`}</span>` : html`<span class="sub">Add a turnout date to see if it'll last</span>`}` : html`<span class="value" style="font-size:24px">No silage recorded</span><span class="sub">Measure your pit to see how long it'll last</span>`}</a>
     ${numTile({ label: "Meal today", value: `${num(meal.kg)} kg`, delta: money && mealCost.total && !mealCost.unpriced.length ? moneyText(mealCost.total) : `${meal.rows.length} feed group${meal.rows.length === 1 ? "" : "s"}`, href: L("feed") })}
     ${numTile({ label: "TB test", value: tb ? (daysBetween(today, tb) >= 0 ? `in ${daysBetween(today, tb)} d` : "Overdue") : "—", delta: tb ? listDate(tb) : "Add your last test", href: L("paperwork/tb"), tone: tb && daysBetween(today, tb) < 0 ? "late" : "" })}
     ${numTile({ hero: true, label: "Treatments this fortnight", value: num(fort.length), delta: topR ? `${topR[1]} ${topR[0].toLowerCase()}` : "None recorded", href: L("paperwork/medicine") })}`;
