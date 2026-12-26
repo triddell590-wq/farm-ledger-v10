@@ -4,7 +4,7 @@
 //   { rows, tail, count, herdNo } or { text } when the page isn't this table.
 import { recognize } from "./ocr.js";
 import { COLS, wordsOf, findRows, findGrid, cutBox } from "./model/herd-table.js";
-import { readRow, readTag, readDate, headOf } from "./model/herd-list.js";
+import { readRow, readTag, readDate, headOf, lastFive } from "./model/herd-list.js";
 
 const LONG = 3000, FIRST = 2000; const C = Object.fromEntries(COLS.map((k, i) => [k, i]));
 const GROUPS = [ // boxes read together; `only` = the characters that can be there
@@ -67,11 +67,11 @@ function says(k, t, cut) {
 
 const ENDS = new Set(["tag", "dam", "sire"]);
 /** The end of a row carried over from the page before: the last five figures of a number. */
-const ending = (k, t) => { const d = String(t || "").replace(/\D/g, ""); return ENDS.has(k) && d.length === 5 ? d : null; };
+const ending = (k, t) => { if (k === "sire") { const d = String(t || "").replace(/\D/g, ""); return d.length === 5 ? d : null; } return (ENDS.has(k) && lastFive(t)) || null; };
 
 export async function readHerdPage(file, { onStep = () => {} } = {}) {
   let cv = await load(file), first = await firstRead(cv), found = findRows(first.words, cv.width);
-  for (const turn of found ? [] : [1, 3]) { // a page photographed sideways
+  for (const turn of found && !found.few ? [] : [1, 3]) { // a page photographed sideways
     const c2 = await load(file, turn); const f2 = await firstRead(c2); const r2 = findRows(f2.words, c2.width);
     if (r2 && r2.rows.length > 2) { cv.width = 0; cv = c2; first = f2; found = r2; break; } c2.width = 0;
   }
@@ -99,7 +99,7 @@ export async function readHerdPage(file, { onStep = () => {} } = {}) {
       (await readBoxes(img, grid, at.map((i) => boxes[i]), g, scale * z)).forEach((r, j) => take(at[j], r));
     }
   }
-  const cells = reads.map((_, i) => { const c = { doubt: [], cut: !!boxes[i].cut }; for (const k of COLS) { const v = vote(i, k); c[k] = v[0] ?? reads[i][k]?.[0]?.t ?? ""; if (!settled(i, k) || boxes[i].guess) c.doubt.push(k); } return c; });
+  const cells = reads.map((_, i) => { const c = { doubt: [], cut: !!boxes[i].cut }; for (const k of COLS) { const v = vote(i, k); c[k] = v[0] ?? reads[i][k]?.[0]?.t ?? ""; if (!settled(i, k) || boxes[i].guess || (k === "fqas" && /^\D*\d\D*$/.test(c[k]))) c.doubt.push(k); } return c; }); // "22" days can read as "2" every time, and nothing else on the row would show it
   onStep(1);
   const rows = cells.slice(1).map((c) => ({ ...readRow(c), cut: c.cut, raw: c }));
   return { rows, tail: cells[0], cutOff: grid.cutOff, ...headOf(first.text) };

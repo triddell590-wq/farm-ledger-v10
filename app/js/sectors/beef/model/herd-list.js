@@ -65,10 +65,13 @@ export function checkList(rows, today) {
   for (const r of rows) if (r.dob && (r.age == null || Math.abs(monthsOld(r.dob, today) - r.age - usual) > 1 || r.dob > today) && !r.check.includes("dob")) r.check.push("dob");
   return rows;
 }
+/** The last five figures of a tag split over two pages. Nothing else can be in that box, so a sixth figure,
+ *  a 1 in front, is the ruled line beside it. (Joining still needs the check digit to prove the tag.) */
+export const lastFive = (t) => { const d = String(t || "").replace(/\D/g, ""); return d.length === 5 ? d : /^1\d{5}$/.test(d) ? d.slice(1) : ""; };
 /** Pages, in order -> one list: joins an animal split over two pages, drops repeats. */
 export function joinPages(pages) {
   const out = [];
-  const end = (part, t) => { const d = String(t || "").replace(/\D/g, ""); return part && d.length === 5 ? readTag(`${part} ${d}`) : { tag: "", ok: false }; };
+  const end = (part, t) => { const d = lastFive(t); return part && d && !part.replace(/\D/g, "").endsWith(d) ? readTag(`${part} ${d}`) : { tag: "", ok: false }; };
   pages.forEach((p, i) => {
     const rows = p.rows.map((r) => ({ ...r, check: [...r.check] })); const last = rows[rows.length - 1]; const tail = pages[i + 1]?.tail;
     if (last?.part && !last.tag && last.cut !== false && tail && !tail.doubt?.includes("tag") && !(last.damPart && tail.doubt?.includes("dam"))) { // the next page only, and both numbers must pass their check digits
