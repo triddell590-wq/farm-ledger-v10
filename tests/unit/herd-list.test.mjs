@@ -39,6 +39,8 @@ test("an animal split over two pages is joined only when both numbers prove", ()
   const first = readRow(cell({ tag: T("UK 9", "945678", "0301") }));
   const [a] = joinPages([{ rows: [last()] }, { rows: [first], tail: { doubt: [], tag: end(TAG), dam: end(DAM) } }]); assert.deepEqual([a.tag, a.damTag, a.check], [TAG, DAM, []]);
   for (const tail of [{ doubt: [], tag: "02270", dam: end(DAM) }, { doubt: ["tag"], tag: end(TAG), dam: end(DAM) }, { doubt: [], tag: "0227", dam: end(DAM) }]) { const [b] = joinPages([{ rows: [last()] }, { rows: [first], tail }]); assert.ok(b.check.includes("tag"), JSON.stringify(tail)); }
+  const line = joinPages([{ rows: [last()] }, { rows: [first], tail: { doubt: [], tag: `1${end(TAG)}`, dam: end(DAM) } }])[0]; assert.deepEqual([line.tag, line.check], [TAG, []], "the ruled line beside it read as a 1");
+  for (const tag of [`2${end(TAG)}`, `1${end(TAG).slice(0, -1)}${(+end(TAG).slice(-1) + 1) % 10}`]) assert.ok(joinPages([{ rows: [last()] }, { rows: [first], tail: { doubt: [], tag, dam: end(DAM) } }])[0].check.includes("tag"), tag);
   assert.equal(joinPages([{ rows: [first] }, { rows: [first] }]).length, 1, "the same page twice");
 });
 test("to an animal: bought in or born here, moves, NIFAIS details", () => {
