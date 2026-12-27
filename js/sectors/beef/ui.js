@@ -63,13 +63,12 @@ export function urgentPill(snap, a) {
 export function animalRow(snap, a, { selectable = false, selected = false, href = true, extra = "", best = false } = {}) {
   const p = urgentPill(snap, a); const light = onFarm(a) ? lightsOf(snap).get(a.id) : null; const name = shortName(a);
   const inner = html`${selectable ? html`<span class="checkbox" aria-hidden="true">${raw(icon("check"))}</span>` : ""}
-    <span class="tile">${raw(icon("beef"))}${classOf(snap.ix, a, snap.today) === "bull" ? html`<span class="tile-word">Bull</span>` : ""}</span>
     <span class="main"><span class="primary">${name ? html`<b>${name}</b> <span class="ink-2 nowrap">${tagParts(a.tag).tail}</span>` : tagHtml(a.tag)}</span>
-      <span class="secondary">${describe(snap.ix, a, snap.today)}${onFarm(a) ? "" : ` · ${a.offTo === "Dead" ? "died" : "left"} ${ddmmyy(a.offDate || a.dateOff)}`}</span>
-      ${a.temperament ? html`<span class="secondary late-ink">⚠ Handle with care</span>` : ""}${p || light ? html`<span class="row-pill">${light ? lightPill(light) : ""}${p ? pill(p[0], p[1]) : ""}</span>` : ""}${best ? html`<span class="row-pill"><span class="pill ok best-match">Exact match</span></span>` : ""}${extra}</span>
+      <span class="secondary">${describe(snap.ix, { ...a, groupId: null }, snap.today)}${onFarm(a) ? "" : ` · ${a.offTo === "Dead" ? "died" : "left"} ${ddmmyy(a.offDate || a.dateOff)}`}</span>
+      ${a.temperament ? html`<span class="secondary late-ink">⚠ Handle with care</span>` : ""}${p || light ? html`<span class="row-pill">${light ? lightPill(light, light.key === "red" ? "Over BCRS" : "") : ""}${p ? pill(p[0], p[1]) : ""}</span>` : ""}${best ? html`<span class="row-pill"><span class="pill ok best-match">Exact match</span></span>` : ""}${extra}</span>
     ${selectable ? "" : html`<span class="chev">${raw(icon("chevron"))}</span>`}`;
-  if (selectable) return html`<button type="button" class="row animal-row" role="checkbox" aria-checked="${!!selected}" data-aid="${a.id}">${inner}</button>`;
-  return html`<a class="row animal-row" ${raw(href ? `href="#/l/${snap.lid}/animal/${a.id}"` : "")} data-aid="${a.id}">${inner}</a>`;
+  if (selectable) return html`<button type="button" class="row no-lead animal-row" role="checkbox" aria-checked="${!!selected}" data-aid="${a.id}">${inner}</button>`;
+  return html`<a class="row no-lead animal-row" ${raw(href ? `href="#/l/${snap.lid}/animal/${a.id}"` : "")} data-aid="${a.id}">${inner}</a>`;
 }
 export function numTile({ label, value, delta = "", href = "", hero = false, tone = "" }) {
   const t = html`<span class="label">${label}</span><span class="value ${tone}">${value}</span>${delta ? html`<span class="delta">${delta}</span>` : ""}`;

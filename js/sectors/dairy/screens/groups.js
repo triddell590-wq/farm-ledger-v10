@@ -6,21 +6,34 @@ import { html, raw } from "../../../core/html.js";
 import { el } from "../../../ui/dom.js";
 import { icon } from "../../../ui/icons.js";
 import { num } from "../../../ui/format.js";
-import { largeTitle, emptyState } from "../../../screens/common.js";
+import { largeTitle, emptyState, backLink } from "../../../screens/common.js";
 import { liveSnap } from "../data.js";
 import { dairyFeed } from "../feed-groups.js";
 import { rationLines } from "../../feed-kit.js";
-import { groupCostLine } from "../../beef/feed-cards.js";
+import { groupRow, groupPage } from "../../group-kit.js";
 import { openGroupFeed } from "./feed.js";
 
 const kgT = (v) => (v >= 1000 ? `${num(v / 1000, 2)} t` : `${num(v, v < 10 ? 1 : 0)} kg`);
 const p2 = (v) => `${v < 0 ? "−" : ""}£${Math.abs(v).toFixed(2)}`;
 
+const KIND = { milking: "milking", dry: "dry", heifer: "heifer", calf: "calf", bull: "bull" };
+
+/** One group: tapped from Groups. */
+function one(snap, key) {
+  const f = dairyFeed(snap); const g = f.groups.find((x) => x.key === key); const { lid } = snap;
+  if (!g) return el(html`<div>${backLink(`#/l/${lid}/groups`, "Groups")}<div class="card pad">No cows in this group now.</div></div>`);
+  const node = el(groupPage({ back: [`#/l/${lid}/groups`, "Groups"], kind: KIND[key], name: g.name, n: g.heads, fg: g.fg, feed: g.fg ? f.rowOf.get(g.fg.id) || null : null,
+    cost: g.fg && f.costs?.priced ? f.costs.byGroup.get(g.fg.id) || null : null, canFeed: f.k.canFeed, animals: g.heads ? [`#/l/${lid}/cows?g=${key === "bull" ? "all" : key}`, key === "bull" ? "See the herd" : `See the ${num(g.heads)} ${key === "calf" ? "calves" : key === "heifer" ? "heifers" : "cows"}`] : null }));
+  node.querySelector("[data-feed]")?.addEventListener("click", () => openGroupFeed(snap, f, key));
+  return node;
+}
+
 export default async function groups(ctx) {
+  const key = ctx.match?.groups?.key || null;
   const body = el(html`<div class="dairy-page feed-kit"></div>`);
-  const { first, stop } = liveSnap(ctx.ledger, (snap) => { const y = window.scrollY; body.replaceChildren(render(snap)); if (y) window.scrollTo(0, y); });
+  const { first, stop } = liveSnap(ctx.ledger, (snap) => { const y = window.scrollY; body.replaceChildren(key ? one(snap, key) : render(snap)); if (y) window.scrollTo(0, y); });
   await first;
-  return { el: body, title: "Groups", tab: "cows", depth: 0, destroy: stop };
+  return { el: body, title: "Groups", tab: "cows", depth: key ? 1 : 0, destroy: stop };
 }
 
 function render(snap) {
@@ -34,13 +47,8 @@ function render(snap) {
           ${k.marginDay != null ? html`<span class="grp-fs-line"><span>Margin over feed (milking)</span><b class="${k.marginDay >= 0 ? "ok-ink" : "late-ink"}">${p2(k.marginDay)} a day</b></span>` : ""}` : ""}
         <span class="grp-fs-open">Feed, silage, costs and margins${raw(icon("chevron"))}</span></a>
       <div class="grp-list">${f.groups.map((g) => { const L = g.fg ? rationLines(f.rowOf.get(g.fg.id)) : null; const c = g.fg && k ? k.byGroup.get(g.fg.id) : null;
-        return html`<div class="card grp-card">
-          <div class="row"><a class="main" href="#/l/${lid}/cows?g=${g.key}"><span class="primary">${g.name}</span><span class="secondary">${g.heads} head</span></a></div>
-          <button type="button" class="row grp-feed" data-group="${g.key}" ${f.k.canFeed ? "" : "disabled"}><span class="tile neutral">${raw(icon("feed"))}</span><span class="main">
-            <span class="primary">${L ? L.group : "Feed not set"}</span>
-            <span class="secondary">${L ? L.head : f.k.canFeed ? "Tap to set what this group eats" : "Nobody has set this group's feed"}</span>
-            ${c && k.priced ? html`<span class="secondary grp-cost">${groupCostLine(c)}</span>` : ""}</span>${f.k.canFeed ? html`<span class="chev">${raw(icon("chevron"))}</span>` : ""}</button></div>`; })}</div>`
+        return groupRow({ href: `#/l/${lid}/groups/${g.key}`, kind: KIND[g.key], name: g.name, sub: L ? L.group : "", n: g.heads, attr: `data-group="${g.key}"`,
+          flag: !L ? ["due", "Feed not set"] : c?.unpricedToday?.length ? ["due", "Feed price needed"] : null }); })}</div>`
       : emptyState({ sector: "dairy", title: "No cows yet", body: "Add your herd and the groups — milking, dry, heifers, calves — fill themselves in." })}</div>`);
-  node.querySelectorAll("[data-group]").forEach((b) => (b.onclick = () => f.k.canFeed && openGroupFeed(snap, f, b.dataset.group)));
   return node;
 }

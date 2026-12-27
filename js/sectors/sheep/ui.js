@@ -34,11 +34,11 @@ export const miniHead = (title, btn = "") => html`<div class="mini-head"><h3>${t
 export function banner(level, title, body) { return html`<div class="banner ${level}" role="${level === "late" ? "alert" : "status"}">${raw(icon(level === "late" ? "alert" : "info"))}<span><b>${title}</b>${body}</span></div>`; }
 
 /** One mob row: name, field and health line, count on the right. */
-export function mobRow(snap, m, { lines = [], href = true, selectable = false, selected = false } = {}) {
+export function mobRow(snap, m, { lines = [], flag = null, href = true, selectable = false, selected = false } = {}) {
   const n = snap.counts.get(m.id) || 0; const f = mobField(snap.data, m);
   const sub = [f.name, f.since ? `since ${short(f.since)}` : null, ...lines.slice(0, 1)].filter(Boolean).join(" · ") || CLASSES[m.class] || "";
   const inner = html`<span class="tile">${raw(icon(m.class === "rams" ? "sheep" : "people"))}</span>
-    <span class="main"><span class="primary"><b>${m.name}</b></span><span class="secondary">${sub}</span>${lines.slice(1).map((l) => html`<span class="secondary">${l}</span>`)}</span>
+    <span class="main"><span class="primary"><b>${m.name}</b></span><span class="secondary">${sub}</span>${lines.slice(1).map((l) => html`<span class="secondary">${l}</span>`)}${flag ? html`<span class="grp-flag ${flag[0]}" style="align-self:flex-start">${flag[1]}</span>` : ""}</span>
     <span class="count" aria-label="${n} sheep">${num(n)}</span>${selectable ? "" : html`<span class="chev">${raw(icon("chevron"))}</span>`}`;
   if (selectable) return html`<button type="button" class="row mob-row" role="radio" aria-checked="${!!selected}" data-mob="${m.id}">${inner}</button>`;
   return href ? html`<a class="row mob-row" href="#/l/${snap.lid}/mob/${m.id}" data-mob="${m.id}">${inner}</a>` : html`<div class="row mob-row">${inner}</div>`;

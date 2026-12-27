@@ -71,7 +71,7 @@ export function inFilter(c, sow, f) {
 export function sowPill(s, c, sow, today, weekEnd) {
   if (c.status === "served" && c.days >= s.returnFrom && c.days <= s.returnTo) return ["late", "Return?"];
   if (c.dates && ["inpig", "served", "farrowing"].includes(c.status)) {
-    if (c.days >= 117) return ["late", `Overdue ${c.days} d`];
+    if (c.days >= 117) { const over = daysBetween(c.dates.due, today); return ["late", over > 0 ? `Overdue ${over} d` : "Overdue"]; }
     if (c.dates.due >= today && c.dates.due <= weekEnd) return ["due", `Due ${dayName(c.dates.due)}`];
   }
   if (c.status === "weaned" && daysBetween(c.weaned, today) > 7) return ["due", "Serve"];

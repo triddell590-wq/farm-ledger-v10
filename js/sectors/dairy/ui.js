@@ -51,10 +51,13 @@ export function cowLine(snap, a) {
 }
 export function cowRow(snap, a, { selectable = false, selected = false, extra = "", action = "", best = false } = {}) {
   const p = cowPill(snap, a);
+  // one key figure a row (Tom, 26 Dec): litres for a cow in milk. Lactation and cell count are on her page.
+  const milking = groupOf(snap.ix, a, snap.today) === "milking"; const y = milking && !action && !selectable ? lastYield(snap.ix, a) : null; const d = milking ? dim(snap.ix, a, snap.today) : null;
+  const brief = milking ? (d == null ? "In milk" : `${d} day${d === 1 ? "" : "s"} in milk`) : cowLine(snap, a);
   const inner = html`${selectable ? html`<span class="checkbox" aria-hidden="true">${raw(icon("check"))}</span>` : ""}
     <span class="cow-no">${cowLabel(a)}</span>
-    <span class="main">${a.name ? html`<span class="primary"><b>${a.name}</b></span><span class="secondary">${cowLine(snap, a)}</span>` : html`<span class="primary">${cowLine(snap, a)}</span>`}${best ? html`<span class="pill ok best-match">Exact match</span>` : ""}${extra}${p && action ? pill(p[0], p[1]) : ""}</span>
-    ${p && !action ? pill(p[0], p[1]) : ""}${action}${selectable || action ? "" : html`<span class="chev">${raw(icon("chevron"))}</span>`}`;
+    <span class="main">${a.name ? html`<span class="primary"><b>${a.name}</b></span><span class="secondary">${brief}</span>` : html`<span class="primary">${brief}</span>`}${best ? html`<span class="pill ok best-match">Exact match</span>` : ""}${extra}${p ? pill(p[0], p[1]) : ""}</span>
+    ${y ? html`<span class="row-fig">${y.l} L</span>` : ""}${action}${selectable || action ? "" : html`<span class="chev">${raw(icon("chevron"))}</span>`}`;
   if (selectable) return html`<button type="button" class="row cow-row" role="checkbox" aria-checked="${!!selected}" data-aid="${a.id}">${inner}</button>`;
   if (action) return html`<div class="row cow-row" data-aid="${a.id}">${inner}</div>`;
   return html`<a class="row cow-row" href="#/l/${snap.lid}/cow/${a.id}" data-aid="${a.id}">${inner}</a>`;
