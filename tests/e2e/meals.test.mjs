@@ -74,3 +74,31 @@ for (const [type, seed, path, open] of [["dairy", seedDairy, "groups", '[data-gr
     assert.deepEqual(errors, []); await p.context().close();
   });
 }
+
+// Total so far on the group's own page (Tom, 28 Dec).
+const TOT = { beef: [seedBeef, "groups"], dairy: [seedDairy, "groups"], sheep: [seedSheep, "feeding"] };
+for (const [type, [seed, list]] of Object.entries(TOT)) test(`${type}: total meal, silage and cost so far; a new price, a new start and stopping`, async () => {
+  const { p, lid, errors } = await farm(type, seed);
+  const o = await p.evaluate(async ([lid, type]) => {
+    const { listRecords, addRecord, updateRecord, softDelete } = await import("./js/services/records.js"); const { addDays, todayStr } = await import("./js/core/dates.js");
+    for (const f of await listRecords(lid, "feedGroups")) await softDelete(lid, "feedGroups", f.id);
+    let key, gid;
+    if (type === "beef") { await addRecord(lid, "groups", { name: "ZFat" }); gid = key = (await listRecords(lid, "groups")).find((g) => g.name === "ZFat").id; for (const a of (await listRecords(lid, "animals")).filter((x) => !x.offDate).slice(0, 2)) await updateRecord(lid, "animals", a, { groupId: gid }); }
+    if (type === "dairy") { key = "milking"; gid = "dairy:milking"; }
+    if (type === "sheep") { key = (await listRecords(lid, "mobs"))[0].id; gid = `sheep:${key}`; }
+    await addRecord(lid, "feedGroups", { name: "F", groupId: gid, animalIds: [], rations: [{ from: addDays(todayStr(), -99), mealGroup: 100, silageGroup: 1000, meal: 0, silage: 0, blocks: 0, every: 1 }] });
+    return { key, back: addDays(todayStr(), -9) };
+  }, [lid, type]);
+  const open = async () => { await H.go(p, `/l/${lid}/${list}/${o.key}`); await H.settle(p, 600); return (await p.locator(".screen:last-child [data-totals]").textContent()).replace(/\s+/g, " "); };
+  const prices = async (meal, sil) => { await H.go(p, `/l/${lid}/${type === "sheep" ? "feeding" : "feed"}`); await H.settle(p, 600); await p.locator(".screen:last-child #prices").click(); await H.settle(p, 500); const s = p.locator(".sheet"); await s.locator(`input[name=${type === "beef" ? "p" : "meal"}]`).fill(String(meal)); await s.locator(`input[name=${type === "beef" ? "sv" : "silage"}]`).fill(String(sil)); await save(p); };
+  assert.match(await open(), /Meal.*10 t.*Silage.*100 t.*Add a (price|silage value)/);
+  await prices(300, 40); let t = await open(); assert.match(t, /Meal cost.*£3,000\.00 ?Silage cost.*£4,000\.00 ?Total cost.*£7,000\.00/); // first prices cover the days already fed
+  if (process.env.SHOT_DIR) await p.screenshot({ path: `${process.env.SHOT_DIR}/total-${type}.png` });
+  await prices(400, 40); t = await open(); assert.match(t, /Meal cost.*£3,010\.00/); // 99 days at £300, today at £400
+  await p.locator(".screen:last-child [data-total]").click(); await H.settle(p, 500);
+  const d = p.locator(".sheet input[name=d]"); await d.evaluate((n, v) => { n.value = v; n.dispatchEvent(new Event("input", { bubbles: true })); n.dispatchEvent(new Event("change", { bubbles: true })); }, o.back); await save(p);
+  t = (await p.locator(".screen:last-child [data-totals]").textContent()).replace(/\s+/g, " "); assert.match(t, /Meal ?1 t ?Silage ?10 t/);
+  await p.locator(".screen:last-child [data-feed]").click(); await H.settle(p, 500); await p.locator(".sheet [data-del]").click(); await H.settle(p, 700);
+  t = await open(); assert.match(t, /900 kg/); assert.match(await text(p), /Not set yet/); assert.match(await text(p), /Set feed/);
+  assert.deepEqual(errors, []); await p.context().close();
+});

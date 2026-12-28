@@ -45,3 +45,12 @@ No change to what is saved, except that a route or egg withdrawal nobody entered
   came off the rows is on the animal's, batch's or mob's own page; pig batch feed money moved to the batch page.
 - Dairy Groups and sheep Feeding work like beef Groups: a row a group, then a page with feed and money.
 - An overdue sow shows days past her due date (it showed days in pig).
+
+## Total so far on a group's page (28 Dec)
+- Beef, dairy and sheep group pages show meal, silage and cost for the whole group: this month, and since it was first
+  fed. Workers see the weights, not the money. Still "feed used": never added to money out.
+- `totalFrom` on the feed group moves the start (a new batch in the same shed); nothing is deleted.
+- Changed prices are kept in `priceLog` beside the prices (finance only), so days already fed keep their price. The
+  Feed prices form asks when new prices start.
+- Stopping a group's feed ends the ration (`stopped`) and keeps the days fed. Moves record `fromGroups`, so a group
+  keeps the feed eaten there by cattle that have since moved; moves before 28 Dec did not record it.

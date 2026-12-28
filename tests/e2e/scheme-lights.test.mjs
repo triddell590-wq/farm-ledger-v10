@@ -37,7 +37,7 @@ test("lights on Today, Finishing, Herd, the animal and Groups agree, and tapping
   assert.equal((await p.locator(".grp-row.kind-finisher .grp-n").textContent()).trim().split(" ")[0], "6");
   await p.locator(".grp-row.kind-finisher").click(); await H.settle(p, 600); assert.match(p.url(), new RegExp(`/groups/${ids.g}$`)); await shot(p, "group");
   assert.deepEqual(await counts(".tl-strip"), ["1", "1", "1"]); assert.match(await text(p), /1 more is over both age limits/);
-  const order = await p.locator(".screen:last-child .group-label").allTextContents(); assert.deepEqual(order.map((x) => x.trim()).filter((x) => x !== "Money a day"), ["BCRS age", "Feed a day", "Cattle"]);
+  const order = await p.locator(".screen:last-child .group-label").allTextContents(); assert.deepEqual(order.map((x) => x.trim()).filter((x) => x !== "Money a day"), ["BCRS age", "Feed a day", "Total so far, whole group", "Cattle"]);
   const over = await p.evaluate(() => [...document.querySelectorAll(".grp-table, .tl-box, .grp-band, .grp-acts .btn")].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent)); assert.deepEqual(over, []);
   await p.setViewportSize({ width: 360, height: 780 }); await H.settle(p, 300); await shot(p, "groups-360");
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);

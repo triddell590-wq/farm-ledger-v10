@@ -4,7 +4,7 @@
 import { canRead, canWrite } from "../../core/policy.js";
 import { vatOf } from "../../services/vat.js";
 import { mealToday, feedEaten } from "../beef/model/feed.js";
-import { groupCosts, feedCheck } from "../beef/model/feed-costs.js";
+import { groupCosts, feedCheck, feedTotals } from "../beef/model/feed-costs.js";
 import { mealFedCost } from "../beef/feed-cards.js";
 import { feedPricesOf, patchFeedPrices, feedFor } from "../feed-kit.js";
 import { activeMobs } from "./model/mobs.js";
@@ -22,8 +22,8 @@ export function sheepFeed(snap) {
   const feedGroups = (data.feedGroups || []).filter((f) => !f.deleted && String(f.groupId || "").startsWith("sheep:") && mobOf(f));
   const headsOf = (g) => snap.counts.get(mobOf(g)?.id) || 0; const opts = { headsOf };
   const day = mealToday(feedGroups, data.feedAdjust || [], data, today, 0, opts);
-  const winter = feedEaten(feedGroups, data.feedAdjust || [], data, winterStart(today), today, 0, opts);
   const prices = feedPricesOf(money ? data.finance : [], feedGroups);
+  const winter = feedEaten(feedGroups, data.feedAdjust || [], data, winterStart(today), today, 0, { ...opts, book: prices.meals, silagePrice: +prices.silage || 0 });
   const valueKg = (+prices.lambPpk || 0) / 100 * LAMB_KO;
   const costs = money ? groupCosts({ feedGroups, adjust: data.feedAdjust || [], data, ix: null, today, meals: prices.meals, silagePrice: +prices.silage || 0, valuePerKgLive: valueKg,
     headsOf, membersOf: () => [], targetGain: () => null, outputOf: (g) => (GROWING.has(mobOf(g)?.class) ? null : { value: null }) }) : null;
@@ -35,5 +35,5 @@ export function sheepFeed(snap) {
     costs.check = feedCheck(data.finance, { from: costs.from, today, mealFedCost: mealFedCost(costs) }, (e) => vatOf(e).net); costs.byGroup = new Map(costs.rows.map((r) => [r.group.id, r])); costs.valuePerKgLive = valueKg; }
   const k = { lid, today, silage: {}, saveSilage: () => {}, canSil: false, canFeed: canWrite(role, "feedGroups"), money, canPrices: money && canWrite(role, "finance"), savePrices: (c) => patchFeedPrices(lid, data.finance, c) };
   const groups = mobs.map((m) => ({ mob: m, id: `sheep:${m.id}`, name: m.name, heads: snap.counts.get(m.id) || 0, growing: GROWING.has(m.class), fg: feedFor(feedGroups, `sheep:${m.id}`) }));
-  return { k, feedGroups, day, winter, prices, costs, groups, valueKg, rowOf: new Map(day.rows.map((r) => [r.group.id, r])) };
+  return { k, feedGroups, day, winter, prices, costs, groups, valueKg, totalOf: (fg) => (fg ? feedTotals({ fg, adjust: data.feedAdjust || [], data, today, blockKg: 0, headsOf, meals: prices.meals, silagePrice: +prices.silage || 0, money }) : null), rowOf: new Map(day.rows.map((r) => [r.group.id, r])) };
 }
