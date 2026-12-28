@@ -31,8 +31,8 @@ export function groupCosts({ feedGroups, adjust, data, ix, today, blockKg = 0, m
   const rows = [];
   for (const r of tday.rows) {
     if (!r.ration) continue;
-    const g = r.group; const eaten = feedEaten([g], adjust, data, from, today, blockKg, opts);
-    const dayMeal = meals.cost({ [r.mealId]: r.meal }), fedMeal = meals.cost(eaten.byMeal); const silCost = (sil) => (sil / 1000) * silagePrice;
+    const g = r.group; const eaten = feedEaten([g], adjust, data, from, today, blockKg, { ...opts, book: meals, silagePrice });
+    const dayMeal = meals.cost({ [r.mealId]: r.meal }), fedMeal = { total: eaten.mealCost, unpriced: eaten.unpriced }; const silCost = (sil) => (sil / 1000) * silagePrice;
     const dayCost = dayMeal.total + silCost(r.silage); const known = !dayMeal.unpriced.length; const headDay = r.heads && known ? dayCost / r.heads : null;
     const ids = new Set(feedMembers(g, data));
     const members = membersOf ? membersOf(g) : (data.animals || []).filter((a) => ids.has(a.id) && onFarm(a));
@@ -44,7 +44,7 @@ export function groupCosts({ feedGroups, adjust, data, ix, today, blockKg = 0, m
     const valueHeadDay = other ? other.value ?? null : gain != null && valuePerKgLive ? gain * valuePerKgLive : null;
     const marginHeadDay = valueHeadDay != null && headDay != null ? valueHeadDay - headDay : null;
     rows.push({ group: g, heads: r.heads, mealId: r.mealId, mealName: r.mealId ? meals.nameOf(r.mealId) : "", unpricedToday: dayMeal.unpriced, unpriced: [...new Set([...dayMeal.unpriced, ...fedMeal.unpriced])], mealCost: fedMeal.total, mealDay: r.meal, silageDay: r.silage, dayCost, headDay,
-      meal: eaten.meal, silage: eaten.silage, cost: fedMeal.total + silCost(eaten.silage), gain: other ? null : gain, gainSource: other ? (other.value != null ? "other" : null) : gainSource, valueNote: other?.note || null, weighed: gains.length, valueHeadDay, marginHeadDay,
+      meal: eaten.meal, silage: eaten.silage, cost: fedMeal.total + eaten.silageCost, gain: other ? null : gain, gainSource: other ? (other.value != null ? "other" : null) : gainSource, valueNote: other?.note || null, weighed: gains.length, valueHeadDay, marginHeadDay,
       marginDay: marginHeadDay != null ? marginHeadDay * r.heads : null });
   }
   const tot = (k) => rows.reduce((t, x) => t + (x[k] || 0), 0);
@@ -53,6 +53,15 @@ export function groupCosts({ feedGroups, adjust, data, ix, today, blockKg = 0, m
   return { from, days, rows, estimated, cost: tot("cost"), dayCost: tot("dayCost"), meal: tot("meal"), silage: tot("silage"), heads: tot("heads"), mealCost: tot("mealCost"),
     unpriced: [...new Set(rows.flatMap((x) => x.unpriced))], headDay: (() => { const c = rows.filter((x) => x.headDay != null); const h = c.reduce((t, x) => t + x.heads, 0); return h ? c.reduce((t, x) => t + x.dayCost, 0) / h : null; })(),
     marginDay: withMargin.length ? withMargin.reduce((t, x) => t + x.marginDay, 0) : null, priced: !!(meals.any || silagePrice) };
+}
+
+/** What one group has eaten and cost so far (Tom, 28 Dec): since it was first fed, or the day the farmer
+ *  picked (totalFrom, e.g. a new batch), and this month when that is a different figure. */
+export function feedTotals({ fg, adjust, data, today, blockKg = 0, headsOf = null, meals = mealBook(), silagePrice = 0, money = false }) {
+  const first = (fg?.rations || []).filter((r) => !r.stopped).map((r) => r.from).sort()[0]; if (!first || first > today) return null;
+  const since = fg.totalFrom && fg.totalFrom > first ? fg.totalFrom : first; const start = monthStart(today);
+  const part = (from) => { const e = feedEaten([fg], adjust, data, from, today, blockKg, { ...(headsOf ? { headsOf } : {}), book: meals, silagePrice }); return { ...e, cost: e.mealCost + e.silageCost }; };
+  return { first, since, money, silagePriced: silagePrice > 0, unmeasured: !blockKg && (fg.rations || []).some((r) => n(r.blocks) > 0), all: part(since), month: since < start ? part(start) : null };
 }
 
 /** This month: feed invoices (net of VAT where known) against the meal fed, valued at the meal price

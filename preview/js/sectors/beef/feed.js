@@ -14,11 +14,12 @@ import { backLink, largeTitle, groupLabel, emptyState } from "../../screens/comm
 import { liveSnap } from "./data.js";
 import { entrySheet, cattleRow } from "./flows/common.js";
 import { setMeta, softDelete, setMarketPrices } from "./actions.js";
-import { pitGeom, silageList, headByClass, fodderBudget, mealToday, feedEaten, silageStock, rationOn, mealFor } from "./model/feed.js";
+import { pitGeom, silageList, headByClass, fodderBudget, mealToday, feedEaten, silageStock, rationOn, stopRations, mealFor } from "./model/feed.js";
 import { CLASS_NAMES, onFarm, classOf } from "./model/animals.js";
 import { SOURCES } from "./model/rules.js";
 import { costsFor, costSection, beefMeals } from "./feed-cards.js";
-import { feedTable, mealPriceLines } from "../feed-kit.js";
+import { feedTable, mealPriceLines, priceFrom } from "../feed-kit.js";
+import { logPrices } from "./model/meals.js";
 import { mealFields, chosenMeal, paintMeal, mealMissing, saveMeal, mealPriceRows, wireMealRows, mealRowsMissing, readMealRows, renameMeals } from "../meal-fields.js";
 
 export default async function feed(ctx) {
@@ -35,7 +36,7 @@ function render(snap) {
   const sil = meta.silage || {}; const pits = silageList(sil); const bud = snap.silage; const heads = headByClass(data, ix, today);
   const firstPit = pitGeom(pits[0] || {}); const blockKg = firstPit ? firstPit.blockKg : 0;
   const meal = mealToday(data.feedGroups, data.feedAdjust, data, today, blockKg); const meals = beefMeals(snap);
-  const winter = feedEaten(data.feedGroups, data.feedAdjust, data, winterStart(today), today, firstPit ? firstPit.blockKg : 0);
+  const winter = feedEaten(data.feedGroups, data.feedAdjust, data, winterStart(today), today, firstPit ? firstPit.blockKg : 0, { book: beefMeals(snap), silagePrice: +snap.s.meal.silagePerTonne || 0 });
   const canSil = canWriteMeta(snap.role, "silage"); const canFeed = canWrite(snap.role, "feedGroups");
   const node = el(html`<div>${backLink(`#/l/${lid}/today`, "Today")}${largeTitle("Feed & silage", `Winter ${winterStart(today).slice(0, 4)}/${String(Number(winterStart(today).slice(0, 4)) + 1).slice(2)}`)}
     ${bud ? html`<div class="card"><div class="card-head">Fodder budget</div><div class="list">
@@ -115,13 +116,15 @@ function whatIf(snap, heads) {
   f.onChange(paint); paint();
   openSheet({ title: "What if?", body, cancelText: "Done" });
 }
-const savePrices = (snap, { general, meals, ...rest }) => setMarketPrices(snap.lid, snap, { ...(general !== undefined ? { pricePerTonne: general } : {}), ...(meals ? { mealPrices: meals } : {}), ...rest });
+const savePrices = (snap, { general, meals, from = snap.today, ...rest }) => setMarketPrices(snap.lid, snap, { priceLog: logPrices(snap.s.meal.log, { general: snap.s.meal.pricePerTonne, list: snap.s.meal.list, silage: snap.s.meal.silagePerTonne }, { general, list: meals, silage: rest.silagePerTonne }, from > snap.today ? snap.today : from),
+  ...(general !== undefined ? { pricePerTonne: general } : {}), ...(meals ? { mealPrices: meals } : {}), ...rest });
 function priceSheet(snap) {
   const book = beefMeals(snap);
   const body = el(html`<form novalidate>${mealPriceRows(book)}<div class="form-group">${textField({ name: "p", label: book.meals.length ? "Any other meal (£ a tonne)" : "Meal price (£ a tonne)", value: snap.s.meal.pricePerTonne || "", inputmode: "decimal", optional: !!book.meals.length })}${textField({ name: "sv", label: "Silage value (£ a tonne)", value: snap.s.meal.silagePerTonne || "", inputmode: "decimal", optional: true })}</div>
+    ${priceFrom(snap.today, book.any || +snap.s.meal.silagePerTonne)}
     <p class="hint">The silage value is what a tonne of your silage cost to make (contractor, fertiliser, plastic) or would sell for — about £30–45 a tonne fresh. It's only used for each group's feed cost and margin, never added to Money.</p></form>`);
   wireMealRows(body);
-  entrySheet({ title: "Feed prices", body, label: "Save", missing: (v) => mealRowsMissing(body, book, v), save(v, sh) { const meals = readMealRows(body, book, v); savePrices(snap, { general: +v.p || null, meals, silagePerTonne: +v.sv || null }); if (canWrite(snap.role, "feedGroups")) renameMeals(snap.lid, snap.data.feedGroups, meals); sh.close(true, { force: true }); toast("Saved"); } });
+  entrySheet({ title: "Feed prices", body, label: "Save", missing: (v) => mealRowsMissing(body, book, v), save(v, sh) { const meals = readMealRows(body, book, v); savePrices(snap, { general: +v.p || null, meals, silagePerTonne: +v.sv || null, from: v.pfrom || snap.today }); if (canWrite(snap.role, "feedGroups")) renameMeals(snap.lid, snap.data.feedGroups, meals); sh.close(true, { force: true }); toast("Saved"); } });
 }
 /** Feed group (v9 shape): name, animalIds, rations [{ from, meal, silage, blocks, every }]. Linked to a
  *  herd group (groupId) it feeds whoever is in that group — set from Herd → Groups (Tom, 5 Nov). */
@@ -155,7 +158,7 @@ export function groupFeedSheet(snap, g = null, { herdGroup = null } = {}) {
     <div class="form-group">${textField({ name: "expectedGain", label: "Expected gain a head (kg a day)", value: g?.expectedGain ?? "", inputmode: "decimal", optional: true, placeholder: target ? String(target) : "e.g. 1.0" })}</div>
     <p class="hint" style="margin-top:6px">Used to work out the margin over feed. Leave it blank to use the herd's target${target ? ` (${target} kg a day)` : ""}. If you do weigh, the weighed gain is used instead.</p>
     <div class="card pad ration-sum" data-sum aria-live="polite"></div>
-    <p class="hint">A change of ration starts from the date you give; earlier days keep the old ration.</p>${g ? html`<button type="button" class="text-btn" data-del>${hg ? "Stop recording feed for this group" : "Remove this feed group"}</button>` : ""}</form>`);
+    <p class="hint">A change of ration starts from the date you give; earlier days keep the old ration.</p>${g && (!hg || rationOn(g, "9999-12-31")) ? html`<button type="button" class="text-btn" data-del>${hg ? "Stop recording feed for this group" : "Remove this feed group"}</button>` : ""}</form>`);
   const who = hg ? null : cattleRow(snap, { label: "Cattle", ids: (g?.animalIds || []).filter((id) => snap.ix.byId.get(id)), onChange: () => paint() });
   if (who) body.querySelector("[data-who]").append(who.node);
   const ids = () => (hg ? snap.data.animals.filter((a) => onFarm(a) && a.groupId === hg.id).map((a) => a.id) : who.ids());
@@ -195,6 +198,6 @@ export function groupFeedSheet(snap, g = null, { herdGroup = null } = {}) {
       if (g) updateRecord(snap.lid, "feedGroups", g, rec); else addRecord(snap.lid, "feedGroups", rec);
       sh.close(true, { force: true }); toast(hg ? `${hg.name}: feed saved` : "Feed group saved");
     } });
-  body.querySelector("[data-del]")?.addEventListener("click", () => { softDelete(snap.lid, "feedGroups", g.id); sheet.close(true, { force: true }); toast(hg ? "Feed stopped" : "Feed group removed"); });
+  body.querySelector("[data-del]")?.addEventListener("click", () => { if (hg) updateRecord(snap.lid, "feedGroups", g, { name: hg.name, groupId: hg.id, rations: stopRations(g.rations, snap.today) }); else softDelete(snap.lid, "feedGroups", g.id); sheet.close(true, { force: true }); toast(hg ? "Feed stopped" : "Feed group removed"); });
   void addDays;
 }
