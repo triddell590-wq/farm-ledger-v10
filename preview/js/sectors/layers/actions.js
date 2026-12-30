@@ -147,7 +147,7 @@ function saveTreatment_(snap, v) {
   const ids = [];
   for (const houseId of [].concat(v.houseIds || v.houseId)) {
     const f = snap.data.flocks.find((x) => x.houseId === houseId && x.placedDate <= v.date && (!x.depopDate || x.depopDate >= v.date));
-    ids.push(addRecord(snap.lid, "medicines", clean({ houseId, flockId: f?.id, date: v.date, productName: v.productName, productId: v.productId, batch: v.batch, dose: v.dose, route: v.route, reason: v.reason, method: v.method, contractor: v.contractor, doses: num(v.doses), intervalDays: num(v.intervalDays), eggDays: num(v.eggDays) || 0, meatDays: num(v.meatDays) || 0, lastDose: wd.lastDose, eggsOkFrom: wd.eggsOkFrom, meatOkFrom: wd.meatOkFrom, givenBy: v.givenBy || me(), vet: v.vet, byName: me() })));
+    ids.push(addRecord(snap.lid, "medicines", clean({ houseId, flockId: f?.id, date: v.date, productName: v.productName, productId: v.productId, batch: v.batch, source: v.source, totalUsed: v.totalUsed, dose: v.dose, route: v.route, reason: v.reason, method: v.method, contractor: v.contractor, doses: num(v.doses), intervalDays: num(v.intervalDays), eggDays: num(v.eggDays) || 0, meatDays: num(v.meatDays) || 0, lastDose: wd.lastDose, eggsOkFrom: wd.eggsOkFrom, meatOkFrom: wd.meatOkFrom, givenBy: v.givenBy || me(), vet: v.vet, byName: me() })));
   }
   return { ids, ...wd };
 }

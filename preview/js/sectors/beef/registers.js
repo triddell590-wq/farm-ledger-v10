@@ -1,11 +1,11 @@
 // A register or report on screen (design/10 §9.1, §9.4): filters, the table in DAERA column
-// order, Print (browser print → PDF) and CSV. Medicine purchases and disposals can be added here.
+// order, Print (browser print → PDF) and CSV. DAERA's official pages come from content/daera-ledgers.js.
 import { usesNifaisRegister, nifaisOnlineText } from "./model/region.js";
 import { html, raw } from "../../core/html.js";
 import { el } from "../../ui/dom.js";
 import { icon } from "../../ui/icons.js";
 import { textField, segmented, wireForm } from "../../ui/form.js";
-import { canRead, canWrite } from "../../core/policy.js";
+import { canRead } from "../../core/policy.js";
 import { download } from "../../ui/download.js";
 import { backLink, largeTitle } from "../../screens/common.js";
 import { liveSnap } from "./data.js";
@@ -14,6 +14,7 @@ import { buildDoc, REGISTERS } from "./model/reports.js";
 import { toCsv } from "./model/registers.js";
 import { wireRecordTaps } from "../../ui/record-sheet.js";
 import { registerView, PRINT_LABEL } from "../../ui/register-cards.js";
+import { officialTools, wireOfficial } from "../../ui/daera-sheets.js";
 import { session } from "../../services/session.js";
 
 const INFO = {
@@ -34,19 +35,16 @@ export default async function registerScreen(ctx) {
         <form class="form-group reg-filters" novalidate>${textField({ name: "from", label: "From", type: "date", value: st.from })}${textField({ name: "to", label: "To", type: "date", value: st.to })}
           ${kind === "register" ? html`<div class="field seg-field"><span class="label">Show</span>${segmented("show", [{ value: "farm", label: "On the farm" }, { value: "all", label: "All, with those that left" }], st.onFarmOnly ? "farm" : "all")}</div>` : ""}</form>
         <div class="act-grid"><button type="button" class="btn secondary" data-print>${raw(icon("print"))}${PRINT_LABEL}</button><button type="button" class="btn secondary" data-csv>${raw(icon("download"))}CSV</button>
-          ${kind === "medpurchases" && canWrite(snap.role, "purchases") ? html`<button type="button" class="btn" data-add style="grid-column:1/-1">${raw(icon("plus"))}Add a medicine purchase</button>` : ""}
-          ${kind === "disposal" && canWrite(snap.role, "medicines") ? html`<button type="button" class="btn" data-add style="grid-column:1/-1">${raw(icon("plus"))}Record a disposal</button>` : ""}
           ${kind === "tbtests" ? html`<a class="btn" href="#/l/${snap.lid}/paperwork/tb" style="grid-column:1/-1">TB tests and test day</a>` : ""}</div>
-        ${registerView(doc, toHtmlTable(doc))}</div>`);
+        ${officialTools(kind, snap.ledger, snap.bottles)}${registerView(doc, toHtmlTable(doc))}</div>`);
       const f = wireForm(node.querySelector("form")); f.onChange(() => { const v = f.values(); Object.assign(st, { from: v.from, to: v.to }); if (v.show) { st.onFarmOnly = v.show === "farm"; st.includeDisposals = v.show !== "farm"; } paint(); }); // one control, not two contradictory boxes (A #26)
       node.querySelector("[data-print]").onclick = () => printDoc(doc);
       node.querySelector("[data-csv]").onclick = () => download(`${doc.title.replace(/[^A-Za-z0-9]+/g, "-")}-${snap.today}.csv`, toCsv(doc), "text/csv");
-      node.querySelector("[data-add]")?.addEventListener("click", () => import("./flows/medicine-records.js").then((m) => (kind === "disposal" ? m.disposalSheet(snap) : m.medPurchaseSheet(snap))));
       const y = window.scrollY; body.replaceChildren(node); if (y) window.scrollTo(0, y);
     };
     paint();
   });
-  wireRecordTaps(body, () => session.ledger(ctx.ledger.id)); // a register line opens its record
+  wireOfficial(body, () => session.ledger(ctx.ledger.id)); wireRecordTaps(body, () => session.ledger(ctx.ledger.id)); // a register line opens its record
   await first;
   return { el: body, title: REGISTERS[kind] || "Register", depth: 1, tab: "paperwork", destroy: stop };
 }

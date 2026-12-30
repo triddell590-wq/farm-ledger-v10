@@ -5,7 +5,7 @@ import { cowLabel, lactation, onFarm } from "./cows.js";
 import { quartersText, okLabel, datePart, timePart } from "./milking.js";
 import { rolling } from "./quality.js";
 import { herdMastitis } from "./mastitis.js";
-import { breedName } from "../../beef/model/tags.js";
+import { officialDoc, isOfficial } from "../../../content/daera-ledgers.js";
 import { RT_HEADER } from "./content.js";
 
 const who = (c, id) => c.people?.[id] || "";
@@ -14,11 +14,7 @@ const tagOf = (c, id) => c.ix.byId.get(id)?.tag || "";
 const desc = (x, y) => String(y.date || "").localeCompare(String(x.date || ""));
 
 export const REGISTERS = {
-  register: { title: "Herd register (MC3)", build(c) {
-    const rows = [...c.data.animals].filter((a) => !a.deleted).sort((x, y) => String(x.dob || "").localeCompare(String(y.dob || ""))).map((a) => [a.tag || "", a.cowNo || "", a.dob || "", a.sex || "", breedName(a.breed), a.damTag || (a.damId ? tagOf(c, a.damId) : ""), a.bornInHerd ? "Born here" : a.onDate || "", a.fromText || "", a.offDate || "", a.offTo || ""]);
-    return { headers: ["Tag", "Cow no.", "Born", "Sex", "Breed", "Dam", "Date on", "From", "Date off", "To"], rows, note: c.s.registerMode === "nifais" ? "Herd register kept on NIFAIS Online — this is a working copy. Keep 10 years." : "Keep 10 years." };
-  } },
-  medicine: { title: "Medicine use (administration record)", build(c) {
+  meddetail: { title: "Treatment details", build(c) {
     const rows = c.data.medicines.filter((m) => !m.deleted).sort(desc).map((m) => [m.date, (m.animalIds || []).map((id) => cow(c, id)).join(", "), m.productName || "", m.batch || "", m.dose || "", m.doses > 1 ? `${m.doses} × every ${m.intervalH} h` : "1", m.reason || "", m.quarters?.length ? quartersText(m.quarters) : "", m.milkOkFrom ? okLabel(c.s, m.milkOkFrom) : "", m.meatOkFrom || "", m.givenBy || ""]);
     return { headers: ["Date", "Cows", "Product", "Batch", "Dose", "Course", "Reason", "Quarters", "Milk OK from", "Meat OK from", "Given by"], rows, note: "Keep 5 years (Red Tractor AM.6)." };
   } },
@@ -94,8 +90,9 @@ export function collation(c) {
 }
 // The record behind each row, for the registers that list one record per row newest first
 // (so on screen a row opens that record: see it, fix it, delete it).
-const ROW_SOURCE = { medicine: "medicines", withhold: "milkWithhold", quality: "milkQuality", mastitis: "mastitis", dryoffs: "dryOffs", machine: "parlourService", scores: "scoreSessions", foottrims: "footTrims", training: "training", movements: "movements", deaths: "deaths", calvings: "calvings", tb: "tbTests", vetops: "vetOps" };
+const ROW_SOURCE = { meddetail: "medicines", withhold: "milkWithhold", quality: "milkQuality", mastitis: "mastitis", dryoffs: "dryOffs", machine: "parlourService", scores: "scoreSessions", foottrims: "footTrims", training: "training", movements: "movements", deaths: "deaths", calvings: "calvings", tb: "tbTests", vetops: "vetOps" };
 export function buildRegister(key, c) {
+  if (isOfficial("dairy", key)) return officialDoc("dairy", key, c); // DAERA's own pages
   const R = REGISTERS[key]; if (!R) return null;
   const doc = { title: R.title, ...R.build(c), who };
   const coll = ROW_SOURCE[key];

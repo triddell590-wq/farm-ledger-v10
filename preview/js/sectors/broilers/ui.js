@@ -116,7 +116,8 @@ export function barChart(values, { ref = null, labels = [], min = 0, line = null
 }
 
 // ---- print / CSV (design/00 §6.18) ----
-export { printDoc, toHtmlTable } from "../../ui/print.js";
+import { printDoc, toHtmlTable } from "../../ui/print.js";
+export { printDoc, toHtmlTable };
 export function csvDownload(doc) {
   const q = (s) => { s = String(s == null ? "" : s); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const t = doc.tables ? doc.tables[0] : doc;

@@ -754,3 +754,11 @@ a.grp-feedsum:not(.pad) b{margin-left:auto;text-align:right} a.grp-feedsum:not(.
 .row-fig{flex:none;text-align:right;font-size:20px;line-height:24px;font-weight:800;font-variant-numeric:tabular-nums}
 .row-fig small{display:block;font-size:13px;line-height:16px;font-weight:500;color:var(--ink-2)}
 .picker .row{min-height:52px;padding-top:6px;padding-bottom:6px}
+/* one row per bottle, and the official pages (Tom, 30 Dec) */
+.med-row .bottle-id{display:block;font-size:15px;line-height:20px;font-weight:600;margin-top:2px}
+.bottle-acts{display:grid;gap:8px;margin-bottom:12px}
+.bottle-more{display:flex;flex-direction:column;align-items:flex-start;margin-top:12px}
+.bottle-gone{margin-top:20px}
+.bottle-gone .list{border-radius:0;border-top:1px solid var(--hair)}
+.daera-hint{margin:8px 4px}
+.table-scroll.daera-scroll{overflow-x:auto;padding-bottom:8px}

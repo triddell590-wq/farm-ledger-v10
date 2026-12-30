@@ -13,6 +13,7 @@ const S = (name, extra = {}) => async (ctx) => { ensureCss(); const m = await im
 
 const routes = [
   { pattern: /^tools(?:\/(?<tool>[a-z-]+))?$/, load: S("tools") },
+  { pattern: /^books(?:\/(?<doc>[a-z]+))?$/, load: S("books") },
   { pattern: /^layers-settings$/, load: S("settings") },
   { pattern: /^layers-money$/, load: S("money") },
 ];
@@ -37,6 +38,7 @@ const M = {
     ensureCss();
     const L = (h) => `#/l/${ctx.ledger.id}/${h}`; const ops = OPS.includes(ctx.role);
     return [
+      ops && { label: "DAERA's record books", sub: "Medicines used, bought and disposed of, disease, feed", icon: "records", href: L("books") },
       ops && { label: "Hen settings", sub: "Size of flock, egg prices, when to think about new hens", icon: "settings", href: L("layers-settings") },
       ops && { label: "Tools", sub: "Space check, pop-hole dusk time", icon: "scale", href: L("tools") },
     ].filter(Boolean);

@@ -138,7 +138,7 @@ function pigsIn_(snap, v) {
   else { const b = snap.ix.batches.get(batchId); const nIn = (+b.numberIn || 0) + +v.n; updateRecord(snap.lid, "batches", b, { numberIn: nIn, avgKgIn: v.avgKg && b.avgKgIn ? +(((b.avgKgIn * b.numberIn) + v.avgKg * v.n) / nIn).toFixed(2) : b.avgKgIn || num(v.avgKg) }); }
   const room = snap.ix.rooms.get(v.roomId);
   if (room) updateRecord(snap.lid, "rooms", room, clean({ batchId, wash: { stage: "ready", at: {} }, washException: v.fillAnyway ? { date: v.date, by: me(), stage: room.wash?.stage } : undefined }));
-  const moveId = addRecord(snap.lid, "moves", clean({ direction: "on", date: v.date, n: +v.n, category: v.category, fromCode: v.fromCode, fromName: v.fromName, fromMarket: v.fromMarket || undefined, avgKg: num(v.avgKg), markType: v.markType, mark: v.mark, haulier: v.haulier, haulierAuth: v.haulierAuth, vehicle: v.vehicle, batchId, roomId: v.roomId, byName: me() }));
+  const moveId = addRecord(snap.lid, "moves", clean({ direction: "on", date: v.date, n: +v.n, category: v.category, fromCode: v.fromCode, fromName: v.fromName, fromMarket: v.fromMarket || undefined, avgKg: num(v.avgKg), docSerial: v.docSerial || undefined, markType: v.markType, mark: v.mark, haulier: v.haulier, haulierAuth: v.haulierAuth, vehicle: v.vehicle, batchId, roomId: v.roomId, byName: me() }));
   return { batchId, moveId };
 }
 /**
@@ -146,7 +146,7 @@ function pigsIn_(snap, v) {
  * markType, mark, haulier, haulierAuth, vehicle, fci{withdrawals, disease}, feedWithdrawnAt, liveKg?, pens[] }.
  */
 function pigsOut_(snap, v) {
-  const moveId = addRecord(snap.lid, "moves", clean({ direction: "off", date: v.date, time: v.time, n: +v.n, category: v.category, toSlaughter: !!v.toSlaughter, toCode: v.toCode, toName: v.toName, markType: v.markType, mark: v.mark, haulier: v.haulier, haulierAuth: v.haulierAuth, vehicle: v.vehicle, fci: v.toSlaughter ? v.fci : undefined, feedWithdrawnAt: v.feedWithdrawnAt, liveKg: num(v.liveKg), pens: v.pens, batchId: v.batchId, roomId: v.roomId, byName: me() }));
+  const moveId = addRecord(snap.lid, "moves", clean({ direction: "off", date: v.date, time: v.time, n: +v.n, category: v.category, toSlaughter: !!v.toSlaughter, toCode: v.toCode, toName: v.toName, docSerial: v.docSerial || undefined, markType: v.markType, mark: v.mark, haulier: v.haulier, haulierAuth: v.haulierAuth, vehicle: v.vehicle, fci: v.toSlaughter ? v.fci : undefined, feedWithdrawnAt: v.feedWithdrawnAt, liveKg: num(v.liveKg), pens: v.pens, batchId: v.batchId, roomId: v.roomId, byName: me() }));
   if (v.toSlaughter) addRecord(snap.lid, "tasks", { title: `Add the kill sheet for ${batchName(snap.ix.batches.get(v.batchId))} (${pl(v.n, "pig", "pigs")}, ${v.date})`, due: addDays(v.date, 3), note: "", money: false, done: false, pig: { kind: "killsheet", batchId: v.batchId, moveId } });
   const t = snap.data.tasks.find((x) => x.pig?.kind === "ship" && !x.done && x.pig.batchId === v.batchId && x.due <= addDays(v.date, 1));
   if (t) updateRecord(snap.lid, "tasks", t, { done: true, doneAt: new Date(), doneBy: auth.user?.uid || null, doneByName: me() }, { history: false });
@@ -221,7 +221,7 @@ export const addEnrichment = (snap, roomId, v) => addRecord(snap.lid, "enrichmen
 export function saveTreatment(snap, v) {
   const b = snap.ix.batches.get(v.batchId);
   const wdEnd = +v.wdMeatDays ? addDays(v.date, Math.max(0, (+v.days || 1) - 1) + +v.wdMeatDays) : null;
-  return addRecord(snap.lid, "medicines", clean({ kind: "use", date: v.date, batchId: v.batchId, batchName: batchName(b), roomId: v.roomId || b?.roomId, pens: v.pens, sowId: v.sowId, route: v.route, productId: v.product?.id, productName: v.product?.name || v.productName, activeIngredient: v.product?.active || v.activeIngredient, antibiotic: !!v.antibiotic, prophylaxis: v.prophylaxis || undefined, vet: v.vet, mfsNo: v.mfsNo, dose: v.dose, quantity: num(v.quantity), quantityUnit: v.quantityUnit, pigs: num(v.pigs), days: +v.days || 1, reason: v.reason, batch: v.medBatch, expiry: v.expiry, wdMeatDays: num(v.wdMeatDays), withdrawalEndDateMeat: wdEnd, givenBy: v.givenBy || me(), vaccine: v.reason === "BTV-3 vaccine" || undefined }));
+  return addRecord(snap.lid, "medicines", clean({ kind: "use", date: v.date, batchId: v.batchId, batchName: batchName(b), roomId: v.roomId || b?.roomId, pens: v.pens, sowId: v.sowId, route: v.route, productId: v.product?.id, productName: v.product?.name || v.productName, activeIngredient: v.product?.active || v.activeIngredient, antibiotic: !!v.antibiotic, prophylaxis: v.prophylaxis || undefined, vet: v.vet, mfsNo: v.mfsNo, dose: v.dose, quantity: num(v.quantity), quantityUnit: v.quantityUnit, pigs: num(v.pigs), days: +v.days || 1, reason: v.reason, batch: v.medBatch, expiry: v.expiry, source: v.source, wdMeatDays: num(v.wdMeatDays), withdrawalEndDateMeat: wdEnd, givenBy: v.givenBy || me(), vaccine: v.reason === "BTV-3 vaccine" || undefined }));
 }
 
 // ---- feed ----
@@ -269,7 +269,7 @@ export const signChecklist = (snap, id, done, note = "") => setMeta(snap.lid, "r
 
 // ---- small herd + money ----
 function smallSale_(snap, v) {
-  const moveId = addRecord(snap.lid, "moves", clean({ direction: "off", date: v.date, n: +v.n, category: v.category || "finishers", toSlaughter: v.toSlaughter !== false, toName: v.toName, toCode: v.toCode, fci: v.toSlaughter !== false ? { withdrawals: true } : undefined, liveKg: num(v.liveKg), batchId: v.batchId, byName: me() }));
+  const moveId = addRecord(snap.lid, "moves", clean({ direction: "off", date: v.date, n: +v.n, category: v.category || "finishers", toSlaughter: v.toSlaughter !== false, toName: v.toName, toCode: v.toCode, docSerial: v.docSerial || undefined, fci: v.toSlaughter !== false ? { withdrawals: true } : undefined, liveKg: num(v.liveKg), batchId: v.batchId, byName: me() }));
   if (+v.amount && canWrite(snap.role, "finance")) addRecord(snap.lid, "finance", clean({ kind: "revenue", category: "Livestock Sales", amount: +v.amount, date: v.date, note: `${pl(v.n, "pig", "pigs")} sold · ${v.toName || ""}`.trim(), source: v.category === "weaners" ? "weanerSale" : "pigSale", pigs: +v.n, weightBand: v.weightBand, moveId }));
   return moveId;
 }

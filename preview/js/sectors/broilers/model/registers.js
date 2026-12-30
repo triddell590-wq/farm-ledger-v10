@@ -7,6 +7,7 @@ import { listOf, cropDay, dateOfDay, deathsByDate, aliveEnd, cumMortPct, cullTot
 import { withdrawalEnd, salmResultText, turnaroundDays } from "./paper.js";
 import { plannedMax, densityNeeds } from "./density.js";
 import { TURNAROUND_STEPS, CULL_REASONS } from "./content.js";
+import { officialDoc, isOfficial, officialTitle } from "../../../content/daera-ledgers.js";
 import { datePart, addDays } from "./time.js";
 
 const live = (l) => (l || []).filter((r) => !r.deleted);
@@ -17,7 +18,7 @@ const num = (v, dp = 0) => (v == null || v === "" || Number.isNaN(+v) ? "" : (+v
 
 export const DOCS = [
   ["house", "House records (Schedule 5)", "Every AM and PM check, deaths and culls with cause"],
-  ["medicines", "Medicines (in water)", "Withdrawal against the thin and clear-out"],
+  ["meddetail", "Treatment details", "Withdrawal against the thin and clear-out"],
   ["alarms", "Alarm and generator tests", "Weekly, generator on load"],
   ["visitors", "Visitors", "Who came on, last poultry contact"],
   ["environment", "Environment log", "Temperature, humidity, ammonia, CO₂"],
@@ -31,7 +32,7 @@ export const DOCS = [
   ["density", "Density notices", "DAERA notice and approval per crop"],
   ["birdreg", "Bird Register returns", "1 June count per establishment"],
 ];
-export const docTitle = (k) => DOCS.find((d) => d[0] === k)?.[1] || k;
+export const docTitle = (k) => officialTitle("broilers", k) || DOCS.find((d) => d[0] === k)?.[1] || k;
 
 /** Schedule 5 para 10 house record for one crop: one row per day — placed, dead and culled with cause, remaining. */
 export function houseRecord(c, crop) {
@@ -51,13 +52,14 @@ export function houseRecord(c, crop) {
 }
 
 export function registerDoc(c, key, { cropId } = {}) {
+  if (isOfficial("broilers", key)) return officialDoc("broilers", key, c); // DAERA's own pages
   const { ix, data, s } = c;
   switch (key) {
     case "house": { const crop = cropId ? ix.cropById.get(cropId) : ix.crops.slice(-1)[0]; return crop ? houseRecord(c, crop) : { title: "House records (Schedule 5)", headers: ["Date"], rows: [] }; }
-    case "medicines": {
+    case "meddetail": {
       const rows = live(data.medicines).sort(byDateDesc).map((m) => { const crop = ix.cropById.get(m.cropId); const ev = crop ? cropEvents(ix, crop, s).find((e) => e.date >= m.date) : null; const end = withdrawalEnd(m);
         return [m.date, hName(ix, m.houseId), m.product || "", m.batch || "", m.active || "", m.reason || "", m.dose || "", m.days || 1, m.wdDays ?? "", end, ev ? `${ev.kind === "clear" ? "clear" : "thin"} ${ev.date}${end > ev.date ? " — CLASH" : " ✓"}` : "", m.vet || "", m.vetReason || "", m.byName || ""]; });
-      return { title: "Medicines (in water)", headers: ["Date", "House", "Product", "Batch", "Active", "Reason", "Dose", "Days", "Withdrawal (days)", "Withdrawal ends", "Next slaughter", "Vet", "Last-resort reason", "Given by"], rows, note: "Keep medicine records 5 years (Red Tractor)." };
+      return { title: "Treatment details", headers: ["Date", "House", "Product", "Batch", "Active", "Reason", "Dose", "Days", "Withdrawal (days)", "Withdrawal ends", "Next slaughter", "Vet", "Last-resort reason", "Given by"], rows, note: "Keep medicine records 5 years (Red Tractor)." };
     }
     case "alarms": return { title: "Alarm and generator tests", headers: ["Date", "Time", "Test", "Worked", "On load (min)", "Action", "By"], rows: live(data.alarmTests).sort(byDateDesc).map((a) => [a.date, a.time || "", { generator: "Generator on load", alarm: "Alarm", both: "Generator and alarm" }[a.kind] || a.kind, a.ok === false ? "No" : "Yes", a.onLoadMinutes ?? "", a.action || "", a.by || a.byName || ""]), note: "Weekly (Red Tractor); alarm and back-up at least every 7 days where ventilation is mechanical." };
     case "visitors": return { title: "Visitors", headers: ["Date", "Time", "Name", "Company", "Reason", "Last poultry contact", "Vehicle", "Rules read", "Boots changed"], rows: live(data.visitors).sort(byDateDesc).map((v) => [v.date, v.time || "", v.name || "", v.company || "", v.reason || "", v.lastPoultryContact || "", v.vehicle || "", v.readRules ? "Yes" : "", v.bootsChanged ? "Yes" : ""]) };

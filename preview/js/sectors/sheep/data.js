@@ -21,8 +21,8 @@ export function buildSnap(ledger, data, meta, extra = {}) {
   const counts = countsAt(data);
   const doneKeys = new Set(data.tasks.filter((t) => t.sourceRef && t.done).map((t) => t.sourceRef));
   const store = storeFor(extra.farmStore, "sheep");
-  const snap = { ledger, lid: ledger.id, role: ledger.role, today, now, data, meta, s, cy, stage, counts, totals: totals(data, counts), store, contacts: extra.contacts || [], fields: (extra.fields || []).filter((f) => !f.deleted), doneKeys, keeper: meta.keeper || {} };
-  snap.c = { data, s, today, now, lid: ledger.id, cy, stage, counts, store, doneKeys, keeper: snap.keeper };
+  const bottles = extra.farmStore || []; const snap = { ledger, bottles, lid: ledger.id, role: ledger.role, today, now, data, meta, s, cy, stage, counts, totals: totals(data, counts), store, contacts: extra.contacts || [], fields: (extra.fields || []).filter((f) => !f.deleted), doneKeys, keeper: meta.keeper || {} };
+  snap.c = { data, s, today, now, lid: ledger.id, cy, stage, counts, store, bottles, doneKeys, keeper: snap.keeper };
   return snap;
 }
 

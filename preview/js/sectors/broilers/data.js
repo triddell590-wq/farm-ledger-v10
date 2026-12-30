@@ -23,8 +23,8 @@ export function buildSnap(ledger, data, meta, extra = {}) {
   const ix = indexBroilers(data);
   const doneKeys = new Set(data.tasks.filter((t) => t.sourceRef && t.done).map((t) => t.sourceRef));
   const money = canRead(ledger.role, "finance");
-  const c = { s, ix, data, today, now, lid: ledger.id, doneKeys, meta, money, finance: money ? data.finance : [] };
-  return { ledger, lid: ledger.id, role: ledger.role, today, now, data, meta, s, ix, c, money, finance: c.finance, keeper: meta.keeper || {}, store: storeFor(extra.farmStore, "broilers"), contacts: extra.contacts || [] };
+  const c = { ledger, bottles: extra.farmStore || [], s, ix, data, today, now, lid: ledger.id, doneKeys, meta, money, finance: money ? data.finance : [] };
+  return { ledger, lid: ledger.id, role: ledger.role, today, now, data, meta, s, ix, c, money, finance: c.finance, keeper: meta.keeper || {}, store: storeFor(extra.farmStore, "broilers"), bottles: extra.farmStore || [], contacts: extra.contacts || [] };
 }
 
 export const { load: loadBroilers, watch: watchBroilers, live: liveSnap } = ledgerData({ name: "broilers", colls: BR_COLLECTIONS, metas: BR_META, clock: true, build: buildSnap });

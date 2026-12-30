@@ -67,9 +67,9 @@ function tickSheet(snap, id, signs) {
 
 // Inspector packs: what each inspector asks for first (design/12 §8).
 const PACKS = {
-  mi: { label: "Milk Inspectorate", docs: ["tank", "quality", "withhold", "medicine", "machine", "register"] },
-  rt: { label: "Red Tractor", docs: ["medicine", "withhold", "tank", "machine", "training", "scores", "mastitis", "dryoffs", "abfailures", "register"] },
-  vs: { label: "DAERA Veterinary Service", docs: ["register", "movements", "deaths", "medicine", "tb", "withhold"] },
+  mi: { label: "Milk Inspectorate", docs: ["tank", "quality", "withhold", "medicine", "medpurchases", "disposal", "machine", "register"] },
+  rt: { label: "Red Tractor", docs: ["medicine", "medpurchases", "disposal", "meddetail", "feedrecords", "withhold", "tank", "machine", "training", "scores", "mastitis", "dryoffs", "abfailures", "register"] },
+  vs: { label: "DAERA Veterinary Service", docs: ["register", "movements", "deaths", "medicine", "medpurchases", "disposal", "diseases", "tb", "withhold"] },
 };
 
 function inspect(snap, st, body) {

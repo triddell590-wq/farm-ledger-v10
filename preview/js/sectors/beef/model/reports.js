@@ -1,9 +1,8 @@
 // Printable registers and reports (design/10 §9.1, §9.4) as plain tables, plus margins (§11)
 // and the sire report (§12). Pure: each doc is { title, top[[k,v]], headers[], rows[][], note }.
-import { usesNifaisRegister } from "./region.js";
 import { priceBook, isEntry } from "./prices.js";
 import { ddmmyy, daysBetween, addDays } from "../../../core/dates.js";
-import { MC3_HEADERS, MED_HEADERS, MEDPUR_HEADERS, DISP_HEADERS, mc3Row, medRow, medPurRow, dispRow, registerAnimals, useRecords, disposalRecords, medPurchases, isFirstUseOfSupplier } from "./registers.js";
+import { officialDoc, isOfficial, officialKeys } from "../../../content/daera-ledgers.js";
 import { onFarm, classOf, dlwg, lastWeight } from "./animals.js";
 import { scYearReport } from "./breeding.js";
 import { deadlineAnimals, finishingFacts } from "./finishing.js";
@@ -12,8 +11,8 @@ import { schemeYear, schemeYearLabel, SC_PAYMENT, BCRS_PAYMENT } from "./rules.j
 
 const EASE = { 1: "Easy", 2: "Some help", 3: "Hard", 4: "Vet", 5: "Caesar" };
 export const REGISTERS = {
-  register: "Herd register (MC3)", medicine: "Medicine use", medpurchases: "Medicine purchases", disposal: "Medicine disposal", movements: "Movements",
-  deaths: "Deaths and fallen stock", vetops: "Vet operations", tbtests: "TB tests", feedrecords: "Feed records (3 years)", calvings: "Calving report", sc: "SC Scheme check", "finishing-list": "Finishing list",
+  ...Object.fromEntries(officialKeys("beef")), meddetail: "Treatment details", movements: "Movements",
+  deaths: "Deaths and fallen stock", vetops: "Vet operations", tbtests: "TB tests", calvings: "Calving report", sc: "SC Scheme check", "finishing-list": "Finishing list",
 };
 
 function top(c) { const k = c.keeper || {}; return [["Keeper", k.name || ""], ["Address", k.address || ""], ["Herd no.", k.herdNo || c.s?.herdNo || ""]]; }
@@ -21,14 +20,9 @@ function top(c) { const k = c.keeper || {}; return [["Keeper", k.name || ""], ["
 /** Build a register / report. opts: { from, to, onFarmOnly, includeDisposals, money } */
 export function buildDoc(kind, c, opts = {}) {
   const { data, ix, today } = c; const inRange = (d) => (!opts.from || d >= opts.from) && (!opts.to || d <= opts.to);
-  if (kind === "register") {
-    const list = registerAnimals(data.animals, opts).filter((a) => opts.includeDisposals !== false || !a.offDate);
-    return { title: "Herd register (MC3 layout)", top: [...top(c), opts.from || opts.to ? ["Dates", `${opts.from ? ddmmyy(opts.from) : "start"} – ${opts.to ? ddmmyy(opts.to) : "today"}`] : null].filter(Boolean), headers: MC3_HEADERS, rows: list.map(mc3Row), landscape: true,
-      note: `${(c.s && usesNifaisRegister(c.s)) ? "Herd register kept on NIFAIS Online — this is a working copy. " : "Kept as an electronic register — "}keep for 10 years after the last entry.` };
-  }
-  if (kind === "medicine") return { title: "Animal medicine record (use)", top: top(c), headers: MED_HEADERS, ...withRefs("medicines", useRecords(data.medicines).filter((m) => inRange(m.date)).sort((a, b) => a.date.localeCompare(b.date)), medRow), landscape: true, note: "Keep for 5 years." };
-  if (kind === "medpurchases") { const all = data.purchases; return { title: "Animal medicine record (purchases)", top: top(c), headers: MEDPUR_HEADERS, ...withRefs("purchases", medPurchases(all).filter((p) => inRange(p.date)).sort((a, b) => String(a.date).localeCompare(String(b.date))), (p) => medPurRow(p, isFirstUseOfSupplier(p, all))), note: "Supplier address shown on first use. Keep for 5 years." }; }
-  if (kind === "disposal") return { title: "Animal medicine record (disposal)", top: top(c), headers: DISP_HEADERS, ...withRefs("medicines", disposalRecords(data.medicines).filter((m) => inRange(m.disposalDate || m.date)), dispRow), note: "Keep for 5 years." };
+  if (isOfficial("beef", kind)) return officialDoc("beef", kind, c, { ...opts, ...(kind === "feedrecords" && !opts.from ? { from: addDays(today, -365 * 3) } : {}) });
+  if (kind === "meddetail") return { title: "Treatment details", top: top(c), headers: ["Date", "Medicine", "Animals", "Reason", "Dose", "Route", "Injection site", "Broken needle", "Vet"],
+    ...withRefs("medicines", data.medicines.filter((m) => !m.deleted && !m.notUsed && inRange(m.date)).sort((a, b) => b.date.localeCompare(a.date)), (m) => [ddmmyy(m.date), m.productName || "", (m.animalTags || []).map((t) => tagParts(t).tail).join(", "), m.reason || "", m.doses?.[0]?.dose ? `${m.doses[0].dose} ${m.quantityUnit || "ml"}` : "", m.route || "", m.injectionSite || "", m.brokenNeedle ? "Yes" : "", m.vet || ""]) };
   if (kind === "movements") {
     const { rows, refs } = withRefs("movements", data.movements.filter((m) => ["on", "off"].includes(m.kind) && inRange(m.date)).sort((a, b) => a.date.localeCompare(b.date)),
       (m) => [ddmmyy(m.date), m.kind === "on" ? "On" : m.death ? "Died" : "Off", (m.animalIds || []).map((id) => ix.byId.get(id)?.tag || "").join(", "), m.kind === "on" ? m.from || "" : m.to || "", m.lot || "", m.mc2Serial || "", m.nifaisNotified === "n/a" ? "n/a" : m.nifaisNotified ? ddmmyy(m.nifaisNotified) : "Not yet"]);
@@ -40,8 +34,6 @@ export function buildDoc(kind, c, opts = {}) {
     ...withRefs("vetOps", data.vetOps.filter((v) => inRange(v.date)).sort((a, b) => a.date.localeCompare(b.date)), (v) => [ddmmyy(v.date), (v.animalTags || []).map((t) => tagParts(t).tail).join(", "), v.operation, v.ageDays ?? "", v.operator || "", v.anaesthetic ? "Yes" : "No", v.analgesic ? "Yes" : "No", v.conditions || ""]) };
   if (kind === "tbtests") return { title: "TB tests", top: top(c), headers: ["Test date", "Reading", "Type", "Vet", "Presented", "Reactors", "Inconclusive", "Herd status after", "Next due"],
     rows: data.tbTests.filter((t) => t.date && inRange(t.date)).sort((a, b) => a.date.localeCompare(b.date)).map((t) => { const r = Object.values(t.results || {}); return [ddmmyy(t.date), ddmmyy(t.readingDate), t.testType || "Herd test", t.vet || "", Object.values(t.presented || {}).filter(Boolean).length || t.headCount || "", r.filter((x) => x === "reactor").length, r.filter((x) => x === "IR").length, t.herdStatus || "", ddmmyy(t.nextDue)]; }) };
-  if (kind === "feedrecords") { const from = opts.from || addDays(today, -365 * 3); return { title: "Purchased feed (last 3 years)", top: top(c), headers: ["Date", "What", "Supplier", "Amount", "£"],
-    rows: (data.finance || []).filter((e) => !e.deleted && e.kind === "expense" && /feed/i.test(e.category || "") && e.date >= from).sort((a, b) => a.date.localeCompare(b.date)).map((e) => [ddmmyy(e.date), e.note || e.category, e.supplier || "", e.qty || "", opts.money === false ? "" : (+e.amount || 0).toFixed(2)]), note: "Keep the receipts or invoices with this list for 3 years (FQAS 3.2)." }; }
   if (kind === "calvings") {
     const rows = []; for (const [damId, list] of ix.calvings) for (const cv of list) { if (!inRange(cv.date)) continue; const dam = ix.byId.get(damId); for (const k of cv.calves || [{}]) { const calf = k.animalId && ix.byId.get(k.animalId); rows.push([ddmmyy(cv.date), dam ? [dam.mgmtNo, dam.name].filter(Boolean).join(" ") || dam.tag : "", EASE[cv.ease] || "", calf?.tag || "", calf?.sex || k.sex || "", cv.sireText || calf?.sireText || "", k.birthKg || calf?.birthKg || "", k.alive === false ? "Stillborn" : "Alive"]); } }
     return { title: "Calving report", top: top(c), headers: ["Date", "Dam", "Ease", "Calf tag", "Sex", "Sire", "Birth kg", "Born"], rows: rows.sort((a, b) => a[0].split("/").reverse().join("").localeCompare(b[0].split("/").reverse().join(""))) };

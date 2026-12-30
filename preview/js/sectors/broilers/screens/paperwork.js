@@ -12,6 +12,7 @@ import { salmStatus, fciSendBy } from "../model/paper.js";
 import { plannedMax, densityNeeds } from "../model/density.js";
 import { evaluate, summary } from "../model/checklist.js";
 import { RT_VERSION } from "../model/content.js";
+import { officialList } from "../../../ui/daera-sheets.js";
 import { DOCS } from "../model/registers.js";
 import { datePart } from "../model/time.js";
 import { readyScore, readyLine } from "../../../ui/ready-check.js";
@@ -49,7 +50,8 @@ function paint(snap) {
     <div class="list"><a class="row" href="${L("rt")}"><span class="tile">${raw(icon("records"))}</span><span class="main"><span class="primary">Inspection ready? ${readyLine(rd).value}${rd.hasData ? ` · ${rd.ok} of ${rd.n} from your records` : ""}</span><span class="secondary">Based on ${RT_VERSION.name} v${RT_VERSION.version}, 1 Feb 2025. Not endorsed by Red Tractor.</span></span>${sm.gaps ? pill("due", `${sm.gaps} gap${sm.gaps > 1 ? "s" : ""}`) : ""}<span class="chev">${raw(icon("chevron"))}</span></a></div>
     <a class="btn br-mt" href="${L("inspect")}">${raw(icon("shield"))}Inspector is here</a>
     ${rows.length ? html`<div class="section">${groupLabel("This crop")}<div class="list">${rows.map((r) => html`<a class="row no-lead" href="${r.href}"><span class="main"><span class="primary">${r.t}</span><span class="secondary">${r.sub}</span></span>${pill(r.lv, r.p, r.lv === "neutral" ? "" : undefined)}<span class="chev">${raw(icon("chevron"))}</span></a>`)}</div></div>` : ""}
-    <div class="section">${groupLabel("Registers")}<div class="list">${DOCS.filter(([k]) => !["house", "density", "birdreg"].includes(k)).map(([k, t, sub]) => html`<a class="row no-lead" href="${L(`paperwork/${k}`)}"><span class="main"><span class="primary">${t}</span><span class="secondary">${sub}</span></span><span class="chev">${raw(icon("chevron"))}</span></a>`)}
+    ${officialList("broilers", (k) => L(`paperwork/${k}`))}
+    <div class="section">${groupLabel("Other records")}<div class="list">${DOCS.filter(([k]) => !["house", "density", "birdreg"].includes(k)).map(([k, t, sub]) => html`<a class="row no-lead" href="${L(`paperwork/${k}`)}"><span class="main"><span class="primary">${t}</span><span class="secondary">${sub}</span></span><span class="chev">${raw(icon("chevron"))}</span></a>`)}
       <a class="row no-lead" href="${L("paperwork/house")}"><span class="main"><span class="primary">House records — every crop</span><span class="secondary">Kept 3 years</span></span><span class="chev">${raw(icon("chevron"))}</span></a>
       <a class="row no-lead" href="${L("paperwork/density")}"><span class="main"><span class="primary">Density notices</span><span class="secondary">DAERA notice and approval per crop</span></span><span class="chev">${raw(icon("chevron"))}</span></a>
       <a class="row no-lead" href="${L("birdreg")}"><span class="main"><span class="primary">Bird Register (1 June)</span><span class="secondary">NISRA survey · one entry per establishment number</span></span><span class="chev">${raw(icon("chevron"))}</span></a></div></div>

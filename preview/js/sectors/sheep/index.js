@@ -17,7 +17,7 @@ const routes = [
   { pattern: /^year\/(?<stage>tupping|scanning|lambing|grazing|weaning)$/, load: S("year") },
   { pattern: /^funnel(?:\/(?<step>[a-z0-9]+))?$/, load: S("funnel") },
   { pattern: /^shed$/, load: S("shed") },
-  { pattern: /^paperwork\/(?<doc>register|movements|medicine|deaths|vetops|feed)$/, load: S("registers") },
+  { pattern: /^paperwork\/(?<doc>register|movements|medicine|medpurchases|disposal|diseases|feedrecords|meddetail|deaths|vetops|feed)$/, load: S("registers") },
   { pattern: /^paperwork\/tagging$/, load: S("tagging") },
   { pattern: /^paperwork\/inventory$/, load: S("inventory") },
   { pattern: /^paperwork\/fqa$/, load: S("fqa") },
