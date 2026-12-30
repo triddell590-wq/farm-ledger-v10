@@ -8,6 +8,7 @@ import { store } from "../../core/store.js";
 import { nextTag, normTag, parseTag, tagParts } from "./model/tags.js";
 import { ageMonths } from "./model/animals.js";
 import { bcrsDeadline } from "./model/finishing.js";
+import { openLoads, cattleOf, fciDone } from "./model/booking.js";
 import { BCRS_RESIDENCY } from "./model/rules.js";
 import { canWriteMeta, canWrite } from "../../core/policy.js";
 import { MARKET_ID } from "./model/prices.js";
@@ -74,7 +75,7 @@ export function recordWeights(lid, entries, { date = todayStr(), sessionId = sto
 /** Animals leaving by sale (design/10 §6.4): animal off, movement off, sale record, finance line.
  * £ goes ONLY into the finance entry (design/01 §15): the sale record keeps weights, grade, lot,
  * buyer and BCRS checks, and points at the finance entry (financeId). */
-function recordSale_(lid, snap, { kind, date, buyer = "", buyerAddress = "", animalIds, lines = [], haulage = "", fci = false, note = "" }) {
+function recordSale_(lid, snap, { kind, date, buyer = "", buyerAddress = "", animalIds, lines = [], haulage = "", fci = false, note = "", mc2Serial = "", notified = null, loadId }) {
   const offTo = [buyer, buyerAddress].filter(Boolean).join(", ") || { mart: "Mart", factory: "Factory", private: "Private sale", export: "Export" }[kind];
   const saleLines = []; const moneyLines = []; let total = 0;
   for (const id of animalIds) {
@@ -92,12 +93,12 @@ function recordSale_(lid, snap, { kind, date, buyer = "", buyerAddress = "", ani
     updateRecord(lid, "animals", a, { offDate: date, offTo, offReason: "sold", status: "gone", saleKind: kind });
   }
   const saleId = store.newId();
-  const moveId = addRecord(lid, "movements", { kind: "off", date, animalIds, to: offTo, nifaisNotified: kind === "factory" ? date : null, haulage, fci });
+  const moveId = addRecord(lid, "movements", clean({ kind: "off", date, animalIds, to: offTo, nifaisNotified: notified || null, haulage, fci, mc2Serial, loadId })); // the factory only tells DAERA they arrived: the seller tells them they left
   let financeId = null;
   if (total > 0 && canWrite(snap.role, "finance")) financeId = addRecord(lid, "finance", { kind: "revenue", category: "Livestock Sales", amount: Math.round(total * 100) / 100, date, note: `${cattleCount(saleLines.length)} · ${offTo}${note ? " · " + note : ""}`, lines: moneyLines, source: "sale", saleId });
   // A factory sale saved before the kill sheet comes (review A #3): keep it, mark it, and make a job.
   const awaitingKillSheet = kind === "factory" && moneyLines.some((l) => !l.deadKg && !l.price) ? true : undefined;
-  addRecord(lid, "sales", clean({ kind, date, buyer, buyerAddress, lines: saleLines, financeId, moveId, haulage, fci, awaitingKillSheet }), saleId);
+  addRecord(lid, "sales", clean({ kind, date, buyer, buyerAddress, lines: saleLines, financeId, moveId, haulage, fci, awaitingKillSheet, loadId }), saleId);
   return { saleId, moveId, financeId, total, awaitingKillSheet: !!awaitingKillSheet };
 }
 
@@ -177,6 +178,21 @@ export function recordRetag(lid, a, { date, which = "one", newTag = "", fitted =
 export const recordVetOp = (lid, op) => addRecord(lid, "vetOps", clean(op));
 export const recordService = (lid, s) => addRecord(lid, "services", clean(s));
 export const recordScan = (lid, s) => addRecord(lid, "scans", clean(s));
+/** Book cattle in to the factory: a new load, or changes to one. They come off any other load. -> load id */
+function bookLoad_(lid, snap, old, load) {
+  for (const l of openLoads(snap.data)) if (l.id !== old?.id && (l.ids || []).some((id) => load.ids.includes(id))) { const ids = l.ids.filter((id) => !load.ids.includes(id)); if (ids.length) updateRecord(lid, "loads", l, { ids }); else softDelete(lid, "loads", l.id); }
+  for (const id of load.ids) { const a = snap.ix.byId.get(id); if (a?.loadBooked) updateRecord(lid, "animals", a, { loadBooked: null }); } // how it was marked before loads were kept
+  if (old) { updateRecord(lid, "loads", old, clean(load)); return old.id; }
+  return addRecord(lid, "loads", clean({ status: "booked", ...load }));
+}
+export const updateLoad = (lid, load, changes) => updateRecord(lid, "loads", load, changes);
+/** They've left: off the farm, in the register, and the sale waits for its kill sheet. */
+function loadGone_(lid, snap, load, { date, serial = "", notified = null }) {
+  const ids = cattleOf(load, snap).map((a) => a.id); const f = load.factory || {};
+  const r = recordSale_(lid, snap, { kind: "factory", date, buyer: f.name, buyerAddress: f.address, animalIds: ids, lines: ids.map((animalId) => ({ animalId })), fci: fciDone(load), mc2Serial: serial, notified, loadId: load.id });
+  updateRecord(lid, "loads", load, { status: "gone", date, ids, serial, notified, saleId: r.saleId, moveId: r.moveId });
+  return r;
+}
 export const recordHeat = (lid, h) => addRecord(lid, "heats", clean(h));
 
 /** Medicine purchase / disposal (DAERA layouts, v9 shapes). */
@@ -211,6 +227,8 @@ export const importHerdList = asAction(importHerdList_);
 export const recordCalving = asAction(recordCalving_);
 export const recordTreatment = asAction(recordTreatment_);
 export const recordSale = asAction(recordSale_);
+export const bookLoad = asAction(bookLoad_);
+export const loadGone = asAction(loadGone_);
 export const recordPurchase = asAction(recordPurchase_);
 export const recordDeath = asAction(recordDeath_);
 export const recordMove = asAction(recordMove_);

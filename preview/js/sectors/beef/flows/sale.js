@@ -1,7 +1,7 @@
 // Sale or kill sheet (design/10 §6.4). Guards: withdrawal (factory blocked; live sale only with
 // an FCI declaration), TB restriction (factory only), BVD breeding-female restriction (from
 // 1 Mar 2026, Research B verification pass). After save: animals off the farm, movement off,
-// NIFAIS job (factory notifies for you), finance line with copied sale lines (01 §15.2), BCRS check.
+// NIFAIS job (the seller notifies DAERA for a factory too), finance line with copied sale lines (01 §15.2), BCRS check.
 import { html, raw } from "../../../core/html.js";
 import { el } from "../../../ui/dom.js";
 import { icon } from "../../../ui/icons.js";
@@ -127,7 +127,7 @@ export default function saleSheet(snap, { animalIds = [], kind = null } = {}) {
       const r = recordSale(snap.lid, snap, { kind: v.kind, date: v.date, buyer: v.buyer || c?.name || "", buyerAddress: c?.note || "", animalIds: who.ids(), lines, haulage: v.haulage, fci: !!v.fci });
       strip.commit(r.saleId, `Sale · ${v.buyer || c?.name || v.kind}`);
       sh.close(true, { force: true });
-      toast(`${who.ids().length} sold${money && r.total ? ` · ${moneyText(r.total)}` : ""}${r.awaitingKillSheet ? " · add the kill sheet when it comes (it's on Today)" : v.kind === "factory" ? "" : nifaisDays(snap.s).moveOff === 0 ? " · record the move on NIFAIS today" : ` · notify NIFAIS within ${nifaisDays(snap.s).moveOff} days`}`);
+      toast(`${who.ids().length} sold${money && r.total ? ` · ${moneyText(r.total)}` : ""}${r.awaitingKillSheet ? " · tell DAERA they left, and add the kill sheet when it comes (both on Today)" : nifaisDays(snap.s).moveOff === 0 ? " · record the move on NIFAIS today" : ` · notify NIFAIS within ${nifaisDays(snap.s).moveOff} days`}`);
     },
   });
   F = form;

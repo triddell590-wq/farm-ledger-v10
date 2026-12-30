@@ -12,7 +12,7 @@ import { silageStock, headByClass, fodderBudget } from "./model/feed.js";
 import { mergeStores, storeFor } from "../../services/med-store.js";
 import { ledgerData } from "../../services/ledger-data.js";
 
-export const BEEF_COLLECTIONS = ["animals", "calvings", "services", "scans", "heats", "weighings", "medicines", "movements", "sales", "purchases", "deaths", "tbTests", "diseaseReports", "vetOps", "groups", "feedGroups", "feedAdjust", "tasks", "finance", "medProducts", "notes"];
+export const BEEF_COLLECTIONS = ["animals", "calvings", "services", "scans", "heats", "weighings", "medicines", "movements", "sales", "purchases", "deaths", "tbTests", "diseaseReports", "vetOps", "groups", "feedGroups", "feedAdjust", "tasks", "finance", "medProducts", "notes", "loads"];
 export const BEEF_META = ["keeper", "fqa", "silage", "settings", "places", "tbDay", "calfChecks"];
 
 export function buildSnap(ledger, data, meta, extra = {}) {

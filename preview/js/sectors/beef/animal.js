@@ -17,6 +17,7 @@ import { breedName, colourName, sexCode, tagParts } from "./model/tags.js";
 import { dueInfo, scStatus, SC_WORDS, SC_LEVEL, lastCalving, birthsToRegister, heiferWindow, HEIFER_WORDS, keptForBreeding } from "./model/breeding.js";
 import { finishingFacts } from "./model/finishing.js";
 import { adj200 } from "./model/finishing.js";
+import { loadsByAnimal } from "./model/booking.js";
 import { timelineFor } from "./model/timeline.js";
 import { wireRecordTaps, recChev } from "../../ui/record-sheet.js";
 import { session } from "../../services/session.js";
@@ -40,7 +41,7 @@ export default async function animalScreen(ctx) {
 
 function render(snap, a, names) {
   const { ix, today, lid } = snap; const cls = classOf(ix, a, today);
-  const canEdit = canWrite(snap.role, "animals"); const live = onFarm(a);
+  const canEdit = canWrite(snap.role, "animals"); const live = onFarm(a); const booked = live ? loadsByAnimal(snap.data).get(a.id) : null;
   const pills = [];
   const wd = withdrawal(ix, a, today); if (wd) pills.push(pill("late", `Withdrawal · ${listDate(wd.until).slice(4)}`));
   const isYoung = !["cow", "bull"].includes(cls);
@@ -63,7 +64,7 @@ function render(snap, a, names) {
     ${reg ? html`<div class="pills reg-pills">${reg.steps.map((s) => pill(s.done ? "ok" : s.level === "info" ? "neutral" : s.level, s.done ? `${s.label} ✓` : `${s.label} by ${listDate(s.by).slice(4)} (${s.left < 0 ? `${-s.left} d late` : `${s.left} d`})`))}</div>` : ""}
     <div class="tiles" style="margin-top:16px">${tiles(snap, a, cls, lw, gain, target)}</div>
     ${box(snap, a, cls, f)}
-    ${live && canEdit ? html`<div class="act-grid">${["Weigh", "Treat", "Move", "Sell"].map((l) => html`<button type="button" class="btn secondary" data-act="${l}">${l}</button>`)}<button type="button" class="btn secondary" data-more style="grid-column:1/-1">More for this animal…</button></div>` : ""}
+    ${live && canEdit ? html`<div class="act-grid">${["Weigh", "Treat", "Move", "Sell"].map((l) => html`<button type="button" class="btn secondary" data-act="${l}">${l}</button>`)}${booked ? html`<a class="btn" href="#/l/${lid}/load/${booked.id}" style="grid-column:1/-1">${raw(icon("truck"))}Booked in: ${booked.factory?.name || "factory"}, ${listDate(booked.date)}</a>` : html`<button type="button" class="btn secondary" data-bookin style="grid-column:1/-1">${raw(icon("truck"))}Book in to the factory</button>`}<button type="button" class="btn secondary" data-more style="grid-column:1/-1">More for this animal…</button></div>` : ""}
     <div class="section">${groupLabel("Timeline", tl.length || "")}
       ${tl.length ? html`<div class="list timeline">${tl.slice(0, 40).map((e) => html`<div class="row no-lead${e.coll !== "animals" && e.id ? " tap" : ""}" ${raw(e.coll !== "animals" && e.id ? `data-rec="${e.coll}:${e.id}" role="button" tabindex="0"` : "")}><span class="when">${shortDate(e.date).replace(/ (\d{4})$/, (m, y) => (y === today.slice(0, 4) ? "" : ` ${y.slice(2)}`))}</span><span class="main"><span class="primary">${e.title}</span>${e.sub ? html`<span class="secondary">${e.sub}</span>` : ""}${e.by && e.by.createdBy && names.size > 1 ? html`<span class="secondary">Added by ${names.get(e.by.createdBy) || "someone on the ledger"}${e.by.createdAt ? `, ${shortDate(isoOf(e.by.createdAt))} ${timeHM(e.by.createdAt)}` : ""}</span>` : ""}</span>${e.coll !== "animals" && e.id ? raw(recChev()) : ""}</div>`)}</div>`
         : html`<div class="card pad ink-2">Nothing recorded yet.</div>`}</div>
@@ -76,6 +77,7 @@ function render(snap, a, names) {
     if (k === "Move") (await import("./flows/move.js")).default(snap, { animalIds: ids });
     if (k === "Sell") (await import("./flows/sale.js")).default(snap, { animalIds: ids });
   }));
+  node.querySelector("[data-bookin]")?.addEventListener("click", () => import("./flows/book-in.js").then((m) => m.default(snap, { animalIds: [a.id] })));
   node.querySelector("[data-more]")?.addEventListener("click", () => moreSheet(snap, a, cls));
   // every timeline line opens its record: see it, edit it, delete it (ui/record-sheet.js)
   wireRecordTaps(node, () => session.ledger(snap.lid));

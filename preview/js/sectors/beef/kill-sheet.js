@@ -34,6 +34,7 @@ export default async function salePage(ctx) {
       ${sale.awaitingKillSheet ? html`<div class="alert due" style="margin-top:12px"><span class="a-icon">${raw(icon("clock"))}</span><div style="flex:1"><div class="a-title">Awaiting the kill sheet</div><div class="a-body">Add the dead weights, grades${money ? " and price" : ""} when the factory sends them. Until then this sale shows in Money as "awaiting kill sheet".</div></div></div>` : ""}
       <div class="section">${groupLabel("Cattle", (sale.lines || []).length)}${kvRows((sale.lines || []).map((l) => [name(l), [l.deadKg ? `${l.deadKg} kg dead` : l.liveKg ? `${l.liveKg} kg live` : "", l.grade, money && price(l) ? moneyText(price(l)) : ""].filter(Boolean).join(" · ") || "—"]))}</div>
       ${sale.kind === "factory" && canWrite(s2.role, "sales") ? html`<button type="button" class="btn" style="width:100%;margin-top:16px" data-kill>${raw(icon("edit"))}${sale.awaitingKillSheet ? "Add the kill sheet" : "Change the kill sheet"}</button>` : ""}
+      ${sale.loadId && s2.data.loads.some((l) => l.id === sale.loadId) ? html`<a class="btn secondary" style="width:100%;margin-top:8px" href="#/l/${lid}/load/${sale.loadId}">MC2 and food chain papers</a>` : ""}
     </div>`);
     node.querySelector("[data-kill]")?.addEventListener("click", async () => { if (await killSheetSheet(s2, sale)) setTimeout(paint, 60); });
     body.replaceChildren(node);
