@@ -160,7 +160,23 @@ body:has(.select-bar) .fab{display:none}
 [data-sector=beef] .finish-row > a.main{grid-column:1;grid-row:1}
 [data-sector=beef] .finish-row > .pill{grid-column:2;grid-row:1;margin-top:2px}
 .finish-row .book-in{grid-column:1 / -1;grid-row:2;justify-self:start;flex-basis:100%;text-align:left;padding:4px 0 0 0;min-height:40px;color:var(--grass-deep);font-weight:700}
-.load-card{margin:0 0 12px}
+.load-card{display:flex;align-items:center;gap:12px;margin:8px 0 12px;color:var(--ink);text-decoration:none}
+.load-card .main{flex:1;min-width:0;display:flex;flex-direction:column}
+.finish-row a.book-in{display:inline-flex;align-items:center;text-decoration:none}
+/* A load for the factory: checks, steps in order, papers (Tom, 30 Dec) */
+.load-state{display:flex;gap:12px;align-items:flex-start;margin-bottom:4px}.load-state svg{flex:none}
+.load-state.ok{background:var(--ok-soft);color:var(--ok-ink)}.load-state.late{background:var(--late-soft);color:var(--late-ink)}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.step{display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;background:var(--surface);border-radius:var(--r-lg);padding:14px 16px}
+.step-n{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--surface-2);color:var(--ink-2);font-weight:800}
+.step.now{box-shadow:inset 0 0 0 2px var(--grass)}.step.now .step-n{background:var(--grass);color:var(--on-grass)}.step.done .step-n{background:var(--ok-soft);color:var(--ok-ink)}
+.step h3{margin:4px 0 2px;font-size:17px;line-height:24px}.step p{margin:0;color:var(--ink-2);font-size:15px;line-height:21px}.step p b{color:var(--ink)}.step p .late-ink,.step p b.late-ink{color:var(--late-ink)}
+.step .list{margin-top:10px;background:var(--surface-2)}
+.step-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.step-acts .btn{width:auto;min-height:44px;height:auto;padding:8px 16px;font-size:16px}
+.step .load-tick{padding:10px 0 4px;min-height:44px;background:none}
+.serial{display:flex;align-items:center;gap:12px;margin-top:10px;font-size:15px;color:var(--ink-2)}.serial span{flex:none}.serial input{flex:1;min-width:0;height:44px;padding:0 12px;border:1px solid var(--hair);border-radius:var(--r-sm);background:var(--surface-2);color:var(--ink);font:inherit;font-size:17px}
+.load-page .btn-col{margin-top:24px}.book-checks>div{margin-top:10px}.book-checks .hint{margin:8px 4px 12px}
+.fci-form .row-chips{flex-wrap:wrap}.fci-form .row-chips .label{flex:1 1 100%;white-space:normal}
 
 /* BCRS traffic lights (Tom, 25 Dec) */
 .tl-green{--tl:var(--tl-green);--tl-ink:var(--tl-on)} .tl-amber{--tl:var(--tl-amber);--tl-ink:var(--tl-on-amber)}

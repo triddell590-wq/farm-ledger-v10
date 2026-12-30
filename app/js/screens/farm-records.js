@@ -30,7 +30,7 @@ const KINDS = {
     empty: ["No contacts yet", "Your vet, haulier, mart, feed rep and processor — one tap to ring them."],
     fields: [
       { key: "name", label: "Name", required: true }, { key: "kind", label: "Who", kind: "select", options: ["Vet", "Haulier", "Mart", "Feed rep", "Processor", "Contractor", "Adviser", "Other"] },
-      { key: "phone", label: "Phone", type: "tel", inputmode: "tel" }, { key: "email", label: "Email", type: "email", optional: true }, { key: "note", label: "Note", optional: true },
+      { key: "phone", label: "Phone", type: "tel", inputmode: "tel" }, { key: "email", label: "Email", type: "email", optional: true }, { key: "address", label: "Address", optional: true }, { key: "herdNo", label: "Herd number, for a factory", optional: true }, { key: "note", label: "Note", optional: true },
     ],
     line: (r) => [r.kind, r.phone].filter(Boolean).join(" · "),
   },
