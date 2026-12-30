@@ -1,5 +1,6 @@
 // Which lines go on DAERA's official pages, for every kind of ledger (the pages themselves are in
 // daera-forms.js). x is a ledger's snapshot, or its `c`: { ledger, data, ix, s, meta, keeper, bottles }. Pure.
+import { inOrder } from "../core/order.js";
 import { medicineUse, medicinePurchases, medicineDisposals, diseaseRecord, feedRecord, feedFromMoney, herdRegister, mc3Line, flockRegister, pigRegister, withdrawal, weight, NOT_FOR } from "./daera-forms.js";
 import { breedCode, sexCode, colourCode } from "../sectors/beef/model/tags.js";
 import { registerLines } from "../sectors/sheep/model/paperwork.js";
@@ -13,7 +14,7 @@ export const officialKeys = (type) => [...(OWN[type] || []), ...MEDS];
 export const isOfficial = (type, key) => officialKeys(type).some(([k]) => k === key);
 export const officialTitle = (type, key) => officialKeys(type).find(([k]) => k === key)?.[1];
 
-const live = (l) => (l || []).filter((r) => !r.deleted);
+const live = (l) => inOrder((l || []).filter((r) => !r.deleted)); // every page runs in the order things were done
 const n = (v) => (v == null || v === "" ? "" : v);
 const qty = (q, unit) => (n(q) === "" ? "" : `${q} ${unit || "ml"}`);
 const ref = (coll, r) => (r.id ? `${coll}:${r.id}` : null);
@@ -40,10 +41,10 @@ const USES = {
   sheep: (x) => live(x.data.medicines).filter((m) => m.kind !== "disposal").map((m) => ({ name: m.productName, productId: m.productId, ids: m.tags?.length ? [...(m.mobName ? [group(m.mobName, m.numberTreated, "treated")] : []), ...m.tags] : [group(m.mobName, m.numberTreated, "treated")], by: m.givenBy, first: m.date, last: m.date, meat: wd(m.wdMeatDays, m.date), milk: NOT_FOR, other: NOT_FOR, qty: qty(m.totalDose, m.unit), batch: m.batch, source: m.source, ref: ref("medicines", m) })),
   pigs: (x) => live(x.data.medicines).filter((m) => m.kind === "use").map((m) => { const last = addDays(m.date, Math.max(1, +m.days || 1) - 1); const sow = m.sowId && x.ix?.byId.get(m.sowId);
     return { name: m.productName, productId: m.productId, ids: [sow ? sow.tag || `Sow ${sow.sowNo}` : group([m.batchName, m.pens?.length ? `pen ${m.pens.join("/")}` : ""].filter(Boolean).join(" "), m.pigs, "pigs")], by: m.givenBy, first: m.date, last, meat: withdrawal(m.wdMeatDays, +m.wdMeatDays ? m.withdrawalEndDateMeat || addDays(last, +m.wdMeatDays) : null), milk: NOT_FOR, other: NOT_FOR, qty: qty(m.quantity, m.quantityUnit), batch: m.batch, source: m.source, ref: ref("medicines", m) }; }),
-  layers: (x) => [...live(x.data.medicines).map((m) => { const last = m.lastDose || m.date; return { name: m.productName, productId: m.productId, ids: [flockName(x, m)], by: m.givenBy, first: m.date, last, meat: wd(m.meatDays, last), milk: NOT_FOR, other: n(m.eggDays) === "" ? "" : `Eggs: ${wd(m.eggDays, last)}`, qty: m.totalUsed, batch: m.batch, source: m.source, ref: ref("medicines", m) }; }),
-    ...live(x.data.vaccinations).filter((v) => v.source === "farm").map((v) => ({ name: v.product || v.disease, ids: [flockName(x, v)], by: v.givenBy || v.byName, first: v.date, last: v.date, meat: "", milk: NOT_FOR, other: "", qty: v.totalUsed || "", batch: v.batch, source: "", ref: ref("vaccinations", v) }))],
+  layers: (x) => inOrder([...live(x.data.medicines), ...live(x.data.vaccinations).filter((v) => v.source === "farm").map((v) => ({ ...v, vaccine: true }))]).map((m) => { if (m.vaccine) return vaccineUse(x, m); const last = m.lastDose || m.date; return { name: m.productName, productId: m.productId, ids: [flockName(x, m)], by: m.givenBy, first: m.date, last, meat: wd(m.meatDays, last), milk: NOT_FOR, other: n(m.eggDays) === "" ? "" : `Eggs: ${wd(m.eggDays, last)}`, qty: m.totalUsed, batch: m.batch, source: m.source, ref: ref("medicines", m) }; }),
   broilers: (x) => live(x.data.medicines).map((m) => { const last = addDays(m.date, Math.max(1, +m.days || 1) - 1); return { name: m.product || m.productName, productId: m.productId, ids: [cropName(x, m)], by: m.byName || m.givenBy, first: m.date, last, meat: wd(m.wdDays, last), milk: NOT_FOR, other: NOT_FOR, qty: m.totalUsed, batch: m.batch, source: m.source, ref: ref("medicines", m) }; }),
 };
+const vaccineUse = (x, v) => ({ name: v.product || v.disease, ids: [flockName(x, v)], by: v.givenBy || v.byName, first: v.date, last: v.date, meat: "", milk: NOT_FOR, other: "", qty: v.totalUsed || "", batch: v.batch, source: "", ref: ref("vaccinations", v) });
 function flockName(x, r) {
   const f = live(x.data.flocks).find((k) => k.id === r.flockId); const h = live(x.data.houses).find((k) => k.id === (r.houseId || f?.houseId));
   return [h?.name, f ? group(f.name || `flock placed ${String(f.placedDate || "").split("-").reverse().join("/")}`, f.placed || f.birds || f.hens, "hens") : ""].filter(Boolean).join(", ");
@@ -103,8 +104,8 @@ function keeperLine(type, x) {
 export function officialDoc(type, key, x, o = {}) {
   const span = { from: o.from, to: o.to }; const d = x.data; let doc = null;
   if (key === "medicine") doc = medicineUse(USES[type](x), { bottles: x.bottles, ...span });
-  else if (key === "medpurchases") doc = medicinePurchases(x.bottles, type === "beef" ? live(d.purchases).filter((p) => p.kind === "medicine").map((p) => ({ date: p.date, name: p.productName, quantity: p.quantity, batch: p.batchNumber, expiry: p.expiryDate, supplier: p.supplier, address: p.supplierAddress, ref: ref("purchases", p) })) : [], span);
-  else if (key === "disposal") doc = medicineDisposals(x.bottles, live(d.medicines).filter((m) => m.notUsed || m.kind === "disposal").map((m) => ({ name: m.productName, batch: m.batchNumber || m.batch, date: m.disposalDate || m.date, qty: m.disposalQty, how: m.disposalMethod, ref: ref("medicines", m) })), span);
+  else if (key === "medpurchases") doc = medicinePurchases(inOrder(x.bottles), type === "beef" ? live(d.purchases).filter((p) => p.kind === "medicine").map((p) => ({ date: p.date, name: p.productName, quantity: p.quantity, batch: p.batchNumber, expiry: p.expiryDate, supplier: p.supplier, address: p.supplierAddress, ref: ref("purchases", p) })) : [], span);
+  else if (key === "disposal") doc = medicineDisposals(inOrder(x.bottles), live(d.medicines).filter((m) => m.notUsed || m.kind === "disposal").map((m) => ({ name: m.productName, batch: m.batchNumber || m.batch, date: m.disposalDate || m.date, qty: m.disposalQty, how: m.disposalMethod, ref: ref("medicines", m) })), span);
   else if (key === "diseases") doc = diseaseRecord(diseaseCases(type, x), span);
   else if (key === "feedrecords") doc = FEED[type] ? feedRecord(FEED[type](x), span) : feedFromMoney(d.finance, span);
   else if (key === "register" && (type === "beef" || type === "dairy")) doc = mc3(type, x, o);

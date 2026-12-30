@@ -33,18 +33,18 @@ const th = (label, attrs = "") => `<th${attrs ? " " + attrs : ""}>${label}</th>`
 // lines: text lines a page holds (open columns) or a ruled line holds; ruled: how many ruled lines a page has.
 const FORMS = {
   use: {
-    title: "Use of Veterinary Medicines", w: [90, 83, 91, 75, 74, 64, 60, 53, 90, 74, 82], chars: [15, 19, 15, 12, 12, 10, 10, 9, 15, 12, 13], lines: 30, split: 1,
+    title: "Use of Veterinary Medicines", w: [90, 83, 91, 75, 74, 64, 60, 53, 90, 74, 82], chars: [16, 20, 16, 13, 13, 11, 11, 9, 16, 12, 14], lines: 42.2, split: 1,
     top: `<p class="dt">Use of Veterinary Medicines</p><p class="ds">${VMR}</p>`,
     head: `<tr>${th("Name of Veterinary Medicine<sup>1</sup>", 'rowspan="2"')}${th("Identity of Animal/ Group Treated<sup>2</sup>", 'rowspan="2"')}${th("Person Administering Medicine", 'rowspan="2"')}${th("First Date of Use", 'rowspan="2"')}${th("Last Date of Use", 'rowspan="2"')}${th("Withdrawal Period and Date Withdrawal Period Ends<sup>3</sup>", 'colspan="3"')}${th("Total Quantity of Veterinary Medicine Used", 'rowspan="2"')}${th("Batch Number", 'rowspan="2"')}${th("Source of the Medicine", 'rowspan="2"')}</tr><tr>${th("Meat")}${th("Milk")}${th("Other")}</tr>`,
     foot: `<p class="df"><sup>1</sup>Homeopathic products should also be recorded.</p><p class="df"><sup>2</sup>Identities of single animals and animals treated within a cohort group <u>must</u> be traceable from these records.</p><p class="df"><sup>3</sup>This will be the withdrawal period specified for the veterinary medicine added to the last date of use.</p><p class="dv">${VER}</p>`,
   },
   purchase: {
-    title: "Purchase of Veterinary Medicines", w: [73, 101, 78, 71, 78], chars: [10, 17, 12, 10, 14], lines: 27, two: true,
+    title: "Purchase of Veterinary Medicines", w: [73, 101, 78, 71, 78], chars: [10, 18, 13, 10, 14], lines: 41, two: true,
     head: `<tr class="dtin"><td colspan="5"><p class="dt">Purchase of Veterinary Medicines</p><p class="ds">${VMR}</p></td></tr><tr>${th("Date of Purchase")}${th("Name of Veterinary Medicine<sup>1</sup> and Quantity Purchased")}${th("Batch Number")}${th("Expiry Date")}${th("Suppliers of Veterinary Medicine")}</tr>`,
     foot: `<p class="df"><sup>1</sup>Homeopathic products should also be recorded.</p><p class="dc">YOU MUST RECORD THE FULL NAME AND ADDRESS OF THE SUPPLIER THE FIRST TIME YOU RECORD IT</p><p class="dv">${VER}</p>`,
   },
   disposal: {
-    title: "Disposal of Veterinary Medicines", w: [152, 128, 180, 218, 143], chars: [26, 20, 30, 38, 24], lines: 32,
+    title: "Disposal of Veterinary Medicines", w: [152, 128, 180, 218, 143], chars: [27, 21, 32, 40, 25], lines: 45,
     top: `<p class="dt">Disposal of Veterinary Medicines</p><p class="ds">${VMR}</p>`,
     head: `<tr>${th("Name of Veterinary Medicine<sup>1</sup>")}${th("Date of Disposal")}${th("Quantity of product disposed")}${th("How and where it was disposed of")}${th("Batch Number")}</tr>`,
     foot: `<p class="df"><sup>1</sup>Homeopathic products should also be recorded.</p><p class="dv">${VER}</p>`,
@@ -194,7 +194,7 @@ function lay(f, doc) {
     flush();
   });
   const pages = [[]]; let left = f.ruled || cap;
-  for (const x of out) { const h = f.ruled ? Math.max(1, Math.ceil(x.h / (f.lines || 99))) : x.h + 1; if (h > left && pages[pages.length - 1].length) { pages.push([]); left = f.ruled || cap; } x.rows = h; pages[pages.length - 1].push(x); left -= h; }
+  for (const x of out) { const h = f.ruled ? Math.max(1, Math.ceil(x.h / (f.lines || 99))) : x.h + 1 / 3; if (h > left && pages[pages.length - 1].length) { pages.push([]); left = f.ruled || cap; } x.rows = h; pages[pages.length - 1].push(x); left -= h; }
   return pages;
 }
 const cells = (f, x) => x.row.map((c, i) => {
