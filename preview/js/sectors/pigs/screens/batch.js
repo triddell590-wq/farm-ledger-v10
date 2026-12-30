@@ -2,6 +2,7 @@
 // mortality as big tiles (tap = the formula with this batch's numbers), projected ship date,
 // pigs in/out, feed, weights, treatments, tail bites, enrichment, kill sheets.
 // Weigh sample · Death · Pigs out · Close batch.
+import { byLatest } from "../../../core/order.js";
 import { html, raw } from "../../../core/html.js";
 import { icon } from "../../../ui/icons.js";
 import { canWrite, canRead } from "../../../core/policy.js";
@@ -24,7 +25,7 @@ export default async function batch(ctx) {
     const est = f.final ? "" : " (estimate)";
     const tile = (label, value, delta, formula, tone = "") => html`<button type="button" class="num-tile" data-f="${formula}"><span class="label">${label}</span><span class="value ${tone}">${raw(value)}</span><span class="delta">${delta}</span></button>`;
     const ws = [...(b.sampleWeighs || [])].sort((x, y) => y.date.localeCompare(x.date));
-    const meds = snap.data.medicines.filter((m) => m.batchId === id).sort((x, y) => y.date.localeCompare(x.date));
+    const meds = snap.data.medicines.filter((m) => m.batchId === id).sort(byLatest);
     const bites = snap.data.tailBites.filter((t) => t.batchId === id || (t.roomId === b.roomId && t.date >= (b.inDate || "")));
     const enr = snap.data.enrichment.filter((e) => e.roomId === b.roomId && e.date >= (b.inDate || ""));
     const ks = snap.data.killSheets.filter((k) => k.batchId === id);

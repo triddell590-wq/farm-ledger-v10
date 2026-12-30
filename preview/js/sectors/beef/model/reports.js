@@ -1,5 +1,6 @@
 // Printable registers and reports (design/10 §9.1, §9.4) as plain tables, plus margins (§11)
 // and the sire report (§12). Pure: each doc is { title, top[[k,v]], headers[], rows[][], note }.
+import { byLatest, latestFirst } from "../../../core/order.js";
 import { priceBook, isEntry } from "./prices.js";
 import { ddmmyy, daysBetween, addDays } from "../../../core/dates.js";
 import { officialDoc, isOfficial, officialKeys } from "../../../content/daera-ledgers.js";
@@ -22,7 +23,7 @@ export function buildDoc(kind, c, opts = {}) {
   const { data, ix, today } = c; const inRange = (d) => (!opts.from || d >= opts.from) && (!opts.to || d <= opts.to);
   if (isOfficial("beef", kind)) return officialDoc("beef", kind, c, { ...opts, ...(kind === "feedrecords" && !opts.from ? { from: addDays(today, -365 * 3) } : {}) });
   if (kind === "meddetail") return { title: "Treatment details", top: top(c), headers: ["Date", "Medicine", "Animals", "Reason", "Dose", "Route", "Injection site", "Broken needle", "Vet"],
-    ...withRefs("medicines", data.medicines.filter((m) => !m.deleted && !m.notUsed && inRange(m.date)).sort((a, b) => b.date.localeCompare(a.date)), (m) => [ddmmyy(m.date), m.productName || "", (m.animalTags || []).map((t) => tagParts(t).tail).join(", "), m.reason || "", m.doses?.[0]?.dose ? `${m.doses[0].dose} ${m.quantityUnit || "ml"}` : "", m.route || "", m.injectionSite || "", m.brokenNeedle ? "Yes" : "", m.vet || ""]) };
+    ...withRefs("medicines", latestFirst(data.medicines.filter((m) => !m.deleted && !m.notUsed && inRange(m.date))), (m) => [ddmmyy(m.date), m.productName || "", (m.animalTags || []).map((t) => tagParts(t).tail).join(", "), m.reason || "", m.doses?.[0]?.dose ? `${m.doses[0].dose} ${m.quantityUnit || "ml"}` : "", m.route || "", m.injectionSite || "", m.brokenNeedle ? "Yes" : "", m.vet || ""]) };
   if (kind === "movements") {
     const { rows, refs } = withRefs("movements", data.movements.filter((m) => ["on", "off"].includes(m.kind) && inRange(m.date)).sort((a, b) => a.date.localeCompare(b.date)),
       (m) => [ddmmyy(m.date), m.kind === "on" ? "On" : m.death ? "Died" : "Off", (m.animalIds || []).map((id) => ix.byId.get(id)?.tag || "").join(", "), m.kind === "on" ? m.from || "" : m.to || "", m.lot || "", m.mc2Serial || "", m.nifaisNotified === "n/a" ? "n/a" : m.nifaisNotified ? ddmmyy(m.nifaisNotified) : "Not yet"]);
