@@ -4,7 +4,7 @@ import { auth } from "../core/auth.js";
 
 const path = (uid) => `users/${uid}`;
 export async function ensureProfile(user = auth.user) {
-  const p = await store.get(path(user.uid));
+  const p = await store.get(path(user.uid), { sure: true }); // "can't tell" must never save a blank one over theirs
   if (p) return p;
   const fresh = { displayName: user.displayName || "", email: user.email, region: "NI", createdAt: new Date(), prefs: { theme: "auto", units: "acres" } };
   await store.set(path(user.uid), fresh);

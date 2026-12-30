@@ -24,7 +24,7 @@ const qs = new URLSearchParams(location.search);
 applyAppearance();
 
 function loadScript(src) {
-  return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej(new Error("load " + src)); document.head.appendChild(s); });
+  return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.async = false; s.onload = res; s.onerror = () => rej(new Error("load " + src)); document.head.appendChild(s); });
 }
 
 const DEMO = qs.get("demo") === "1"; // "Look around a demo farm": memory only, nothing saved, never Firebase
@@ -33,8 +33,8 @@ async function pickBackends() {
   const forced = qs.get("backend");
   const live = !DEMO && (forced === "firestore" || (!forced && LIVE_HOSTS.includes(location.hostname)));
   if (live) {
-    for (const f of ["firebase-app-compat.js", "firebase-auth-compat.js", "firebase-firestore-compat.js"]) await loadScript("vendor/" + f);
-    const [{ createFirestoreBackend }, { createFirebaseAuth }] = await Promise.all([import("./core/store-firestore.js"), import("./core/auth-firebase.js")]);
+    const [{ createFirestoreBackend }, { createFirebaseAuth }] = await Promise.all([import("./core/store-firestore.js"), import("./core/auth-firebase.js"),
+      ...["firebase-app-compat.js", "firebase-auth-compat.js", "firebase-firestore-compat.js"].map((f) => loadScript("vendor/" + f))]); // fetched together, run in this order
     const b = createFirestoreBackend(FIREBASE_CONFIG);
     useBackend(b); useAuthBackend(createFirebaseAuth()); useSyncBackend(b);
     return b;
@@ -81,13 +81,13 @@ async function boot() {
   on("session:ledgers", (ls) => { if (DEMO) return; for (const l of ls || []) if (l.type === "beef" && l.role === "owner" && !feeds.has(l.id)) feeds.set(l.id, startBoardFeed(store, l.id, BUILD)); });
   on("auth:change", (u) => { if (!u) { feeds.forEach((f) => f.stop()); feeds.clear(); } });
   // First auth answer (from the phone's saved session — works offline).
-  await new Promise((res) => { let first = true; auth.onChange(async (u) => { if (u) await session.load(); else session.reset(); if (first) { first = false; res(); } }); });
+  await new Promise((res) => { let first = true; auth.onChange(async (u) => { if (u) await session.load(); else { session.reset(); if (!first) guard(router.currentPath()).then((to) => to && router.go(to, { replace: true })); } if (first) { first = false; res(); } }); });
   setInterval(() => { try { sessionStorage.setItem("fl10-active", String(Date.now())); } catch (e) { /* blocked */ } }, 15000);
   const stage = document.getElementById("stage");
   const ready = router.start(stage);
   await Promise.all([splashDone, ready]);
   endSplash();
-  import("./screens/verify.js").then((v) => v.watchConfirmed()).catch((e) => console.warn("verify", e));
+  import("./screens/verify.js").then((v) => { v.watchConfirmed(); return v.checkSignIn(); }).catch((e) => console.warn("verify", e));
   // Bell count, app badge, "became late" notice, push token refresh (services/notify.js).
   import("./ui/clear-notice.js").then((c) => c.startClearing()).catch((e) => console.warn("clear", e));
   import("./services/notify.js").then((n) => n.startNotify()).catch((e) => console.warn("notify", e));

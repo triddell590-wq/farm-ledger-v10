@@ -55,12 +55,28 @@ export function createFirestoreBackend(config) {
   };
   const qkey = (collPath, o = {}) => (o.where?.length || o.limit ? collPath + JSON.stringify(o) : collPath);
   const late = (ms) => new Promise((r) => setTimeout(() => r(LATE), ms)); const LATE = Symbol("late");
-  async function read(path, ref) {
+  // Once an answer has come too late, reads this phone can answer itself stop giving the signal a
+  // chance one after another (each cost FAST_MS) until the server is heard from in good time again.
+  const WEAK_MS = 30000; let weakTill = 0;
+  /** wait: give the server the full COLD_MS (after joining or adding a ledger). needs: an empty copy isn't an
+   *  answer, keep waiting for the server. onLate(snap): the server's answer, when it came after the copy was used. */
+  async function read(path, ref, { wait = false, needs = false, onLate } = {}) {
     const cache = () => ref.get({ source: "cache" });
     if (!navigator.onLine) return cache();
-    const server = ref.get().then((s) => { markWarm(path); return s; });
-    const first = await Promise.race([server, late(warm.has(path) ? FAST_MS : COLD_MS)]).catch((e) => (e.code === "unavailable" ? LATE : Promise.reject(e)));
-    if (first !== LATE) return first;
+    const asked = Date.now();
+    const server = ref.get().then((s) => { if (!s.metadata.fromCache) { markWarm(path); if (Date.now() - asked < FAST_MS) weakTill = 0; } return s; });
+    const known = !wait && warm.has(path); const gone = (e) => (e.code === "unavailable" ? LATE : Promise.reject(e));
+    if (!(known && asked < weakTill)) {
+      const first = await Promise.race([server, late(known || (needs && !wait) ? FAST_MS : COLD_MS)]).catch(gone);
+      if (first !== LATE) return first;
+      weakTill = Date.now() + WEAK_MS;
+    }
+    if (needs && !wait) {
+      const copy = await cache();
+      if (copy.empty) { const s = await Promise.race([server, late(COLD_MS)]).catch(gone); return s === LATE ? copy : s; }
+      server.then((s) => { if (onLate && !s.metadata.fromCache) onLate(s); }, () => {});
+      return copy;
+    }
     server.catch(() => {}); // still running: it refreshes the copy
     return cache();
   }
@@ -69,17 +85,17 @@ export function createFirestoreBackend(config) {
     name: "firestore",
     db,
     newId: () => db.collection("_").doc().id,
-    async get(path) {
+    async get(path, { sure = false } = {}) {
       try { return snapData(await read(path, db.doc(path))); }
-      catch (e) { if (e.code === "unavailable") return null; throw e; } // not in the phone's copy and no signal
+      catch (e) { if (e.code === "unavailable" && !sure) return null; throw e; } // not in the phone's copy and no signal
     },
     set: (path, data, o = {}) => db.doc(path).set(toFs(data), { merge: !!o.merge }),
     update: (path, partial) => db.doc(path).update(toFs(partial)),
     remove: (path) => db.doc(path).delete(),
     async query(collPath, o) { const s = await read(qkey(collPath, o), buildQuery(db.collection(collPath), o)); return s.docs.map(snapData); },
-    async queryGroup(collId, o) {
-      const s = await buildQuery(db.collectionGroup(collId), o).get();
-      return s.docs.map((d) => Object.assign(snapData(d), { _path: d.ref.path }));
+    async queryGroup(collId, { wait, onLate, ...o } = {}) {
+      const list = (s) => s.docs.map((d) => Object.assign(snapData(d), { _path: d.ref.path }));
+      return list(await read(`group:${qkey(collId, o)}`, buildQuery(db.collectionGroup(collId), o), { wait, needs: true, onLate: onLate && ((s) => onLate(list(s))) }));
     },
     watchDoc(path, cb, onErr) {
       return db.doc(path).onSnapshot({ includeMetadataChanges: true }, (s) => { if (!s.metadata.fromCache) markWarm(path); cb(snapData(s), meta(s)); track(s); }, onErr);
