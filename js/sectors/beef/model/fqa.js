@@ -2,7 +2,8 @@
 // v9.14 (Tom's ticks carry over by id). Auto items check themselves from the ledger's records.
 // Version and date are content: when LMC publishes a new edition only FQA_STANDARD changes.
 import { daysBetween, ddmmyy } from "../../../core/dates.js";
-import { useRecords, medPurchases, medUseGaps, medPurGaps, registerGaps } from "./registers.js";
+import { sameBottle } from "../../../services/med-store.js";
+import { useRecords, medPurchases, medUseGaps, medPurGaps, registerGaps, boughtOf } from "./registers.js";
 import { parseTag } from "./tags.js";
 import { onFarm } from "./animals.js";
 
@@ -26,7 +27,7 @@ export const FQA_ITEMS = [
   { id: "isolation", s: "2", t: "Isolation facilities", type: "manual" },
   { id: "amcourse", s: "2", t: "Certificate for approved antimicrobial course", type: "manual" },
   { id: "vmrpurchase", s: "2", t: "VMR purchase section fully completed", type: "auto", check: (c) => {
-    const all = c.data.purchases; const list = medPurchases(all); const bad = list.map((p) => [p, medPurGaps(p, all)]).filter(([, g]) => g.length);
+    const list = boughtOf(c); const all = list; const bad = list.map((p) => [p, medPurGaps(p, all)]).filter(([, g]) => g.length);
     if (!list.length) return warn("No medicine purchases recorded. Every medicine on the farm needs a purchase entry.", "medpurchases");
     return bad.length ? fail(bad.slice(0, 4).map(([p, g]) => `${p.productName || "Unnamed"} ${ddmmyy(p.date)}: missing ${g.join(", ")}`).join("; "), "medpurchases") : ok(`${list.length} purchase records complete.`, "medpurchases");
   } },
@@ -92,7 +93,7 @@ function ok(detail, link) { return { status: "ok", detail, link }; }
 function warn(detail, link, manualToo) { return { status: "warn", detail, link, manualToo }; }
 function fail(detail, link) { return { status: "fail", detail, link }; }
 function medExpiry(c) {
-  const stock = [...medPurchases(c.data.purchases).map((p) => ({ name: p.productName, batch: p.batchNumber, expiry: p.expiryDate })), ...(c.store || []).filter((p) => p.expiry).map((p) => ({ name: p.name, batch: p.batch, expiry: p.expiry }))];
+  const stock = [...medPurchases(c.data.purchases).filter((p) => !(c.bottles || []).some((b) => sameBottle({ name: p.productName, batch: p.batchNumber }, b))).map((p) => ({ name: p.productName, batch: p.batchNumber, expiry: p.expiryDate })), ...(c.store || []).filter((p) => p.expiry).map((p) => ({ name: p.name, batch: p.batch, expiry: p.expiry }))];
   const expired = stock.filter((p) => p.expiry && p.expiry < c.today);
   const soon = stock.filter((p) => p.expiry && p.expiry >= c.today && daysBetween(c.today, p.expiry) <= 31);
   if (expired.length) return fail(`Past expiry: ${expired.slice(0, 3).map((p) => `${p.name} (batch ${p.batch || "?"}, ${ddmmyy(p.expiry)})`).join("; ")}. Dispose of it and record the disposal, unless it's used up.`, "disposal");

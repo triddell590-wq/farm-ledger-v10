@@ -89,15 +89,15 @@ export function registerLines(data) {
   const out = []; const mv = R("sheepMovement");
   const entered = (r) => (r?.createdAt ? new Date(r.createdAt).toISOString().slice(0, 10) : null);
   const late = (r, date, days) => { const e = entered(r); return e && date ? daysBetween(date, e) > days : false; };
-  for (const c of data.lambCrops || []) for (const g of c.deleted ? [] : c.taggings || []) out.push({ date: g.date, event: "born", number: +g.count || 0, tags: g.tagFrom ? `${g.tagFrom}${g.tagTo ? " – " + g.tagTo : ""}` : (g.tags || []).join(", "), late: g.enteredOn ? daysBetween(g.date, g.enteredOn) > (mv.birthRegisterDaysAfterTagging ?? 7) : false, ref: c });
+  for (const c of data.lambCrops || []) for (const g of c.deleted ? [] : c.taggings || []) out.push({ date: g.date, event: "born", number: +g.count || 0, tags: g.tagFrom ? `${g.tagFrom}${g.tagTo ? " to " + g.tagTo : ""}` : (g.tags || []).join(", "), coll: "lambCrops", mobId: g.mobId, birthYear: c.year || "", late: g.enteredOn ? daysBetween(g.date, g.enteredOn) > (mv.birthRegisterDaysAfterTagging ?? 7) : false, ref: c });
   for (const m of data.movements || []) {
     if (m.deleted || !["on", "off"].includes(m.kind)) continue;
     const holding = [m.otherFlock, m.otherName, m.otherAddress].filter(Boolean).join(", ");
     const cpr = m.kind === "off" && isCpr(m.dest);
-    out.push({ date: m.date, event: m.kind, number: +m.count || 0, serial: m.docSerial || "", holding, tags: cpr && !(m.tags || []).length ? "CPR list kept" : (m.tags || []).join(", ") || (m.tagFrom ? `${m.tagFrom} – ${m.tagTo || ""}` : ""), late: late(m, m.date, cpr ? (mv.cprRegisterHours ?? 48) / 24 : mv.registerDays ?? 7), ref: m });
+    out.push({ date: m.date, event: m.kind, number: +m.count || 0, serial: m.docSerial || "", holding, tags: cpr && !(m.tags || []).length ? "CPR list kept" : (m.tags || []).join(", ") || (m.tagFrom ? `${m.tagFrom} to ${m.tagTo || ""}` : ""), coll: "movements", mobId: m.mobId, late: late(m, m.date, cpr ? (mv.cprRegisterHours ?? 48) / 24 : mv.registerDays ?? 7), ref: m });
   }
-  for (const d of data.deaths || []) if (!d.deleted && (!d.lamb || d.tagged)) out.push({ date: d.date, event: "died", number: +d.number || 1, tags: d.tag || "", late: late(d, d.date, mv.registerDays ?? 7), ref: d });
-  for (const e of data.events || []) if (!e.deleted && e.kind === "tagLost" && e.fittedOn) out.push({ date: e.fittedOn, event: "retag", number: 1, retag: `${e.tag || "?"} ↔ ${e.newTag || "?"}`, tags: e.newTag || "", ref: e });
+  for (const d of data.deaths || []) if (!d.deleted && (!d.lamb || d.tagged)) out.push({ date: d.date, event: "died", number: +d.number || 1, tags: d.tag || "", coll: "deaths", mobId: d.mobId, late: late(d, d.date, mv.registerDays ?? 7), ref: d });
+  for (const e of data.events || []) if (!e.deleted && e.kind === "tagLost" && e.fittedOn) out.push({ date: e.fittedOn, event: "retag", number: 1, retag: `${e.tag || "?"} ↔ ${e.newTag || "?"}`, tags: e.newTag || "", lost: e.tag || "", coll: "events", mobId: e.mobId, ref: e });
   for (const i of data.inventories || []) if (!i.deleted && i.countDate) out.push({ date: i.countDate, event: "inventory", number: +i.total || 0, inventory: `${i.total} on ${i.countDate}`, ref: i });
   return out.sort((a, b) => String(a.date).localeCompare(String(b.date)));
 }
@@ -120,9 +120,9 @@ export function inventoryWindow(today, s) {
   const deadline = dl && dl >= from && daysBetween(from, dl) <= 90 ? dl : null;
   return { year: +y, infoFrom: `${y}-${r.sheepInfoFrom || "11-15"}`, from, to: `${y}-${r.sheepCountTo || "12-05"}`, deadline };
 }
-/** Inventory categories prefilled from mob counts. */
+/** Inventory categories (the columns of DAERA's Annual Inventory page) prefilled from mob counts. */
 export function inventoryPrefill(mobs, counts) {
-  const c = { ewes: 0, rams: 0, otherAdults: 0, lambs: 0, goats: 0 };
+  const c = { ewes: 0, eweLambs: 0, rams: 0, otherAdults: 0, lambs: 0, goats: 0 };
   for (const m of mobs) {
     if (m.deleted || m.active === false) continue; const n = counts.get(m.id) || 0;
     if (m.class === "goats") c.goats += n; else if (m.class === "rams") c.rams += n;
@@ -130,6 +130,6 @@ export function inventoryPrefill(mobs, counts) {
   }
   return c;
 }
-export const INVENTORY_CATS = { ewes: "Ewes 1 year and over", rams: "Rams", otherAdults: "Other sheep 1 year and over", lambs: "Lambs under 1 year", goats: "Goats" };
+export const INVENTORY_CATS = { ewes: "Ewes and shearlings (put to ram)", eweLambs: "Ewe lambs (put to ram)", rams: "Rams", otherAdults: "Other ewes over 1 year old", lambs: "Other lambs less than 1 year old", goats: "Goats" };
 /** True when the count date is inside the 1–5 December window. */
 export function validCountDate(d, today, s) { const w = inventoryWindow(d || today, s); return !!d && d >= w.from && d <= w.to; }

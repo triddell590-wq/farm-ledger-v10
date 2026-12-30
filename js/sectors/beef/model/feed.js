@@ -86,8 +86,10 @@ export function feedForGroup(feedGroups, group, data) {
   const mine = (data.animals || []).filter((a) => on.has(a.id) && a.groupId === group.id).map((a) => a.id).sort().join();
   return (mine && free.find((f) => (f.animalIds || []).filter((id) => on.has(id)).sort().join() === mine)) || null;
 }
-/** The ration in force on `day`. */
-export const rationOn = (g, day) => (g?.rations || []).filter((x) => x.from <= day).sort((a, b) => b.from.localeCompare(a.from))[0] || null;
+/** The ration in force on `day`; null once feeding was stopped. */
+export const rationOn = (g, day) => { const r = (g?.rations || []).filter((x) => x.from <= day).sort((a, b) => b.from.localeCompare(a.from))[0]; return r && !r.stopped ? r : null; };
+/** Stopping a group's feed ends the ration but keeps the days already fed (Tom, 28 Dec). */
+export const stopRations = (rations, day) => [...(rations || []).filter((x) => x.from < day), { from: day, stopped: true, mealGroup: 0, silageGroup: 0, meal: 0, silage: 0, blocks: 0, every: 1 }];
 
 const has = (v) => v != null && v !== "";
 /**
@@ -110,10 +112,10 @@ export function mealToday(feedGroups, adjust, data, today, blockKg = 0, opts = {
   const live = new Set((data.animals || []).filter(onFarm).map((a) => a.id));
   for (const g of feedGroups || []) {
     if (g.deleted) continue;
-    const r = (g.rations || []).filter((x) => x.from <= today).sort((a, b) => b.from.localeCompare(a.from))[0];
+    const r = rationOn(g, today); const stopped = !r && (g.rations || []).some((x) => x.stopped && x.from <= today);
     const heads = opts.headsOf ? +opts.headsOf(g, today) || 0 : feedMembers(g, data).filter((id) => live.has(id)).length;
     const day = rationDay(r, heads, blockKg); let meal = day.meal;
-    const adj = (adjust || []).find((x) => !x.deleted && x.groupId === g.id && x.date === today);
+    const adj = stopped ? null : (adjust || []).find((x) => !x.deleted && x.groupId === g.id && x.date === today);
     if (adj && has(adj.meal)) meal = n(adj.meal);
     let sil = day.silage; if (adj && has(adj.silage)) sil = n(adj.silage);
     kg += meal; silage += sil; const mealId = r?.mealId || ""; if (meal) byMeal[mealId] = (byMeal[mealId] || 0) + meal;
@@ -134,21 +136,34 @@ export function rationSilageKg(r, heads, blockKg) {
   return n(r.silage) * heads;
 }
 export const silageEatenKg = (feedGroups, adjust, data, from, today, blockKg, opts) => feedEaten(feedGroups, adjust, data, from, today, blockKg, opts).silage;
-/** Meal and silage kg fed by the groups from `from` to `today` inclusive (v9 rations + day adjustments);
+const wholeGroup = (r) => has(r.mealGroup) || has(r.silageGroup) || n(r.blocks) > 0;
+/** Which group each animal was in on a day: the group it's in now, walked back through the moves
+ *  (a move says where each one came from since 28 Dec; before that nobody recorded it). */
+function groupOnDay(data) {
+  const moves = new Map();
+  for (const m of data?.movements || []) if (!m.deleted && m.fromGroups && m.groupId) for (const [id, from] of Object.entries(m.fromGroups)) { if (!moves.has(id)) moves.set(id, []); moves.get(id).push({ date: m.date, to: m.groupId, from }); }
+  for (const l of moves.values()) l.reverse().sort((a, b) => b.date.localeCompare(a.date)); // newest first
+  return (a, day) => { let g = a.groupId || ""; for (const m of moves.get(a.id) || []) { if (m.date <= day) break; if (m.to === g) g = m.from || ""; } return g; };
+}
+/** opts.book (a price book) and opts.silagePrice add what it cost, each day at that day's price:
+ *  mealCost, silageCost, unpriced (meals fed that have no price). Meal and silage kg fed by the groups from `from` to `today` inclusive (v9 rations + day adjustments);
  *  byMeal splits the meal by which one was fed ({ mealId: kg }, "" = no name). */
 export function feedEaten(feedGroups, adjust, data, from, today, blockKg, opts = {}) {
-  const out = { meal: 0, silage: 0, byMeal: {} }; if (!from) return out;
+  const out = { meal: 0, silage: 0, byMeal: {}, mealCost: 0, silageCost: 0, unpriced: [] }; if (!from) return out; const book = opts.book; const groupThen = groupOnDay(data);
   const adj = new Map((adjust || []).filter((a) => !a.deleted).map((a) => [a.groupId + "|" + a.date, a]));
   for (const g of feedGroups || []) {
-    if (g.deleted) continue; const ids = new Set(feedMembers(g, data));
+    if (g.deleted) continue; const ids = new Set(g.groupId ? [] : feedMembers(g, data)); const isIn = (a, d) => (g.groupId ? groupThen(a, d) === g.groupId : ids.has(a.id));
     const rs = (g.rations || []).slice().sort((a, b) => a.from.localeCompare(b.from)); if (!rs.length) continue;
     let d = rs[0].from < from ? from : rs[0].from;
     for (let i = 0; d <= today && i < 3660; d = addDays(d, 1), i++) {
-      const r = rs.filter((x) => x.from <= d).pop(); if (!r) continue;
-      const heads = opts.headsOf ? +opts.headsOf(g, d) || 0 : (data?.animals || []).filter((a) => ids.has(a.id) && (!a.offDate || a.offDate > d) && (!a.dob || a.dob <= d)).length;
+      const r = rs.filter((x) => x.from <= d).pop(); if (!r || r.stopped) continue;
+      // a dairy group or mob that is empty today was still fed on the days before
+      const heads = opts.headsOf ? +opts.headsOf(g, d) || (d < today && wholeGroup(r) ? 1 : 0) : (data?.animals || []).filter((a) => isIn(a, d) && (!a.offDate || a.offDate > d) && (!a.dob || a.dob <= d)).length;
       const day = rationDay(r, heads, blockKg); let sil = day.silage, meal = day.meal; const a = adj.get(g.id + "|" + d);
       if (a && a.silage != null && a.silage !== "") sil = n(a.silage);
       if (a && a.meal != null && a.meal !== "") meal = n(a.meal);
+      if (book && meal) { const p = book.priceOn(r.mealId || "", d); if (p) out.mealCost += (meal / 1000) * p; else { const nm = book.nameOf(r.mealId || ""); if (!out.unpriced.includes(nm)) out.unpriced.push(nm); } }
+      if (book && sil) out.silageCost += (sil / 1000) * book.silageOn(d, n(opts.silagePrice));
       out.silage += sil; out.meal += meal; if (meal) out.byMeal[r.mealId || ""] = (out.byMeal[r.mealId || ""] || 0) + meal;
     }
   }

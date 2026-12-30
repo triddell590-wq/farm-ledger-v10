@@ -17,10 +17,11 @@ import { qvrState } from "../model/paperwork.js";
 import { signChecklist } from "../actions.js";
 import { evidenceButton, wireEvidenceButtons } from "../../../ui/photo-strip.js";
 import { readyScore, readyHero, readyLists, wireReady } from "../../../ui/ready-check.js";
+import { within } from "../../../content/daera-forms.js";
 import { printView } from "../../../ui/print.js";
 
-const TILES = [["pm1", "Movement book (PM1)", "truck"], ["pm2", "Holding register (PM2)", "records"], ["medicines", "Medicines", "syringe"], ["mortality", "Mortality", "alert"], ["tailbites", "Tail biting", "pigs"], ["enrichment", "Enrichment", "check"], ["alarms", "Alarm tests", "bell"], ["visitors", "Visitors", "people"], ["wash", "Wash and disinfection", "water"], ["feed", "Feed deliveries", "feed"]];
-const PACK = ["pm1", "herd", "medicines", "mortality", "tailbites", "enrichment", "alarms", "visitors", "wash", "feed", "vermin", "water"];
+const TILES = [["pm1", "Movement book (PM1)", "truck"], ["pm2", "Holding register (PM2)", "records"], ["medicine", "Medicines used", "syringe"], ["medpurchases", "Medicines bought", "syringe"], ["disposal", "Medicines disposed of", "trash"], ["feedrecords", "Feed record sheet", "feed"], ["mortality", "Mortality", "alert"], ["tailbites", "Tail biting", "pigs"], ["enrichment", "Enrichment", "check"], ["alarms", "Alarm tests", "bell"], ["visitors", "Visitors", "people"], ["wash", "Wash and disinfection", "water"], ["feed", "Feed deliveries", "feed"]];
+const PACK = ["pm2", "medicine", "medpurchases", "disposal", "diseases", "feedrecords", "pm1", "herd", "meddetail", "mortality", "tailbites", "enrichment", "alarms", "visitors", "wash", "feed", "vermin", "water"];
 
 export default async function checklist(ctx) {
   const page = ctx.match.groups.page;
@@ -67,11 +68,10 @@ function inspectHtml(snap, back) {
 export function packHtml(snap) {
   const e = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const three = addDays(snap.today, -365 * 3), five = addDays(snap.today, -365 * 5);
-  const within = (doc, from) => ({ ...doc, rows: doc.rows.filter((r) => !/^\d{4}-\d\d-\d\d/.test(String(r[0])) || String(r[0]) >= from) });
   const sm = summary(evaluate(snap.c, snap.meta.rtChecklist || {})); const q = qvrState(snap.data.vetVisits, snap.today);
   const cover = `<div class="pack-cover"><h1>Inspection pack — pigs</h1><p><b>${e(snap.meta.keeper?.name || snap.ledger.farmName)}</b><br>Herd mark ${e(snap.s.herdMark || "")}</p>
     <p>Prepared ${e(snap.today)} from Farm Ledger.<br>Self-check: ${sm.done} of ${sm.n} ready${sm.keyGaps ? `, ${sm.keyGaps} key standards open` : ""}<br>Last quarterly vet visit: ${e(q.last ? `${q.last.date} (${q.last.vet || ""})` : "none recorded")}</p><p class="small">${e(HEADER)}</p></div>`;
-  return cover + PACK.map((k) => registerDoc(snap, k)).filter(Boolean).map((d) => `<section class="pack-doc">${toHtmlTable(within(d, d.title.startsWith("Medicines") ? five : three))}</section>`).join("");
+  return cover + PACK.map((k) => [k, registerDoc(snap, k)]).filter(([, d]) => d).map(([k, d]) => `<section class="pack-doc">${toHtmlTable(within(d, /^(med|disp|dis)/.test(k) ? five : three))}</section>`).join("");
 }
 function printPack(snap) {
   printView(packHtml(snap), "pack");

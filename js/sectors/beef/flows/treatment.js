@@ -14,14 +14,14 @@ import { recordTreatment, doseFor, softDelete } from "../actions.js";
 import { lastWeight, onFarm } from "../model/animals.js";
 import { tagParts } from "../model/tags.js";
 import { listDate } from "../../../ui/format.js";
-import { rememberMedicine } from "../../../services/med-store.js";
+import { rememberMedicine, bottleSort } from "../../../services/med-store.js";
 import { checkDose, checkDate, checkLiveKg } from "../../../core/sanity.js";
 
 export const REASONS = ["Pneumonia", "Scour", "Navel", "Lame", "Worm/fluke", "BTV-3 vaccine", "Vaccine", "Other"];
 const ROUTES = ["Injection (SC)", "Injection (IM)", "Pour-on", "Oral drench", "Bolus", "Intramammary", "Topical spray", "Other"];
 
 export default function treatmentSheet(snap, { animalIds = [], reason = "", groupLabel = "" } = {}) {
-  const products = [...snap.store].filter((p) => p.name).sort((a, b) => String(b.lastUsed || "").localeCompare(String(a.lastUsed || "")) || a.name.localeCompare(b.name));
+  const products = [...snap.store].filter((p) => p.name).sort((a, b) => String(b.lastUsed || "").localeCompare(String(a.lastUsed || "")) || bottleSort(a, b));
   const vets = snap.contacts.filter((c) => c.kind === "Vet");
   const body = el(html`<form novalidate data-sector="beef" class="med-form">
     <div class="form-group"><div data-who></div>
@@ -118,7 +118,7 @@ export default function treatmentSheet(snap, { animalIds = [], reason = "", grou
     async save(v, sh) {
       let p = prodOf(v);
       if (!p || p.notSet) { // new, or not used on cattle before: kept in the store for next time
-        const id = rememberMedicine(snap.ledger, snap.store, { name: p ? p.name : v.productName, unit: v.unit, batch: v.batch, source: v.source, wdMeat: v.wdMeat, ...(v.mode === "weight" ? { rateAmount: n(v.rate), rateKg: 100 } : { dosePerHead: v.dose }) });
+        const id = rememberMedicine(snap.ledger, snap.store, { id: p?.id, name: p ? p.name : v.productName, unit: v.unit, batch: v.batch, source: v.source, wdMeat: v.wdMeat, ...(v.mode === "weight" ? { rateAmount: n(v.rate), rateKg: 100 } : { dosePerHead: v.dose }) });
         p = p || { id, name: v.productName.trim() };
       }
       const doses = v.mode === "weight" ? dosesFor(v).map((x) => ({ animalId: x.a.id, weightKg: x.weightKg, dose: x.dose })) : cattle().map((a) => ({ animalId: a.id, weightKg: weightOf(a), dose: n(v.dose) }));

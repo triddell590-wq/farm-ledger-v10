@@ -3,6 +3,7 @@
 // ticked automatically; the rest are ticked by the owner or a manager with a date. The inspection
 // pack prints house records (this and the last crop), density notices, Salmonella results,
 // FCI copies, medicines, alarm/generator tests, the environment log and the training certificate.
+import { within } from "../../../content/daera-forms.js";
 import { html, raw } from "../../../core/html.js";
 import { icon } from "../../../ui/icons.js";
 import { toast } from "../../../ui/toast.js";
@@ -62,12 +63,12 @@ function inspect(snap) {
 
 /** Inspection pack: cover + registers (dated rows cut to what the inspector needs). */
 export function packHtml(snap) {
-  const c = snap.c; const within = (doc, from) => ({ ...doc, rows: doc.rows.filter((r) => !/^\d{4}-\d\d-\d\d/.test(String(r[0])) || String(r[0]) >= from) });
+  const c = snap.c;
   const crops = snap.ix.houses.flatMap((h) => { const cur = currentCrop(snap.ix, h.id); const prev = snap.ix.crops.filter((x) => x.houseId === h.id && x.clearedDate).slice(-1)[0]; return [cur, prev].filter(Boolean); });
   const sm = summary(evaluate(c, snap.meta.checklist || {}));
   const cover = `<div class="pack-cover"><h1>Inspection pack — broilers</h1><p><b>${esc(snap.keeper?.name || snap.ledger.farmName || "")}</b><br>Bird Register ${esc(snap.s.registerNo || "—")} · establishment ${esc(snap.s.establishmentNo || snap.ix.houses.map((h) => h.establishmentNo).filter(Boolean).join(", ") || "—")}</p>
     <p>Prepared ${esc(d2(snap.today))} ${esc(snap.today.slice(0, 4))} from Farm Ledger. Self-check: ${sm.ok} of ${sm.total} ready.</p><p class="small">${esc(RT_HEADER)}</p></div>`;
-  const docs = [...crops.map((cr) => houseRecord(c, cr)), registerDoc(c, "density"), within(registerDoc(c, "salmonella"), addDays(snap.today, -730)), registerDoc(c, "fci"), within(registerDoc(c, "medicines"), addDays(snap.today, -365 * 5)), within(registerDoc(c, "alarms"), addDays(snap.today, -365)), within(registerDoc(c, "environment"), addDays(snap.today, -120)), registerDoc(c, "training"), within(registerDoc(c, "visitors"), addDays(snap.today, -365))];
+  const docs = [...crops.map((cr) => houseRecord(c, cr)), registerDoc(c, "density"), within(registerDoc(c, "salmonella"), addDays(snap.today, -730)), registerDoc(c, "fci"), ...["medicine", "medpurchases", "disposal", "diseases", "meddetail", "feedrecords"].map((k) => within(registerDoc(c, k), addDays(snap.today, -365 * 5))), within(registerDoc(c, "alarms"), addDays(snap.today, -365)), within(registerDoc(c, "environment"), addDays(snap.today, -120)), registerDoc(c, "training"), within(registerDoc(c, "visitors"), addDays(snap.today, -365))];
   return cover + docs.filter(Boolean).map((d) => `<section class="pack-doc">${toHtmlTable(d)}</section>`).join("");
 }
 export { lastCrop };

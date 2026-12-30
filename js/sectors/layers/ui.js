@@ -128,7 +128,8 @@ export function pickFrom({ title, items, empty = "Nothing to choose." }) {
   return sh.done.then((r) => (typeof r === "string" ? r : null));
 }
 
-export { printDoc, toHtmlTable } from "../../ui/print.js";
+import { printDoc, toHtmlTable } from "../../ui/print.js";
+export { printDoc, toHtmlTable };
 export function csvDownload(doc) {
   const q = (s) => { s = String(s == null ? "" : s); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   download(`${doc.title.replace(/[^\w]+/g, "-").toLowerCase()}.csv`, [doc.headers, ...doc.rows].map((r) => r.map(q).join(",")).join("\n"), "text/csv");

@@ -112,7 +112,7 @@ export function saveSalm(snap, crop, v, ev) {
 }
 export const salmResult = (snap, smp, result, date = snap.today) => updateRecord(snap.lid, "salmSamples", smp, { result, resultDate: date });
 export function saveMedicine(snap, crop, v) {
-  const m = clean({ cropId: crop?.id, houseId: crop?.houseId || v.houseId, date: v.date || snap.today, days: num(v.days) ?? 1, product: v.product, active: v.active, batch: v.batch, reason: v.reason, dose: v.dose, route: "in water", wdDays: num(v.wdDays) ?? 0, vet: v.vet, vetReason: v.vetReason, productId: v.productId, byName: me() });
+  const m = clean({ cropId: crop?.id, houseId: crop?.houseId || v.houseId, date: v.date || snap.today, days: num(v.days) ?? 1, product: v.product, active: v.active, batch: v.batch, source: v.source, totalUsed: v.totalUsed, reason: v.reason, dose: v.dose, route: "in water", wdDays: num(v.wdDays) ?? 0, vet: v.vet, vetReason: v.vetReason, productId: v.productId, byName: me() });
   m.withdrawalEnd = withdrawalEnd(m);
   return addRecord(snap.lid, "medicines", m);
 }

@@ -5,18 +5,20 @@ import { pm1Rows, PM1_HEADERS, CAT_NAME, notifyDays } from "./paperwork.js";
 import { cycleOf, sowLabel, lifetime } from "./sows.js";
 import { batchName } from "./batches.js";
 import { sucklingDeathsByDay } from "./litters.js";
+import { officialDoc, isOfficial } from "../../../content/daera-ledgers.js";
 import { WASH, WASH_WORD } from "./rooms.js";
 
 const live = (a) => (a || []).filter((r) => !r.deleted);
 const desc = (k) => (a, b) => String(b[k] || "").localeCompare(String(a[k] || ""));
 
 export function registerDoc(snap, doc) {
+  if (isOfficial("pigs", doc)) return officialDoc("pigs", doc, snap); // DAERA's own pages
   const d = snap.data; const top = [["Keeper", snap.meta.keeper?.name || snap.ledger.farmName || ""], ["Herd mark", snap.s.herdMark || ""]];
   const room = (id) => snap.ix.rooms.get(id)?.name || "";
   switch (doc) {
     case "pm1": return { title: "Movement book (PM1)", top, headers: PM1_HEADERS, rows: pm1Rows(live(d.moves)), note: `Moves off are notified on NIFAIS within ${notifyDays(snap.ledger.region || "NI")} days. Kept 3 years (Red Tractor TI.2).` };
     case "herd": return { title: "Breeding herd register", top, headers: ["Sow no.", "Ear tag", "Type", "Born", "Entered", "Source", "Parity", "Services", "Farrowings", "Last weaned", "Cull / death"], rows: live(d.sows).sort((a, b) => String(a.sowNo).localeCompare(String(b.sowNo), "en", { numeric: true })).map((s) => { const c = cycleOf(snap.s, snap.ix, s, snap.today); const lt = lifetime(c.litters); return [sowLabel(s), s.tag || "", s.type, s.dob || "", s.entered || "", s.source || "", c.parity, (snap.ix.services.get(s.id) || []).length, lt.litters, c.weaned || "", s.cull?.date ? `Culled ${s.cull.date} (${s.cull.reason || ""})` : s.died ? `Died ${s.died}` : ""]; }), note: "Semen and breeding-stock supplier records kept 6 years (Red Tractor TI.7)." };
-    case "medicines": return { title: "Medicines — use", top, headers: ["Date", "Batch / sow", "Room · pens", "Route", "Product", "Active", "Dose", "Qty", "Pigs", "Days", "Reason", "MFS no.", "Withdrawal end", "Given by", "Vet"], rows: live(d.medicines).filter((m) => m.kind === "use").sort(desc("date")).map((m) => [m.date, m.batchName || (m.sowId ? "Sow " + sowLabel(snap.ix.byId.get(m.sowId) || {}) : ""), [room(m.roomId), (m.pens || []).length ? "pens " + m.pens.join(",") : ""].filter(Boolean).join(" · "), m.route || "", m.productName || "", m.activeIngredient || "", m.dose || "", m.quantity != null ? `${m.quantity} ${m.quantityUnit || ""}` : "", m.pigs ?? "", m.days || 1, `${m.reason || ""}${m.prophylaxis ? " (prophylaxis)" : ""}`, m.mfsNo || "", m.withdrawalEndDateMeat || "", m.givenBy || "", m.vet || ""]), note: "Medicine records are kept 5 years. Purchases and disposal are on the farm's medicine store." };
+    case "meddetail": return { title: "Treatment details", top, headers: ["Date", "Batch / sow", "Room · pens", "Route", "Product", "Active", "Dose", "Qty", "Pigs", "Days", "Reason", "MFS no.", "Withdrawal end", "Given by", "Vet"], rows: live(d.medicines).filter((m) => m.kind === "use").sort(desc("date")).map((m) => [m.date, m.batchName || (m.sowId ? "Sow " + sowLabel(snap.ix.byId.get(m.sowId) || {}) : ""), [room(m.roomId), (m.pens || []).length ? "pens " + m.pens.join(",") : ""].filter(Boolean).join(" · "), m.route || "", m.productName || "", m.activeIngredient || "", m.dose || "", m.quantity != null ? `${m.quantity} ${m.quantityUnit || ""}` : "", m.pigs ?? "", m.days || 1, `${m.reason || ""}${m.prophylaxis ? " (prophylaxis)" : ""}`, m.mfsNo || "", m.withdrawalEndDateMeat || "", m.givenBy || "", m.vet || ""]), note: "The fuller detail Red Tractor asks for. DAERA's medicine pages are kept separately." };
     case "mortality": {
       const rows = live(d.deaths).sort(desc("date")).map((x) => [x.date, room(x.roomId) + (x.where?.pen ? ` pen ${x.where.pen}` : x.where?.crate ? ` C${x.where.crate}` : ""), batchName(snap.ix.batches.get(x.batchId)), x.stage, x.n, x.cause + (x.euthanasia ? ` (${x.euthanasia.method}${x.euthanasia.checked ? ", checked" : ""})` : ""), x.estKg ?? "", x.collection || ""]);
       for (const r of sucklingDeathsByDay(live(d.litters))) rows.push([r.date, "Farrowing (daily summary)", "", "Suckling", r.n, Object.entries(r.causes).map(([k, v]) => `${k} ${v}`).join(", "), "", ""]);

@@ -12,18 +12,18 @@ import { entrySheet, mobPickRow, chipsField, opt, groupChip, short, num } from "
 import { REASONS, WORMER_GROUPS, groupFromProduct, flukeStage, doseEach, totalDose, groupUses, fecVerdict, fecReduction, preDoseFec, isWormer } from "../model/health.js";
 import { BTV_NOTE } from "../model/content.js";
 import * as A from "../actions.js";
-import { rememberMedicine } from "../../../services/med-store.js";
+import { rememberMedicine, bottleLabel, bottleSort } from "../../../services/med-store.js";
 const n = (v) => parseFloat(String(v ?? "").replace(",", ".")) || 0;
 
 export function doseSheet(snap, { reason = "", mob = null } = {}) {
-  const products = snap.store.slice().sort((a, b) => String(a.name).localeCompare(b.name));
+  const products = snap.store.slice().sort(bottleSort);
   const lastFor = (name) => snap.data.medicines.filter((m) => m.productName === name && m.rateMl).sort((a, b) => b.date.localeCompare(a.date))[0];
   const kg = (name, label, value = "", placeholder = "") => textField({ name, label, value, inputmode: "decimal", placeholder });
   const body = el(html`<form novalidate class="med-form">
     <div class="form-group"><div data-mob></div>
       ${checkRow("some", "Only some of the mob", false)}
       <div data-some hidden>${textField({ name: "number", label: "How many", inputmode: "numeric" })}${textField({ name: "tags", label: "Tags", optional: true, placeholder: "Last 5 digits, comma between" })}</div>
-      ${chooseField("productId", "Medicine", [...products.map((p) => [p.id, p.name]), ["_other", "Not in the store yet: add it"]])}
+      ${chooseField("productId", "Medicine (which bottle)", [...products.map((p) => [p.id, bottleLabel(p, products)]), ["_other", "Not in the store yet: add it"]])}
       <div data-other hidden>${textField({ name: "productName", label: "Its name" })}</div>${NOT_SET("sheep")}
       ${chooseField("reason", "Reason", REASONS, reason)}
       <div data-group-box>${chooseField("wormerGroup", "Wormer group", Object.entries(WORMER_GROUPS).map(([k, g]) => [k, g.label]))}</div>
@@ -86,10 +86,10 @@ export function doseSheet(snap, { reason = "", mob = null } = {}) {
     return null;
   };
   const { form } = entrySheet({ title: "Treat a mob", body, label: "Save dose", missing, save: async (v, sh) => {
-    const c = calc(v); const m = mp.mob(); const kept = () => rememberMedicine(snap.ledger, snap.store, { name: prod()?.name || v.productName, batch: v.batch, wdMeat: v.wd, ...(v.method === "same" ? { dosePerHead: v.each } : n(v.rateMl) && n(v.perKg) ? { rateAmount: v.rateMl, rateKg: v.perKg } : {}) }) || undefined;
+    const c = calc(v); const m = mp.mob(); const kept = () => rememberMedicine(snap.ledger, snap.store, { id: prod()?.id, name: prod()?.name || v.productName, batch: v.batch, wdMeat: v.wd, ...(v.method === "same" ? { dosePerHead: v.each } : n(v.rateMl) && n(v.perKg) ? { rateAmount: v.rateMl, rateKg: v.perKg } : {}) }) || undefined;
     if (prod()?.notSet) kept(); // now it has a sheep dose too
     const p = prod() || (v.productName ? { id: kept(), name: v.productName } : null);
-    const id = A.dose(snap.lid, { date: v.date, mobId: m.id, mobName: m.name, reason: v.reason, productId: p?.id, productName: p ? p.name : v.productName, batch: v.batch || p?.batch, wormerGroup: !q("[data-group-box]").hidden ? v.wormerGroup : undefined, numberTreated: c.count, heaviest: v.method === "heaviest" ? n(v.heaviest) : undefined, doseMethod: v.method, doseEach: c.each, totalDose: c.total, bands: c.bands, rateMl: n(v.rateMl), ratePerKg: n(v.perKg), wdMeatDays: n(v.wd), givenBy: v.givenBy, tags: v.tags ? v.tags.split(",").map((x) => x.trim()).filter(Boolean) : undefined, moveTo: v.moveTo, moveFrom: m.fieldName, dipType: v.reason === "Scab" ? v.dipType : undefined, operatorCert: v.cert, disposalMethod: v.disposal, niea: v.niea, licenceNote: v.reason === "BTV-3 vaccine" ? BTV_NOTE : undefined });
+    const id = A.dose(snap.lid, { date: v.date, mobId: m.id, mobName: m.name, reason: v.reason, productId: p?.id, productName: p ? p.name : v.productName, batch: v.batch || p?.batch, source: p?.source || undefined, wormerGroup: !q("[data-group-box]").hidden ? v.wormerGroup : undefined, numberTreated: c.count, heaviest: v.method === "heaviest" ? n(v.heaviest) : undefined, doseMethod: v.method, doseEach: c.each, totalDose: c.total, bands: c.bands, rateMl: n(v.rateMl), ratePerKg: n(v.perKg), wdMeatDays: n(v.wd), givenBy: v.givenBy, tags: v.tags ? v.tags.split(",").map((x) => x.trim()).filter(Boolean) : undefined, moveTo: v.moveTo, moveFrom: m.fieldName, dipType: v.reason === "Scab" ? v.dipType : undefined, operatorCert: v.cert, disposalMethod: v.disposal, niea: v.niea, licenceNote: v.reason === "BTV-3 vaccine" ? BTV_NOTE : undefined });
     sh.close(true, { force: true }); toast(`Dose saved: ${m.name}${n(v.wd) ? ` · clear ${short(addDays(v.date, n(v.wd)))}` : ""}`);
     if (v.reason === "Scab" && await confirmSheet({ title: "Is this suspected sheep scab?", body: "Suspected sheep scab must be reported to DAERA — it's an offence not to.", confirm: "Report scab", cancel: "No, it's preventive" })) (await import("./disease.js")).reportSheet(snap, { disease: "scab" });
     return id;

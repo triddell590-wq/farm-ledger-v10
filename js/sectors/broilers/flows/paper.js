@@ -5,7 +5,7 @@ import { html, raw } from "../../../core/html.js";
 import { el } from "../../../ui/dom.js";
 import { icon } from "../../../ui/icons.js";
 import { chooseField, pair, moreDetails, moreSays, medField, NOT_SET, wdLine, givenDay } from "../../../ui/med-form.js";
-import { rememberMedicine } from "../../../services/med-store.js";
+import { rememberMedicine, bottleSort } from "../../../services/med-store.js";
 import { toast } from "../../../ui/toast.js";
 import { openSheet } from "../../../ui/sheet.js";
 import { checkRow } from "../../../ui/form.js";
@@ -57,7 +57,7 @@ export function salmResultFlow(snap, { sampleId }) {
 export async function medicineFlow(snap, { houseId, cropId } = {}) {
   const hc = await houseCrop(snap, { houseId, cropId, title: "Treat which house?" }); if (!hc) return;
   const { house, crop } = hc;
-  const products = (snap.store || []).filter((p) => !p.deleted && (!p.species || /poultry|chicken|bird/i.test(p.species)));
+  const products = (snap.store || []).filter((p) => !p.deleted && (!p.species || /poultry|chicken|bird/i.test(p.species))).sort(bottleSort);
   const next = cropEvents(snap.ix, crop, snap.s).find((e) => !e.done);
   const days = (name, label, value, placeholder = "") => numField(name, label, value, { step: "1", placeholder });
   const body = el(html`<form novalidate class="med-form">
@@ -68,7 +68,7 @@ export async function medicineFlow(snap, { houseId, cropId } = {}) {
       ${pair(textField("batch", "Batch", "", { placeholder: "On the pack" }), days("wdDays", "Meat withdrawal (days)", "", "0 if none"))}</div>
     <div data-flag></div>
     <p class="form-label">Dose, in the water</p>
-    <div class="form-group">${pair(textField("dose", "Dose", "", { placeholder: "e.g. 1 ml a litre" }), days("days", "Days in the water", 1))}</div>
+    <div class="form-group">${pair(textField("dose", "Dose", "", { placeholder: "e.g. 1 ml a litre" }), days("days", "Days in the water", 1))}${textField("totalUsed", "Total used, all days", "", { placeholder: "e.g. 2 litres" })}</div>
     ${moreDetails(html`${dateField("date", "First day", snap.today)}${textField("vet", "Prescribing vet", snap.s.vetName || "", { optional: true })}`)}
     ${wdLine()}
   </form>`);
@@ -85,8 +85,8 @@ export async function medicineFlow(snap, { houseId, cropId } = {}) {
   const es = entrySheet({ title: `Medicine in water · ${house.name}`, body, label: "Save treatment", size: "large",
     missing: (v) => { const f = flagOf(v); if (!v.pick) return "Choose the medicine to save"; if (!nameOf(v)) return "Name the medicine to save"; if (v.wdDays === "") return "Add the meat withdrawal (0 if none)"; if (f?.level === "late") return "Not allowed under Red Tractor"; if (f?.level === "due" && !body.querySelector("[name=vetReason]")?.value) return "Add the vet's reason"; return null; },
     save(v, sh) {
-      const p = prodOf(v); const kept = !p || p.notSet ? rememberMedicine(snap.ledger, snap.store, { name: nameOf(v), batch: v.batch, wdMeat: v.wdDays }) : p.id;
-      const id = saveMedicine(snap, crop, { ...v, product: nameOf(v), productId: kept || p?.id, vetReason: body.querySelector("[name=vetReason]")?.value });
+      const p = prodOf(v); const kept = !p || p.notSet ? rememberMedicine(snap.ledger, snap.store, { id: p?.id, name: nameOf(v), batch: v.batch, wdMeat: v.wdDays }) : p.id;
+      const id = saveMedicine(snap, crop, { ...v, source: p?.source, product: nameOf(v), productId: kept || p?.id, vetReason: body.querySelector("[name=vetReason]")?.value });
       sh.close(true, { force: true }); toast(`Treatment saved · withdrawal ends ${dm(withdrawalEnd({ date: v.date, days: +v.days || 1, wdDays: +v.wdDays || 0 }))}`, { action: "Undo", onAction: () => undoAdd(snap.lid, "medicines", id) });
     } });
   es.form.onChange((name) => {

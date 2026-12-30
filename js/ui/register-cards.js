@@ -19,5 +19,7 @@ export function registerCards(doc) {
 }
 /** Cards on phones, the given table HTML (in .table-scroll) on wide screens. */
 export function registerView(doc, tableHtml, style = "") {
+  // DAERA's official pages are never turned into cards: every screen shows the page as it is in the book.
+  if (doc.official) return html`${doc.rows.length ? "" : html`<p class="hint">Nothing recorded yet, so this is the blank page.</p>`}<p class="hint daera-hint">DAERA's own page. Slide it sideways to see it all${doc.refs?.some(Boolean) ? "; tap a line to open that record" : ""}.</p><div class="table-scroll daera-scroll"><div class="print-view daera">${raw(tableHtml)}</div></div>`;
   return html`${registerCards(doc)}<div class="table-scroll reg-wide"><div class="print-view" ${raw(style ? `style="${style}"` : "")}>${raw(tableHtml)}</div></div>`;
 }

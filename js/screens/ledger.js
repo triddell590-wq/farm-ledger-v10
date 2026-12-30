@@ -22,7 +22,7 @@ import { toolsHere, toolStrip, toolCameFrom } from "../sectors/tool-links.js";
 // returns to wherever they were opened from.
 const TOOL_PAGE = /^(tools\/[a-z-]+|feed|slurry|emb|medicines)$/;
 // Screens where stock is treated or medicines are looked up (Beef places its own links).
-const MED_HERE = /^(paperwork|paperwork\/medicine|pigs-paperwork|reg\/medicines|mobs|worms|cows|sows|batches|hens)$/;
+const MED_HERE = /^(paperwork|paperwork\/medicine|paperwork\/medpurchases|paperwork\/disposal|pigs-paperwork|reg\/medicine|reg\/medpurchases|reg\/disposal|books\/medicine|books\/medpurchases|books\/disposal|mobs|worms|cows|sows|batches|hens)$/;
 /** The screen being left, as a back link — if it's in this ledger and isn't this page. */
 function cameFrom(lid, rest) {
   const prev = shownScreen(); if (!prev || !prev.path) return null;

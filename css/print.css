@@ -12,3 +12,86 @@
   .print-view,.print-view *{visibility:visible}
   .print-view{position:absolute;left:0;top:0;width:100%;padding:0;border-radius:0}
 }
+/* DAERA's own book pages (content/daera-forms.js): white paper, its fonts, greys, rules and widths, on
+   screen and printed alike. 273 mm is A4 landscape inside the 12 mm margins; tall pages are portrait. */
+.print-view.daera{min-width:0!important;width:max-content;padding:0;background:none;border-radius:0}
+.dbk{box-sizing:border-box;width:273mm;margin:0 0 16px;padding:0;background:#fff;color:#000;font:12px/14px Arial,Helvetica,sans-serif;position:relative}
+.dbk p{margin:0}
+.dbk table{width:100%;table-layout:fixed;border-collapse:collapse;background:#fff}
+.dbk th,.dbk td,.print-view .dbk th,.print-view .dbk td{border:1px solid #000;padding:3px 4px;vertical-align:top;text-align:left;overflow-wrap:break-word;font-size:11px;line-height:13px;color:#000}
+.print-view .dbk th{background:#d9d9d9;font-weight:700;text-align:center;font-size:12px;line-height:14px;padding:2px 3px}
+.dbk sup{font-size:8px;line-height:0;vertical-align:5px}
+.dbk .dt{font-size:15px;line-height:19px;font-weight:700}
+.dbk .ds{font-size:12.5px;line-height:16px}
+.dbk .dt+.ds{margin-bottom:6px}
+.dbk .df{font-size:11px;line-height:14px;font-weight:700}
+.dbk .dc{font-size:12.5px;line-height:18px;font-weight:700;text-align:center}
+.dbk .dv{font-size:11px;line-height:14px;margin-top:6px}
+.dbk .dm{position:absolute;right:0;bottom:0;font-size:9px;line-height:12px;color:#444;max-width:62%;text-align:right}
+.dbk .one{display:block;font-size:10px;letter-spacing:-.1px}
+.dbk .two{display:grid;grid-template-columns:1fr 1fr;gap:5mm}
+.print-view .dbk .dtin td{border-bottom:1px solid #000;padding:5px 8px;background:#fff}
+/* open columns: no lines between entries, only the columns, as in the medicines book */
+.print-view .dbk table.open tbody td{border-top:0;border-bottom:0;padding-bottom:10px}
+.print-view .dbk table.open tbody tr:last-child td{border-bottom:1px solid #000}
+.dbk table.open{height:128mm}
+.dbk table.open thead tr,.dbk table.open tbody tr{height:1px}
+.dbk table.open tbody tr.fill{height:auto}
+.dbk-disposal table.open{height:140mm}
+.dbk-purchase table.open{height:150mm}
+.dbk-disease tbody tr{height:14mm}
+.dbk-feed tbody tr{height:10.4mm}
+.dbk-sg3,.dbk-sg3inv,.dbk-pm2total{padding-bottom:14px}
+.dbk tr.tap{cursor:pointer}
+@media (hover:hover){.dbk tr.tap:hover td{background:#f3f7ee}}
+/* MC3 */
+.dbk-mc3{font-family:Helvetica,Arial,sans-serif}
+.mc3-tab{text-align:right;line-height:0}
+.mc3-tab span{display:inline-block;width:27mm;background:#000;color:#fff;font-size:11px;line-height:18px;font-weight:700;padding-right:8px;box-sizing:border-box}
+.print-view .dbk-mc3 td.n{border:0;border-right:3px solid #000;text-align:right;font-weight:700;font-size:12px;vertical-align:middle;padding-right:6px;background:#fff}
+.print-view .dbk-mc3 td.gap{border-top:0;border-bottom:0;border-left:3px solid #000;border-right:3px solid #000;padding:0;background:#fff}
+.print-view .dbk-mc3 .mc3-band td{border:0;font-size:10px;line-height:11px;font-weight:700;padding:3px 0;vertical-align:bottom;background:#fff}
+.print-view .dbk-mc3 .mc3-band td.k{background:#000;color:#fff;padding:3px 5px;border-right:1px solid #fff}
+.dbk-mc3 .half{display:block;background:#000;color:#fff;padding:5px 5px;width:62%;box-sizing:border-box}
+.print-view .dbk-mc3 .mc3-h th{background:#e4e0d8;text-align:left;font-weight:400;font-size:9px;line-height:10px;padding:2px 3px 14px;position:relative;border-top:3px solid #000;border-bottom:2px solid #000;border-left-width:2px;border-right-width:2px}
+.dbk-mc3 .mc3-h th>b{display:block;font-size:14px;line-height:15px}
+.dbk-mc3 .mc3-h th strong{display:block;margin-top:14px}
+.dbk-mc3 .mc3-h em{font-weight:700}
+.dbk-mc3 .dmy{position:absolute;left:0;right:0;bottom:1px;display:grid;grid-template-columns:1fr 1fr 1fr;text-align:center;font-weight:700}
+.dbk-mc3 .dmy i{font-style:normal}
+.print-view .dbk-mc3 tbody td{height:6.4mm;padding:1px 3px;font-size:10px;line-height:11px;vertical-align:middle;border-left-width:2px}
+.print-view .dbk-mc3 tbody td.d{padding:1px 0;text-align:center;border-left-width:1px}
+.print-view .dbk-mc3 tbody td.sm{font-size:7.5px;line-height:8px}
+.print-view .dbk-mc3 tbody tr:last-child td:not(.n):not(.gap){border-bottom:3px solid #000}
+.print-view .dbk-mc3 tr>*:last-child{border-right:3px solid #000}
+.print-view .dbk-mc3 .mc3-band td:last-child{border-right:0}
+.mc3-off{padding:10px 0 4px 8mm;font-size:11px}
+.mc3-off span{display:inline-block;width:52mm;border-bottom:1px solid #000}
+/* SG3 */
+.print-view .dbk.black th{background:#231f20;color:#fff;border-color:#fff;font-size:11.5px;line-height:13px;text-align:left;vertical-align:bottom;padding:4px 5px}
+.print-view .dbk-sg3inv th{text-align:center;vertical-align:middle}
+.print-view .dbk-sg3 .key td{background:#dcddde;font-size:10.5px;line-height:12px;padding:3px 5px}
+.print-view .dbk-sg3 .key.gap-top td{border-top:4px double #000}
+.dbk-sg3 tbody tr{height:12.6mm}
+.dbk-sg3inv tbody tr{height:13mm}
+.dbk .dc-t{text-align:center;font-weight:700;font-size:15px;line-height:26px}
+/* PM2 */
+.dbk.tall{width:186mm}
+.print-view .dbk-pm2 th,.print-view .dbk-pm2total th{background:#bdbdc1;vertical-align:middle}
+.dbk-pm2 tbody tr{height:11.4mm}
+.dbk-pm2total tbody tr{height:11.4mm}
+.print-view .dbk-pm2 table,.print-view .dbk-pm2total table{border:2px solid #231f20}
+.pm2-bar{background:#231f20;color:#fff;font-weight:700;font-size:15px;line-height:24px;padding:0 8px}
+.pm2-bar+.ds{margin:8px 0}
+.pm2-codes{display:grid;grid-template-columns:22mm 14mm 46mm 10mm 1fr;gap:1px 4px;font-size:11px;line-height:13px;margin:4px 0 14px}
+@media print{
+  @page book-tall{size:A4 portrait;margin:12mm}
+  .dbk{margin:0;print-color-adjust:exact;-webkit-print-color-adjust:exact;break-inside:auto}
+  .dbk+.dbk{break-before:page}
+  .dbk.tall{page:book-tall}
+  .print-view.daera{width:auto}
+  /* a printout is laid out in the page itself, not floated over it: only then can each page choose its own way up */
+  body.printing{display:block!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;overflow:visible!important}
+  body.printing>*:not(.print-float){display:none!important}
+  body.printing>.print-float{position:static!important;width:auto}
+}

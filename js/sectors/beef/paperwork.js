@@ -11,6 +11,7 @@ import { liveSnap } from "./data.js";
 import { fqaScore, FQA_STANDARD } from "./model/fqa.js";
 import { tbNext } from "./model/duties.js";
 import { onFarm } from "./model/animals.js";
+import { officialList } from "../../ui/daera-sheets.js";
 import { REGISTERS } from "./model/reports.js";
 import { readyScore, readyLine } from "../../ui/ready-check.js";
 import { fqaRows, fqaHasData } from "./fqa.js";
@@ -53,8 +54,9 @@ function render(snap) {
       <a class="row no-lead" href="#/l/${lid}/herd"><span class="main"><span class="primary">BVD</span><span class="secondary ${hs.bvdLevel ? hs.bvdLevel + "-ink" : ""}">${hs.bvd}</span></span><span class="chev">${raw(icon("chevron"))}</span></a>
       <a class="row no-lead" href="#/l/${lid}/targets#status"><span class="main"><span class="primary">Johne's</span><span class="secondary">${hs.johnes}</span></span><span class="chev">${raw(icon("chevron"))}</span></a></div></div>
     <div class="section">${groupLabel("Medicines")}<div class="list"><a class="row" href="#/l/${lid}/medicines"><span class="tile">${raw(icon("syringe"))}</span><span class="main"><span class="primary">Medicine store</span><span class="secondary">${snap.store.length ? `${snap.store.length} in the store` : "Nothing in it yet"} · add, dose rate, withdrawal, expiry</span></span><span class="chev">${raw(icon("chevron"))}</span></a></div></div>
-    <div class="section">${groupLabel("Registers", "print · PDF · CSV")}<div class="list">
-      ${["register", "medicine", "medpurchases", "disposal", "movements", "deaths", "vetops", "tbtests", "feedrecords"].map((k) => html`<a class="row" href="#/l/${lid}/paperwork/${k}"><span class="tile">${raw(icon("records"))}</span><span class="main"><span class="primary">${REGISTERS[k]}</span></span><span class="chev">${raw(icon("chevron"))}</span></a>`)}</div></div>
+    ${officialList("beef", (k) => `#/l/${lid}/paperwork/${k}`)}
+    <div class="section">${groupLabel("Other records", "print · PDF · CSV")}<div class="list">
+      ${["meddetail", "movements", "deaths", "vetops", "tbtests"].map((k) => html`<a class="row" href="#/l/${lid}/paperwork/${k}"><span class="tile">${raw(icon("records"))}</span><span class="main"><span class="primary">${REGISTERS[k]}</span></span><span class="chev">${raw(icon("chevron"))}</span></a>`)}</div></div>
     <div class="section">${groupLabel("Reports")}<div class="list">
       ${(snap.s.breeds ? ["calvings", "sc", "finishing-list"] : [snap.data.calvings.length && "calvings", "finishing-list"].filter(Boolean)).map((k) => html`<a class="row" href="#/l/${lid}/paperwork/${k}"><span class="tile">${raw(icon("document"))}</span><span class="main"><span class="primary">${REGISTERS[k]}</span></span><span class="chev">${raw(icon("chevron"))}</span></a>`)}</div></div>
     <div class="section">${groupLabel("Plans and certificates")}<div class="list">

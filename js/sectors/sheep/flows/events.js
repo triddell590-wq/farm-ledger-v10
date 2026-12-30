@@ -110,7 +110,7 @@ export function vetOpSheet(snap) {
 }
 
 export function feedSheet(snap) {
-  const body = el(html`<form novalidate><div class="form-group">${textField({ name: "feed", label: "Feed", placeholder: "e.g. Ewe nuts 18%" })}${textField({ name: "supplier", label: "Supplier" })}${textField({ name: "batch", label: "Batch / docket", optional: true })}${textField({ name: "tonnes", label: "Tonnes", inputmode: "decimal", optional: true })}${textField({ name: "date", label: "Delivered", type: "date", value: todayStr() })}</div></form>`);
+  const body = el(html`<form novalidate><div class="form-group">${textField({ name: "feed", label: "Feed", placeholder: "e.g. Ewe nuts 18%" })}${textField({ name: "supplier", label: "Supplier" })}${textField({ name: "maker", label: "Manufacturer", optional: true })}${textField({ name: "batch", label: "Batch / invoice no.", optional: true })}${textField({ name: "tonnes", label: "Tonnes", inputmode: "decimal", optional: true })}${textField({ name: "date", label: "Delivered", type: "date", value: todayStr() })}</div></form>`);
   entrySheet({ title: "Feed delivery", body, label: "Save feed record", missing: (v) => (!v.feed ? "Add the feed" : !v.supplier ? "Add the supplier" : null), save: (v, sh) => { A.feedRecord(snap.lid, v); sh.close(true, { force: true }); toast("Feed record saved"); } });
 }
 

@@ -1,10 +1,13 @@
 // One medicine store (review A #9). Products live in the farm space's `medProducts`; older Beef
 // and Dairy ledgers (v9 migration, early entries) also hold some in their own `medProducts`.
 // Nothing is moved: every reader merges the two the same way, so the farm store and each
-// ledger's product list always agree. The farm's own product wins when both have the same name.
+// ledger's product list always agree. Every bottle is its own record (Tom, 30 Dec): two bottles of
+// the same medicine both stay, each with its batch, expiry, supplier and quantity. A bottle taken out
+// when it's empty gets `finishedOn`: it's no longer offered, but its record (and DAERA's purchase line) stays.
 import { listRecords, watchRecords, addRecord, updateRecord } from "./records.js";
 import { canRead, canWrite } from "../core/policy.js";
 import { session } from "./session.js";
+import { todayStr } from "../core/dates.js";
 
 const key = (p) => String(p?.name || "").trim().toLowerCase().replace(/\s+/g, " ");
 
@@ -40,24 +43,50 @@ export function forLedger(p, type) {
   return { ...p, base: p, notSet: !l, rateAmount: v.rateAmount ?? null, rateKg: v.rateKg ?? null, dosePerHead: v.dosePerHead ?? null, wdMeat: v.wdMeat ?? null, wdMeatDays: v.wdMeat ?? null,
     wdMilkHours: v.wdMilkHours ?? null, wdMilk: v.wdMilkHours == null ? null : Math.ceil(v.wdMilkHours / 24), wdEggs: v.wdEggs ?? null };
 }
-export const storeFor = (list, type) => (list || []).filter((p) => !p.deleted).map((p) => forLedger(p, type));
+/** The bottles still on the shelf, as one ledger uses them. */
+export const storeFor = (list, type) => (list || []).filter((p) => !p.deleted && !p.finishedOn).map((p) => forLedger(p, type));
+
+// ---- one bottle ----
+export const batchOf = (p) => String(p?.batch || p?.batchNumber || "").trim();
+export const expiryOf = (p) => String(p?.expiry || p?.expiryDate || "").trim();
+const same = (a, b) => a.toLowerCase().replace(/\s+/g, "") === b.toLowerCase().replace(/\s+/g, "");
+/** The same medicine with the same batch number. */
+export const sameBottle = (a, b) => key(a) === key(b) && same(batchOf(a), batchOf(b));
+export const sameName = (a, b) => key(a) === key(b);
+const my = (iso) => (/^\d{4}-\d\d/.test(iso) ? `${iso.slice(5, 7)}/${iso.slice(0, 4)}` : iso);
+const dmy = (iso) => (/^\d{4}-\d\d-\d\d/.test(iso) ? iso.slice(0, 10).split("-").reverse().join("/") : iso);
+/** A bottle in a dropdown: its batch and expiry are said when there's more than one of that medicine. */
+export function bottleLabel(p, list = [], today = todayStr()) {
+  const exp = expiryOf(p); const old = /^\d{4}-\d\d-\d\d$/.test(exp) && exp < today; const twins = list.filter((x) => key(x) === key(p));
+  const which = twins.length > 1 ? [batchOf(p) ? `batch ${batchOf(p)}` : "no batch number", exp ? `exp ${my(exp)}` : "", !batchOf(p) && p.boughtOn ? `bought ${dmy(p.boughtOn)}` : ""] : [];
+  return [p.name, ...which, old ? "OUT OF DATE" : ""].filter(Boolean).join(" \u00b7 ");
+}
+/** By name, then the bottle that goes out of date first. */
+export const bottleSort = (a, b) => String(a.name).localeCompare(String(b.name)) || (expiryOf(a) || "9").localeCompare(expiryOf(b) || "9");
+/** What DAERA's purchase page needs that this bottle doesn't have yet. */
+export const bottleGaps = (p) => [[batchOf(p), "batch number"], [expiryOf(p), "expiry date"], [p.boughtOn, "date bought"], [p.quantity, "quantity bought"], [p.source, "who it was bought from"]].filter(([v]) => !String(v || "").trim()).map(([, w]) => w);
 
 /**
  * farm: farm-space products; local: [{ ledger, products }] or a plain product list (one ledger).
  * kinds: the kinds of animal on the farm. Returns products with `animals` filled in, and
- * `local: true, lid, ledgerName` on those that come from a ledger. The same name twice is one
- * medicine: the first (the farm's) wins, and keeps the other's figures for a kind it doesn't have.
+ * `local: true, lid, ledgerName` on those that come from a ledger. Records in one list are never merged:
+ * each is a bottle. A ledger's copy of a bottle already there (same name and batch, or no batch and expiry
+ * to tell it by) isn't shown twice. Bottles of the same medicine share the label's figures for each animal.
  */
 export function mergeStores(farm = [], local = [], kinds = []) {
-  const out = []; const seen = new Map();
-  const put = (p, opts, extra) => {
-    if (p.deleted || !p.name) return; const k = key(p); const animals = animalsOf(p, opts); const was = seen.get(k);
-    if (was) { was.animals = { ...animals, ...was.animals }; return; }
-    const rec = { ...p, animals: { ...animals }, ...extra }; seen.set(k, rec); out.push(rec);
+  const out = []; const shared = new Map();
+  const put = (list, opts, extra) => {
+    const before = [...out];
+    for (const p of list || []) {
+      if (p.deleted || !p.name) continue; const animals = animalsOf(p, opts); const k = key(p); shared.set(k, { ...animals, ...shared.get(k) });
+      if (before.some((b) => sameName(b, p) && ((!batchOf(p) && !expiryOf(p)) || (sameBottle(b, p) && expiryOf(b) === expiryOf(p))))) continue;
+      out.push({ ...p, animals: { ...animals }, ...extra });
+    }
   };
-  for (const p of farm) put(p, { kinds }, {});
+  put(farm, { kinds }, {});
   const groups = Array.isArray(local) && local.length && local[0] && Array.isArray(local[0].products) ? local : [{ ledger: null, products: local }];
-  for (const g of groups) for (const p of g.products || []) put(p, { cattle: true }, { local: true, ...(g.ledger ? { lid: g.ledger.id, ledgerName: g.ledger.name, ledgerType: g.ledger.type } : {}) });
+  for (const g of groups) put(g.products, { cattle: true }, { local: true, ...(g.ledger ? { lid: g.ledger.id, ledgerName: g.ledger.name, ledgerType: g.ledger.type } : {}) });
+  for (const r of out) r.animals = { ...shared.get(key(r)), ...r.animals };
   return out;
 }
 
@@ -66,7 +95,7 @@ export const doseRateText = (l, unit = "ml") => (num(l?.rateAmount) > 0 && num(l
 /** The bottle, as it is saved. */
 export function cleanMedicine(v) {
   const out = { name: String(v.name || "").trim(), unit: v.unit || "ml" };
-  for (const k of ["batch", "expiry", "source"]) if (k in v) out[k] = String(v[k] || "").trim();
+  for (const k of ["batch", "expiry", "source", "sourceAddress", "quantity", "boughtOn"]) if (k in v) out[k] = String(v[k] || "").trim();
   return out;
 }
 /** Figures from before kinds, cleared once a medicine's kinds are saved, so they can't be read again. */
@@ -88,21 +117,28 @@ export function watchStore(ledger, cb) {
   if (space) return watchFarmStore(space, storeLedgers(session.ledgers, space.farmId), cb);
   return home ? watchRecords(home, "medProducts", {}, (l) => cb(mergeStores([], l)), () => cb([])) : () => {};
 }
-/** Put a medicine used or bought in a ledger into the store, with what was entered as that ledger's
- *  kind of animal's dose and withdrawal. One already there keeps its own figures and only gains a kind
- *  it didn't have; update: also its new batch, expiry and supplier. Returns its id. */
-export function rememberMedicine(ledger, known, v, { update = false } = {}) {
+/** Keep a medicine used in a ledger in the store, with what was entered as that ledger's kind of animal's
+ *  dose and withdrawal. v.id = the bottle that was picked; otherwise the same name and batch (or just the
+ *  name when no batch was typed). A bottle already there keeps everything it has and only gains a kind it
+ *  didn't have; a batch that isn't there is another bottle (extra goes on that new one). Returns the bottle's id. */
+export function rememberMedicine(ledger, known, v, extra = {}) {
   const { home, can } = storePlace(ledger); const rec = cleanMedicine(v); if (!can || !rec.name) return null;
   for (const k of Object.keys(rec)) if (rec[k] === "") delete rec[k];
-  const kind = kindOf(ledger.type); const label = labelOf(v); const has = kind && Object.keys(label).length > 0;
-  const old = (known || []).find((p) => key(p) === key(rec));
-  if (!old) return addRecord(home, "medProducts", { ...rec, ...(has ? { animals: { [kind]: label } } : {}) });
-  const plain = asRecord(old); const ch = {};
-  if (update) for (const k of ["batch", "expiry", "source"]) if (rec[k] && rec[k] !== plain[k]) ch[k] = rec[k];
-  if (has && !plain.animals?.[kind]) Object.assign(ch, { animals: { ...plain.animals, [kind]: label } });
-  if (Object.keys(ch).length) updateRecord((old.base || old).local ? (old.base || old).lid || ledger.id : home, "medProducts", plain, ch);
+  const kind = kindOf(ledger.type); const label = labelOf(v); const has = kind && Object.keys(label).length > 0; const list = known || [];
+  const old = (v.id && list.find((p) => p.id === v.id)) || list.find((p) => (rec.batch ? sameBottle(p, rec) : sameName(p, rec)));
+  if (!old) return addRecord(home, "medProducts", { ...extra, ...rec, ...(has ? { animals: { [kind]: label } } : {}) });
+  const plain = asRecord(old);
+  if (has && !plain.animals?.[kind]) updateRecord(placeOf(ledger, old), "medProducts", plain, { animals: { ...plain.animals, [kind]: label } });
   return old.id;
 }
+/** Where a bottle's record lives: the shared store, or the Beef or Dairy ledger whose own list it's in. */
+export function placeOf(ledger, p) { const b = p.base || p; return b.local ? b.lid || ledger.id : storePlace(ledger).home; }
+/** The bottle is empty: out of the store from today. Only this mark is written; treatments, the purchase
+ *  and any disposal keep exactly what they had. */
+export const finishBottle = (ledger, p, date = todayStr()) => updateRecord(placeOf(ledger, p), "medProducts", asRecord(p), { finishedOn: date });
+export const unfinishBottle = (ledger, p) => updateRecord(placeOf(ledger, p), "medProducts", asRecord(p), { finishedOn: null });
+/** Some or all of a bottle disposed of: DAERA's disposal line, kept on the bottle. gone = none of it left. */
+export const disposeBottle = (ledger, p, { date, qty, how, gone = true }) => updateRecord(placeOf(ledger, p), "medProducts", asRecord(p), { disposals: [...(p.disposals || []), { date, qty: String(qty).trim(), how: String(how).trim() }], ...(gone ? { finishedOn: date } : {}) });
 
 /** Sector ledgers on the farm whose own product lists still count (those the person can read). */
 export const storeLedgers = (ledgers, farmId) => ledgers.filter((l) => l.type !== "farm" && l.farmId === farmId && ["beef", "dairy"].includes(l.type) && canRead(l.role, "medProducts"));

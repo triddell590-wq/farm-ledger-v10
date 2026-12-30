@@ -144,7 +144,8 @@ export function lineChart(series, { labels = [] } = {}) {
   return html`<svg class="pg-chart" viewBox="0 0 ${w} ${h + 16}" aria-hidden="true">${raw(paths)}${raw(labels.map((l, i) => `<text x="${(i / n) * w}" y="${h + 13}" text-anchor="${i === 0 ? "start" : i === labels.length - 1 ? "end" : "middle"}">${esc(l)}</text>`).join(""))}</svg>`;
 }
 
-export { printDoc, toHtmlTable } from "../../ui/print.js";
+import { printDoc, toHtmlTable } from "../../ui/print.js";
+export { printDoc, toHtmlTable };
 export function csvDownload(doc) {
   const q = (s) => { s = String(s == null ? "" : s); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   download(`${doc.title.replace(/[^\w]+/g, "-").toLowerCase()}.csv`, [doc.headers, ...doc.rows].map((r) => r.map(q).join(",")).join("\n"), "text/csv");

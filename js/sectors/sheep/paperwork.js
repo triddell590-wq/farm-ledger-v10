@@ -1,4 +1,5 @@
 // Sheep → Paperwork (design/11 §9): inspection readiness, this year's duties, the registers.
+import { officialList } from "../../ui/daera-sheets.js";
 import { html, raw } from "../../core/html.js";
 import { icon } from "../../ui/icons.js";
 import { canWrite } from "../../core/policy.js";
@@ -26,14 +27,13 @@ export default async function paperwork(ctx) {
         ${row(L("paperwork/tagging"), "Tagging", tg.untagged ? `${tg.untagged} lambs to tag${tg.tagBy ? ` by ${short(tg.tagBy)}` : ""}` : "All lambs tagged", tg.untagged && tg.tagBy && tg.tagBy < snap.today ? pill("late", "Late") : "")}
         ${row(L("paperwork/movements"), "Movements to notify", nt.length ? `${nt.length} waiting for NIFAIS` : "All notified", nt.length ? pill(nt.some((x) => x.due < snap.today) ? "late" : "due", num(nt.length)) : "")}
       </div></div>
-      <div class="section">${groupLabel("Registers")}<div class="list">
-        ${row(L("paperwork/register"), "Flock register", "DAERA layout · print or share")}
+      ${officialList("sheep", (k) => L(`paperwork/${k}`))}
+      <div class="section">${groupLabel("Other records")}<div class="list">
         ${row(L("paperwork/movements"), "Movement documents", `${snap.data.movements.filter((m) => m.docSerial).length} this ledger`)}
-        ${row(L("paperwork/medicine"), "Medicine use (mob doses)", "One line per mob dose")}
+        ${row(L("paperwork/meddetail"), "Dose details", "Weights, dose each, wormer group")}
         ${row(L("medicines"), "Medicine store", "Shared with the whole farm · add, dose rate, batch, expiry")}
         ${row(L("paperwork/deaths"), "Deaths and fallen stock", "")}
         ${row(L("paperwork/vetops"), "Vet operations (castration, docking)", "")}
-        ${row(L("paperwork/feed"), "Feed records (3 years)", "")}
       </div></div>
       <div class="section"><div class="list">${row(L("paperwork/disease"), "Report a disease suspicion", "Scab, bluetongue — who to phone at DAERA")}</div></div>
       <div class="section"><a class="btn" href="${L("paperwork/inspect")}">Inspector is here</a></div></div>`;

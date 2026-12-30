@@ -10,11 +10,11 @@ import { icon } from "../ui/icons.js";
 import { openSheet } from "../ui/sheet.js";
 import { textField, stepperField, wireForm, guardButton, segmented } from "../ui/form.js";
 import { toast } from "../ui/toast.js";
-import { shortDate } from "../core/dates.js";
+import { shortDate, todayStr } from "../core/dates.js";
 import { num, moneyText, listDate, listDateY } from "../ui/format.js";
 import { groupLabel } from "../screens/common.js";
-import { pitGeom, silageList, fodderBudget, rationOn } from "./beef/model/feed.js";
-import { mealBook } from "./beef/model/meals.js";
+import { pitGeom, silageList, fodderBudget, rationOn, stopRations } from "./beef/model/feed.js";
+import { mealBook, logPrices } from "./beef/model/meals.js";
 import { mealFields, chosenMeal, paintMeal, mealMissing, saveMeal, mealPriceRows, wireMealRows, mealRowsMissing, readMealRows } from "./meal-fields.js";
 
 const kg = (v) => (v >= 1000 ? `${num(v / 1000, 2)} t` : `${num(v, v < 10 ? 1 : 0)} kg`);
@@ -110,7 +110,7 @@ export function feedTable(today, winter, kind, { blockKg = 0, meals = mealBook()
   const total = isMeal ? today.kg : today.silage; const season = isMeal ? winter.meal : winter.silage;
   // each group's meal at its own price; a total only when every meal in it has a price
   const sum = (byMeal) => { const c = meals.cost(byMeal); return isMeal && c.total && !c.unpriced.length ? moneyText(c.total, true) : ""; };
-  const dayCost = sum(today.byMeal), seasonCost = sum(winter.byMeal); const types = isMeal ? mealTypes(today, winter, meals) : [];
+  const dayCost = sum(today.byMeal), seasonCost = isMeal && winter.mealCost && !winter.unpriced.length ? moneyText(winter.mealCost, true) : ""; const types = isMeal ? mealTypes(today, winter, meals) : [];
   return html`<div class="section">${groupLabel(isMeal ? "Meal" : "Silage")}
     <div class="tiles"><div class="num-tile"><span class="label">${isMeal ? "Meal" : "Silage"} a day</span><span class="value">${kg(total)}</span><span class="delta">${dayCost || `${rows.length} group${rows.length === 1 ? "" : "s"}`}</span></div>
     <div class="num-tile"><span class="label">This winter so far</span><span class="value">${num(season / 1000, 1)} t</span><span class="delta">${seasonCost || "since 1 Sep"}</span></div></div>
@@ -164,7 +164,7 @@ export function rationSheet(k, o) {
     <div class="form-group">${textField({ name: "expectedGain", label: "Expected gain a head (kg a day)", value: o.fg?.expectedGain ?? "", inputmode: "decimal", optional: true, placeholder: o.gain.target ? String(o.gain.target) : "e.g. 0.25" })}</div>
     <p class="hint" style="margin-top:6px">Used for the margin over feed.${o.gain.target ? ` Leave it blank to use ${o.gain.target} kg a day.` : ""}</p>` : ""}
     <div class="card pad ration-sum" data-sum aria-live="polite"></div>
-    <p class="hint">A change of ration starts from the date you give; earlier days keep the old ration.</p>${o.fg ? html`<button type="button" class="text-btn" data-del>Stop recording feed for this group</button>` : ""}</form>`);
+    <p class="hint">A change of ration starts from the date you give; earlier days keep the old ration.</p>${o.fg && rationOn(o.fg, "9999-12-31") ? html`<button type="button" class="text-btn" data-del>Stop recording feed for this group</button>` : ""}</form>`);
   const form = wireForm(body); const money = (v) => moneyText(v, true);
   function paint() {
     const v = form.values(); const blocks = silageOn && v.how === "blocks";
@@ -209,27 +209,33 @@ export function pricesCard(k, prices, { valueLabel = "", valueText = "" } = {}) 
     ${valueLabel ? html`<span class="mc-line"><span>${valueLabel}</span><b>${valueText || "not set"}</b></span>` : ""}
     ${k.canPrices ? html`<span class="mc-open">Change prices${raw(icon("chevron"))}</span>` : ""}</button>`;
 }
+/** The day new prices start; days already fed keep the price they had. Only asked once there's a price to change. */
+export const priceFrom = (today, any) => (any ? html`<div class="form-group">${textField({ name: "pfrom", label: "New prices start", type: "date", value: today })}</div>
+    <p class="hint">Feed eaten before this date stays at the old price. Fixing a mistake? Put the date back to when you started feeding.</p>` : "");
 /** save({ meal, silage, mealPrices, ...extra }). fields: extra [{ name, label, value, hint }] beyond meal and silage. */
 export function pricesSheet(prices, save, { extra = [], silageHint = true } = {}) {
   const book = prices.meals;
   const body = el(html`<form novalidate>${mealPriceRows(book)}<div class="form-group">${textField({ name: "meal", label: book.meals.length ? "Any other meal (£ a tonne)" : "Meal price (£ a tonne)", value: prices.meal || "", inputmode: "decimal", optional: !!book.meals.length })}${textField({ name: "silage", label: "Silage value (£ a tonne)", value: prices.silage || "", inputmode: "decimal", optional: true })}${extra.map((x) => textField({ name: x.name, label: x.label, value: x.value ?? "", inputmode: "decimal", optional: true }))}</div>
+    ${priceFrom(todayStr(), book.any || +prices.silage)}
     ${silageHint ? html`<p class="hint">The silage value is what a tonne of your silage cost to make (contractor, fertiliser, plastic) or would sell for — about £30–45 a tonne fresh. It's only used for each group's feed cost and margin, never added to Money.</p>` : ""}
     ${extra.filter((x) => x.hint).map((x) => html`<p class="hint">${x.hint}</p>`)}</form>`);
   wireMealRows(body);
-  formSheet({ title: "Feed prices", body, label: "Save", missing: (v) => mealRowsMissing(body, book, v), save(v, sh) { const out = { mealPrices: readMealRows(body, book, v) }; for (const [key, val] of Object.entries(v)) if (!/^m[np]\d+$/.test(key)) out[key] = val === "" ? null : +val; save(out); sh.close(true, { force: true }); toast("Saved"); } });
+  formSheet({ title: "Feed prices", body, label: "Save", missing: (v) => mealRowsMissing(body, book, v), save(v, sh) { const out = { mealPrices: readMealRows(body, book, v) }; for (const [key, val] of Object.entries(v)) if (key === "pfrom") out.from = val || undefined; else if (!/^m[np]\d+$/.test(key)) out[key] = val === "" ? null : +val; save(out); sh.close(true, { force: true }); toast("Saved"); } });
 }
 
 // ---------- where feed prices and feed groups are kept ----------
 // Prices are money, so they live in the ledger's finance records (kind "prices": never a money
 // entry, never in any total), like beef's. Feed groups are ordinary records in "feedGroups".
-import { addRecord, updateRecord, softDelete } from "../services/records.js";
+import { addRecord, updateRecord } from "../services/records.js";
 export const FEED_PRICES_ID = "feed-prices";
 export function feedPricesOf(finance, feedGroups = []) {
   const r = (finance || []).find((e) => e.id === FEED_PRICES_ID && !e.deleted) || {};
-  return { meals: mealBook({ general: r.mealPerTonne, list: r.mealPrices, feedGroups }), meal: r.mealPerTonne ?? null, silage: r.silagePerTonne ?? null, lambPpk: r.lambPpk ?? null, rec: r.id ? r : null };
+  return { meals: mealBook({ general: r.mealPerTonne, list: r.mealPrices, feedGroups, log: r.priceLog }), meal: r.mealPerTonne ?? null, silage: r.silagePerTonne ?? null, lambPpk: r.lambPpk ?? null, rec: r.id ? r : null };
 }
-export function saveFeedPrices(lid, finance, { meal, silage, ...extra }) {
-  const changes = { mealPerTonne: meal ?? null, silagePerTonne: silage ?? null, ...extra };
+export function saveFeedPrices(lid, finance, { meal, silage, from, ...extra }) {
+  const was = feedPricesOf(finance).rec || {}; const today = todayStr();
+  const priceLog = logPrices(was.priceLog, { general: was.mealPerTonne, list: was.mealPrices, silage: was.silagePerTonne }, { general: meal ?? null, silage: silage ?? null, list: extra.mealPrices }, from && from < today ? from : today);
+  const changes = { priceLog, mealPerTonne: meal ?? null, silagePerTonne: silage ?? null, ...extra };
   const old = feedPricesOf(finance).rec;
   return old ? updateRecord(lid, "finance", old, changes, { history: false }) : addRecord(lid, "finance", { kind: "prices", category: "Feed prices", note: "Feed prices (not a money entry)", ...changes }, FEED_PRICES_ID);
 }
@@ -246,4 +252,4 @@ export function saveGroupFeed(lid, feedGroups, { groupId, name }, rec) {
   if (rec.expectedGain !== undefined) data.expectedGain = rec.expectedGain;
   return old ? updateRecord(lid, "feedGroups", old, data) : addRecord(lid, "feedGroups", data);
 }
-export const stopGroupFeed = (lid, feedGroups, groupId) => { const old = feedFor(feedGroups, groupId); if (old) softDelete(lid, "feedGroups", old.id); };
+export const stopGroupFeed = (lid, feedGroups, groupId) => { const old = feedFor(feedGroups, groupId); if (old) updateRecord(lid, "feedGroups", old, { rations: stopRations(old.rations, todayStr()) }); };

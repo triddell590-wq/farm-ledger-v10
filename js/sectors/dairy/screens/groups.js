@@ -10,7 +10,7 @@ import { largeTitle, emptyState, backLink } from "../../../screens/common.js";
 import { liveSnap } from "../data.js";
 import { dairyFeed } from "../feed-groups.js";
 import { rationLines } from "../../feed-kit.js";
-import { groupRow, groupPage } from "../../group-kit.js";
+import { groupRow, groupPage, totalSheet } from "../../group-kit.js";
 import { openGroupFeed } from "./feed.js";
 
 const kgT = (v) => (v >= 1000 ? `${num(v / 1000, 2)} t` : `${num(v, v < 10 ? 1 : 0)} kg`);
@@ -23,8 +23,9 @@ function one(snap, key) {
   const f = dairyFeed(snap); const g = f.groups.find((x) => x.key === key); const { lid } = snap;
   if (!g) return el(html`<div>${backLink(`#/l/${lid}/groups`, "Groups")}<div class="card pad">No cows in this group now.</div></div>`);
   const node = el(groupPage({ back: [`#/l/${lid}/groups`, "Groups"], kind: KIND[key], name: g.name, n: g.heads, fg: g.fg, feed: g.fg ? f.rowOf.get(g.fg.id) || null : null,
-    cost: g.fg && f.costs?.priced ? f.costs.byGroup.get(g.fg.id) || null : null, canFeed: f.k.canFeed, animals: g.heads ? [`#/l/${lid}/cows?g=${key === "bull" ? "all" : key}`, key === "bull" ? "See the herd" : `See the ${num(g.heads)} ${key === "calf" ? "calves" : key === "heifer" ? "heifers" : "cows"}`] : null }));
+    cost: g.fg && f.costs?.priced ? f.costs.byGroup.get(g.fg.id) || null : null, canFeed: f.k.canFeed, total: f.totalOf(g.fg), animals: g.heads ? [`#/l/${lid}/cows?g=${key === "bull" ? "all" : key}`, key === "bull" ? "See the herd" : `See the ${num(g.heads)} ${key === "calf" ? "calves" : key === "heifer" ? "heifers" : "cows"}`] : null }));
   node.querySelector("[data-feed]")?.addEventListener("click", () => openGroupFeed(snap, f, key));
+  node.querySelector("[data-total]")?.addEventListener("click", () => totalSheet(lid, g.fg, f.totalOf(g.fg), snap.today));
   return node;
 }
 

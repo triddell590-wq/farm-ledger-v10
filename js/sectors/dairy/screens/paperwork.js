@@ -10,12 +10,13 @@ import { liveSnap } from "../data.js";
 import { onFarm } from "../model/cows.js";
 import { tbNext } from "../model/duties.js";
 import { evaluate, summary } from "../model/checklist.js";
+import { officialList } from "../../../ui/daera-sheets.js";
 import { REGISTERS } from "../model/registers.js";
 import { RT_HEADER, bvdRuleState } from "../model/content.js";
 import { readyScore, readyLine } from "../../../ui/ready-check.js";
 import { rtRows, dairyHasData } from "./checklist.js";
 
-export const SHARED_REGS = ["register", "medicine", "movements", "deaths", "vetops", "tb", "calvings", "breeding"];
+export const SHARED_REGS = ["meddetail", "movements", "deaths", "vetops", "tb", "calvings", "breeding"];
 export const DAIRY_REGS = ["withhold", "tank", "quality", "mastitis", "dryoffs", "machine", "scores", "foottrims", "training", "abfailures"];
 
 export default async function paperwork(ctx) {
@@ -51,7 +52,8 @@ function render(snap, isTab = false) {
       <a class="row no-lead" href="#/l/${lid}/tb"><span class="main"><span class="primary">TB</span><span class="secondary ${hs.tbLevel ? hs.tbLevel + "-ink" : ""}">${hs.tb}</span></span><span class="chev">${raw(icon("chevron"))}</span></a>
       <a class="row no-lead" href="#/l/${lid}/dairy-settings"><span class="main"><span class="primary">BVD</span><span class="secondary ${hs.bvdLevel ? hs.bvdLevel + "-ink" : ""}">${hs.bvd}</span><span class="secondary">${hs.bvdRule}</span></span><span class="chev">${raw(icon("chevron"))}</span></a>
       <a class="row no-lead" href="#/l/${lid}/rt#ah"><span class="main"><span class="primary">Johne's</span><span class="secondary">${hs.johnes}</span></span><span class="chev">${raw(icon("chevron"))}</span></a></div></div>
-    <div class="section">${groupLabel("Cattle registers", "print · CSV")}<div class="list">${SHARED_REGS.map(reg)}</div></div>
+    ${officialList("dairy", (k) => `#/l/${lid}/paperwork/${k}`)}
+    <div class="section">${groupLabel("Other cattle records", "print · CSV")}<div class="list">${SHARED_REGS.map(reg)}</div></div>
     <div class="section">${groupLabel("Dairy registers", "print · CSV")}<div class="list">${DAIRY_REGS.map(reg)}</div></div>
     <div class="section">${groupLabel("For the vet")}<div class="list"><a class="row" href="#/l/${lid}/paperwork/collation"><span class="tile">${raw(icon("document"))}</span><span class="main"><span class="primary">Annual health and performance collation</span><span class="secondary">Lameness, mastitis, mortality, culls, medicines (AH.2)</span></span><span class="chev">${raw(icon("chevron"))}</span></a></div></div>
     <div class="section">${groupLabel("Also kept here")}<div class="list"><a class="row" href="#/l/${lid}/slurry"><span class="tile">${raw(icon("water"))}</span><span class="main"><span class="primary">Slurry and nutrients</span><span class="secondary">22-week storage, closed periods, derogation dates</span></span><span class="chev">${raw(icon("chevron"))}</span></a><a class="row" href="#/l/${lid}/training"><span class="tile">${raw(icon("people"))}</span><span class="main"><span class="primary">Training and induction</span><span class="secondary">Relief milkers, medicines course</span></span><span class="chev">${raw(icon("chevron"))}</span></a><a class="row" href="#/l/${lid}/tools/disease"><span class="tile late">${raw(icon("alert"))}</span><span class="main"><span class="primary">Report a disease suspicion</span><span class="secondary">Bluetongue and notifiable disease — who to phone</span></span><span class="chev">${raw(icon("chevron"))}</span></a></div></div>

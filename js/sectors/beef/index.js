@@ -27,7 +27,7 @@ const routes = [
   { pattern: /^animal\/(?<id>[^/]+)$/, load: S("animal") },
   { pattern: /^animal\/(?<id>[^/]+)\/sale-sheet$/, load: S("sale-sheet") },
   { pattern: /^breeding\/(?<seg>calving|board|register|heifers|fertility)$/, load: S("breeding") },
-  { pattern: /^paperwork\/(?<doc>register|medicine|medpurchases|disposal|movements|deaths|vetops|tbtests|feedrecords|calvings|sc|finishing-list)$/, load: S("registers") },
+  { pattern: /^paperwork\/(?<doc>register|medicine|medpurchases|disposal|movements|deaths|vetops|tbtests|feedrecords|diseases|meddetail|calvings|sc|finishing-list)$/, load: S("registers") },
   { pattern: /^paperwork\/fqa$/, load: S("fqa") },
   { pattern: /^paperwork\/inspect$/, load: S("inspect") },
   { pattern: /^paperwork\/tb$/, load: S("tb") },

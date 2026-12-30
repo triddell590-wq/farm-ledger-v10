@@ -18,7 +18,7 @@ const p2 = (v) => moneyText(v, true);
 const signed = (v) => `${v < 0 ? "−" : ""}${p2(Math.abs(v))}`;
 
 /** Beef's meals and their prices (no prices for people who can't see money). */
-export const beefMeals = (snap) => mealBook({ general: snap.s.meal.pricePerTonne, list: snap.s.meal.list, feedGroups: snap.data.feedGroups });
+export const beefMeals = (snap) => mealBook({ general: snap.s.meal.pricePerTonne, list: snap.s.meal.list, feedGroups: snap.data.feedGroups, log: snap.s.meal.log });
 /** What to pass feedCheck: the cost of the meal fed, unknown while any of it has no price. */
 export const mealFedCost = (c) => (c.mealCost && !c.unpriced.length ? c.mealCost : null);
 /** Everything the cards need, from a beef snap. null when this person can't see money. */

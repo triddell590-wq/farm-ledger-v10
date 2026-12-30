@@ -32,6 +32,7 @@ export function openMoneySheet(ledger, existing = null, { onSaved, choose = null
       ${textField({ name: "date", label: "Date", type: "date", value: r.date })}
       ${pair(textField({ name: "supplier", label: "Supplier", value: r.supplier || "", placeholder: "optional" }), textField({ name: "note", label: "Note", value: r.note || "", placeholder: "optional" }))}
     </div>
+    <div data-feedbox hidden>${moreDetails(html`${pair(textField({ name: "qty", label: "Weight bought", value: r.qty || (r.kg ? `${r.kg} kg` : ""), placeholder: "e.g. 6 t" }), textField({ name: "batch", label: "Batch or invoice no.", value: r.batch || "" }))}${pair(textField({ name: "maker", label: "Manufacturer", value: r.maker || "" }), textField({ name: "fedTo", label: "Groups fed", value: r.fedTo || "", placeholder: "e.g. Finishers (24)" }))}`, { title: "For DAERA's feed record" })}</div>
     <div data-vatbox>${moreDetails(html`<div class="field"><span class="label">The amount is</span><span style="flex:1"></span>${segmented("vat", [{ value: "inc", label: "Inc VAT" }, { value: "ex", label: "Ex VAT" }], r.vat === "ex" ? "ex" : "inc")}</div>
       <div data-rate>${selectField({ name: "vatRate", label: "VAT rate", value: String(rateNow), options: RATE_OPTIONS })}</div>
       ${checkRow("eu", "EU goods (e.g. Republic of Ireland)", !!r.eu, "Bought from or sold to the EU: goes in boxes 2, 8 and 9")}`, { title: "VAT" })}</div>
@@ -46,7 +47,8 @@ export function openMoneySheet(ledger, existing = null, { onSaved, choose = null
   const btn = el(html`<button type="button" class="btn">Save</button>`);
   const f = wireForm(body); const start = JSON.stringify(f.values());
   const missing = () => { const v = f.values(); const a = parseFloat(String(v.amount).replace(/[£,]/g, "")); if (!(a > 0)) return "Add the amount to save"; if (!v.date) return "Add the date to save"; if (pick && !v.ledgerId) return "Choose which part of the farm"; return null; };
-  const vatLine = () => { const v = f.values(); const rate = body.querySelector("[data-rate] select").selectedOptions[0]?.textContent; moreSays(body, [v.vat === "ex" ? "amount is ex VAT" : "amount is inc VAT", rate, v.eu ? "EU goods" : ""]); const a = parseFloat(String(v.amount).replace(/[£,]/g, "")); const x = vatOf({ kind: v.kind, category: v.category, amount: a > 0 ? a : 0, vat: v.vat, vatRate: v.vatRate, eu: v.eu });
+  const isFeed = (v) => v.kind === "expense" && /feed/i.test(v.category || ""); const feedBox = () => { body.querySelector("[data-feedbox]").hidden = !isFeed(f.values()); }; feedBox();
+  const vatLine = () => { feedBox(); const v = f.values(); const rate = body.querySelector("[data-rate] select").selectedOptions[0]?.textContent; moreSays(body, [v.vat === "ex" ? "amount is ex VAT" : "amount is inc VAT", rate, v.eu ? "EU goods" : ""]); const a = parseFloat(String(v.amount).replace(/[£,]/g, "")); const x = vatOf({ kind: v.kind, category: v.category, amount: a > 0 ? a : 0, vat: v.vat, vatRate: v.vatRate, eu: v.eu });
     body.querySelector("[data-vatline]").textContent = !(a > 0) ? "" : x.vat ? `Net ${moneyText(x.net, true)} · VAT ${moneyText(x.vat, true)} · Total ${moneyText(x.gross, true)}` : v.eu && v.kind === "expense" && Number(v.vatRate) ? "No VAT on the invoice: the VAT return adds it in boxes 2 and 4" : "No VAT on this"; };
   const setRate = (k, c) => body.querySelector("[data-rate] select").value = String(usualRate(k, c));
   vatSettings(ledger).then((s) => { if (s.registered === "no") { body.querySelector("[data-vatbox]").hidden = true; body.querySelector("[data-vatline]").hidden = true; } }).catch(() => {});
@@ -66,6 +68,7 @@ export function openMoneySheet(ledger, existing = null, { onSaved, choose = null
     const v = f.values();
     if (!(await isThisRight([...checkMoney(v.amount), ...checkDate(v.date, todayStr(), { future: true, what: "The date" })]))) return; const data = { kind: v.kind, category: v.category, amount: Math.round(parseFloat(String(v.amount).replace(/[£,]/g, "")) * 100) / 100, date: v.date, note: v.note };
     if (v.kind === "expense") data.supplier = (v.supplier || "").trim();
+    if (isFeed(v)) for (const k of ["qty", "batch", "maker", "fedTo"]) if ((v[k] || "").trim() !== (r[k] || "")) data[k] = v[k].trim(); // for the feed record sheet
     // VAT on money in and out: what was typed, plus net / VAT worked out for the return and the accountant
     data.vat = v.vat === "ex" ? "ex" : "inc"; data.eu = !!v.eu;
     Object.assign(data, vatFields({ ...data, vatRate: /^\d+$/.test(v.vatRate) ? +v.vatRate : v.vatRate }));

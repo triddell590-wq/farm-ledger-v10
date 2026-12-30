@@ -1,6 +1,7 @@
 // Paperwork (design/13 §8.1): a tab on finishing and small-herd farms, More → Paperwork on
 // breeding farms. Inspection readiness (Red Tractor Pigs v5.2), Inspector is here, registers,
 // periodic checks and returns, each row with its state.
+import { officialList } from "../../../ui/daera-sheets.js";
 import { html, raw } from "../../../core/html.js";
 import { icon } from "../../../ui/icons.js";
 import { largeTitle, backLink, groupLabel } from "../../../screens/common.js";
@@ -33,11 +34,12 @@ export default async function paperwork(ctx) {
       ${lo ? "" : html`<div class="list">${R(L("rt"), "Inspection ready?", readyLine(rd).value, rd.gaps.length ? "due" : rd.hasData ? "ok" : "", "check", rd.hasData ? `${rd.ok} of ${rd.n} checked from your records${sm.keyGaps ? ` · ${sm.keyGaps} key standard${sm.keyGaps > 1 ? "s" : ""} open` : ""}` : "The score starts when you've added records")}</div>
       <a class="btn" style="margin-top:12px" href="${L("inspect")}">${raw(icon("shield"))}Inspector is here</a>
       <p class="pg-note">${HEADER}</p>`}
-      <div class="section">${groupLabel("Registers")}<div class="list">
+      ${officialList("pigs", (k) => L(`reg/${k}`))}
+      <div class="section">${groupLabel("Other records")}<div class="list">
         ${R(L("reg/pm1"), "Movement book (PM1)", toNotify ? `${toNotify} to notify` : "", toNotify ? "due" : "")}
-        ${R(L("reg/pm2"), "Holding register (PM2)", `${["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][+pm2.month.slice(5, 7) - 1]} ${pm2.saved ? "closed" : "open"}`)}
+        ${R(L("reg/pm2months"), "Monthly pig count", `${["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][+pm2.month.slice(5, 7) - 1]} ${pm2.saved ? "closed" : "open"}`)}
         ${snap.s.breeding ? R(L("reg/herd"), "Breeding herd register") : ""}
-        ${R(L("reg/medicines"), "Medicines (use, purchase, disposal)")}
+        ${R(L("reg/meddetail"), "Treatment details", "", "", "", "Route, reason, vet")}
         ${R(L("reg/mortality"), "Mortality and fallen stock")}
         ${lo ? "" : html`${R(L("reg/tailbites"), "Tail biting and injurious behaviour")}
         ${R(L("reg/enrichment"), "Enrichment")}

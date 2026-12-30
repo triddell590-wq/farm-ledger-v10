@@ -160,8 +160,9 @@ function recordDeath_(lid, snap, { animalId, date, cause, causeText = "", foundA
 /** Internal move to a group / shed / field (no NIFAIS). housing=true sets the housed date. */
 function recordMove_(lid, snap, { animalIds, groupId, date, housing = false, note = "" }) {
   const g = snap.ix.groups.get(groupId);
-  for (const id of animalIds) { const a = snap.ix.byId.get(id); if (a && a.groupId !== groupId) updateRecord(lid, "animals", a, { groupId, ...(housing ? { housedOn: date } : {}) }); }
-  return addRecord(lid, "movements", { kind: housing ? "housing" : "internal", date, animalIds, to: g ? g.name : "", groupId, note });
+  const fromGroups = {}; // where each came from, so the group it left keeps the feed it ate there
+  for (const id of animalIds) { const a = snap.ix.byId.get(id); if (a && a.groupId !== groupId) fromGroups[id] = a.groupId || ""; if (a && a.groupId !== groupId) updateRecord(lid, "animals", a, { groupId, ...(housing ? { housedOn: date } : {}) }); }
+  return addRecord(lid, "movements", { kind: housing ? "housing" : "internal", date, animalIds, to: g ? g.name : "", groupId, fromGroups, note });
 }
 export const addGroup = (lid, { name, cls = "", shed = "", fieldId = "", spaces = null }) => addRecord(lid, "groups", clean({ name, class: cls || null, shed, fieldId, spaces }));
 

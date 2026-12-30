@@ -9,6 +9,8 @@ export function printView(content, extraClass = "") {
   setTimeout(() => { try { window.print(); } catch (e) { done(); } setTimeout(() => { if (w.isConnected && !matchMedia("print").matches) done(); }, 1500); }, 50);
 }
 
+import { officialHtml } from "../content/daera-forms.js";
+
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const table = (t) => `${t.sub ? `<h3>${esc(t.sub)}</h3>` : ""}<table><thead><tr>${t.headers.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${
   t.rows.map((r, i) => `<tr${t.refs?.[i] ? ` data-rec="${esc(t.refs[i])}" class="tap" tabindex="0" role="button"` : ""}>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="${t.headers.length}">Nothing recorded yet.</td></tr>`}</tbody></table>`;
@@ -17,10 +19,11 @@ const table = (t) => `${t.sub ? `<h3>${esc(t.sub)}</h3>` : ""}<table><thead><tr>
  *  an optional `sub` heading) or several `sections` (each a doc, on its own page). Rows with a
  *  `refs[i]` are tappable on screen, to fix that record. */
 export function toHtmlTable(doc) {
+  if (doc.official) return officialHtml(doc); // DAERA's own page, as it is in the book
   if (doc.sections) return doc.sections.map(toHtmlTable).join('<div style="page-break-after:always"></div>');
   return `<div class="ph"><b>${esc(doc.title)}</b><span>${(doc.top || []).map(([k, v]) => `${esc(k)}: ${esc(v)}`).join(" · ")}</span></div>
     ${(doc.tables || [doc]).map(table).join("")}
     <div class="pf">${esc(doc.note || "")} Printed from Farm Ledger on ${new Date().toLocaleDateString("en-GB")}.</div>`;
 }
 /** Print a register (or a doc that brings its own `__html`). */
-export const printDoc = (doc) => printView(doc.__html || toHtmlTable(doc));
+export const printDoc = (doc) => printView(doc.__html || toHtmlTable(doc), doc.official ? "daera" : "");

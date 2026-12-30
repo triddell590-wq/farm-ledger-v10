@@ -10,9 +10,10 @@ import { toHtmlTable } from "./ui.js";
 import { registerDoc } from "./registers.js";
 import { fqaStatus, FQA_STANDARD } from "./model/fqa.js";
 import { restriction, inventoryWindow } from "./model/paperwork.js";
+import { within } from "../../content/daera-forms.js";
 import { printView } from "../../ui/print.js";
 
-const TILES = [["register", "Flock register", "records"], ["movements", "Movements", "truck"], ["medicine", "Medicines (mob doses)", "syringe"], ["inventory", "Annual inventory", "check"], ["deaths", "Deaths", "alert"], ["vetops", "Castration and docking", "syringe"], ["feed", "Feed records", "feed"], ["tagging", "Tagging", "tag"]];
+const TILES = [["register", "Flock register", "records"], ["movements", "Movements", "truck"], ["medicine", "Medicines used", "syringe"], ["medpurchases", "Medicines bought", "syringe"], ["inventory", "Annual inventory", "check"], ["deaths", "Deaths", "alert"], ["vetops", "Castration and docking", "syringe"], ["feedrecords", "Feed record sheet", "feed"], ["tagging", "Tagging", "tag"]];
 
 export default async function inspect(ctx) {
   const snap = await loadSheep(ctx.ledger); const lid = snap.lid;
@@ -24,11 +25,10 @@ export default async function inspect(ctx) {
   return { el: body, title: "Inspector is here", depth: 2, tab: "paperwork" };
 }
 
-const within = (doc, from) => ({ ...doc, rows: doc.rows.filter((r) => !/^\d{4}-\d\d-\d\d$/.test(String(r[0])) || r[0] >= from) });
 export function packHtml(snap) {
   const k = snap.keeper || {}; const e = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const three = addDays(snap.today, -365 * 3), five = addDays(snap.today, -365 * 5);
-  const docs = [within(registerDoc(snap, "register"), three), within(registerDoc(snap, "movements"), three), within(registerDoc(snap, "medicine"), five), within(registerDoc(snap, "deaths"), three), within(registerDoc(snap, "vetops"), three), within(registerDoc(snap, "feed"), three)];
+  const docs = [registerDoc(snap, "register"), within(registerDoc(snap, "movements"), three), ...["medicine", "medpurchases", "disposal", "diseases"].map((k) => within(registerDoc(snap, k), five)), within(registerDoc(snap, "deaths"), three), within(registerDoc(snap, "vetops"), three), within(registerDoc(snap, "feedrecords"), three)];
   const r = restriction(snap.data); const fq = fqaStatus(snap.c, snap.meta.fqa?.items || {}); const inv = inventoryWindow(snap.today, snap.s);
   const invRec = (snap.data.inventories || []).find((i) => +i.year === inv.year) || (snap.data.inventories || []).find((i) => +i.year === inv.year - 1);
   const cover = `<div class="pack-cover"><h1>Inspection pack — sheep</h1><p><b>${e(k.name || snap.ledger.farmName)}</b><br>${e(k.address || "")}<br>Flock no. ${e(snap.s.flockNo || k.flockNo || "")}</p>
