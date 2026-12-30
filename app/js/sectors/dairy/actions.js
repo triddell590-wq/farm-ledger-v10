@@ -25,7 +25,7 @@ function saveTreatment_(snap, v) {
   const tags = v.animalIds.map((id) => ix.byId.get(id)?.tag).filter(Boolean);
   const medId = addRecord(lid, "medicines", clean({
     date: v.date, time: v.time, animalIds: v.animalIds, animalTags: tags, reason: v.reason, quarters: v.quarters || [], severity: v.severity || null,
-    productId: v.product?.id || null, productName: v.product?.name || v.productName || "", batch: v.batch || "", expiry: v.expiry || "", dose: v.dose || "",
+    productId: v.product?.id || null, productName: v.product?.name || v.productName || "", batch: v.batch || "", expiry: v.expiry || v.product?.expiry || "", source: v.product?.source || "", totalUsed: v.totalUsed || "", dose: v.dose || "",
     doses: +v.doses || 1, intervalH: +v.intervalH || 0, givenBy: v.givenBy || me(), marks: v.marks || [], wdMilkHours: +v.wdMilkHours || 0, wdMeatDays: +v.wdMeatDays || 0,
     milkOkFrom: wd.okFrom, lastDoseAt: wd.lastDoseAt, withdrawalEndDateMeat: meatOkFrom, meatOkFrom, note: v.note || "", licence: v.licence || null, vaccine: v.reason === "BTV-3 vaccine" || undefined,
   }));
@@ -64,7 +64,7 @@ export function editTreatment(snap, old, v) {
   const productName = v.product?.name || v.productName || old.productName || "";
   updateRecord(lid, "medicines", old, clean({
     date: v.date, time: v.time, animalIds: v.animalIds, animalTags: tags, reason: v.reason, quarters: v.quarters || [], severity: v.severity || null,
-    productId: v.product?.id ?? old.productId ?? null, productName, batch: v.batch || "", expiry: v.expiry || "", dose: v.dose || "",
+    productId: v.product?.id ?? old.productId ?? null, productName, batch: v.batch || "", expiry: v.expiry || "", source: (v.product && v.product.id !== old.productId ? v.product.source : old.source || v.product?.source) || "", totalUsed: v.totalUsed || "", dose: v.dose || "",
     doses: +v.doses || 1, intervalH: +v.intervalH || 0, givenBy: v.givenBy || me(), marks: v.marks || [], wdMilkHours: +v.wdMilkHours || 0, wdMeatDays: +v.wdMeatDays || 0,
     milkOkFrom: wd.okFrom, lastDoseAt: wd.lastDoseAt, withdrawalEndDateMeat: meatOkFrom, meatOkFrom,
   }));
@@ -120,7 +120,7 @@ function recordDryOff_(snap, v) {
   const { lid } = snap;
   let medId = null;
   if (v.treatment !== "None" && (v.product || v.productName)) {
-    const r = saveTreatment(snap, { animalIds: [v.animalId], reason: v.treatment === "Antibiotic DCT + sealant" ? "Dry cow therapy" : "Teat sealant", quarters: ["LF", "RF", "LH", "RH"], product: v.product, batch: v.batch, date: v.date, time: v.time || "17:00", doses: 1, wdMilkHours: v.wdMilkHours || 0, wdMeatDays: v.wdMeatDays || 0, afterCalvingHours: v.afterCalvingHours, marks: v.marks || [], givenBy: v.givenBy, handoverText: "", forceDry: true });
+    const r = saveTreatment(snap, { animalIds: [v.animalId], reason: v.treatment === "Antibiotic DCT + sealant" ? "Dry cow therapy" : "Teat sealant", quarters: ["LF", "RF", "LH", "RH"], product: v.product, batch: v.batch, totalUsed: v.totalUsed, date: v.date, time: v.time || "17:00", doses: 1, wdMilkHours: v.wdMilkHours || 0, wdMeatDays: v.wdMeatDays || 0, afterCalvingHours: v.afterCalvingHours, marks: v.marks || [], givenBy: v.givenBy, handoverText: "", forceDry: true });
     medId = r.medId;
   }
   return addRecord(lid, "dryOffs", clean({ animalId: v.animalId, date: v.date, lastScc: v.lastScc ?? null, cmt: v.cmt || "", treatment: v.treatment, vetReason: v.vetReason || "", vet: v.vet || "", productName: v.product?.name || "", batch: v.batch || "", medId, expectedCalving: v.expectedCalving || null, byName: me() }));

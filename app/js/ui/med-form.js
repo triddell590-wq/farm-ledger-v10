@@ -4,6 +4,7 @@
 import { html, raw } from "../core/html.js";
 import { icon } from "./icons.js";
 import { selectField, chipGroup } from "./form.js";
+import { bottleLabel } from "../services/med-store.js";
 
 /** A dropdown that starts on "Choose": nothing medical is ever chosen for the person. */
 export const chooseField = (name, label, list, value = "", blank = "Choose") => selectField({ name, label, value: value ?? "", options: [{ value: "", label: blank }, ...list.map((x) => (Array.isArray(x) ? { value: x[0], label: x[1] ?? x[0] } : { value: x, label: x }))] });
@@ -22,8 +23,8 @@ export function moreSays(body, parts) {
 }
 /** The withdrawal line kept in view above Save. */
 export const wdLine = (attr = "data-wd") => html`<div class="wd-keep" ${raw(attr)} role="status"></div>`;
-/** Medicines for the dropdown; the ones used most lately first is up to the caller. */
+/** The bottles for the dropdown, each on its own line when there are several of a medicine. The order is the caller's. */
 export const NEW_MED = "__new";
-export const medField = (name, products, value = "") => chooseField(name, "Medicine", [...products.map((p) => [p.id, p.name]), [NEW_MED, "Not in the store yet: add it"]], value);
+export const medField = (name, products, value = "") => chooseField(name, "Medicine (which bottle)", [...products.map((p) => [p.id, bottleLabel(p, products)]), [NEW_MED, "Not in the store yet: add it"]], value);
 export const NOT_SET = (kind) => html`<p class="hint med-hint" data-notset hidden>No ${kind} dose or withdrawal saved for this yet. Add them from the label and they're kept for next time.</p>`;
 export const givenDay = (date, today) => (!date || date === today ? "today" : date.split("-").reverse().slice(0, 2).map(Number).join("/"));

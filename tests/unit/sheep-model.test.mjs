@@ -255,7 +255,7 @@ test("annual inventory: count 1–5 December, info from 15 Nov, return deadline 
   assert.equal(inventoryWindow("2027-01-10", S()).year, 2026); // January belongs to last December's count
   assert.equal(inventoryWindow("2026-11-20", S({ inventoryDeadline: "2025-12-30" })).deadline, null); // last year's date ignored
   assert.equal(validCountDate("2026-12-03", T, S()), true); assert.equal(validCountDate("2026-12-06", T, S()), false);
-  const d = flock(); assert.deepEqual(inventoryPrefill(d.mobs, countsAt(d)), { ewes: 214, rams: 6, otherAdults: 0, lambs: 46, goats: 0 });
+  const d = flock(); assert.deepEqual(inventoryPrefill(d.mobs, countsAt(d)), { ewes: 214, eweLambs: 0, rams: 6, otherAdults: 0, lambs: 46, goats: 0 });
 });
 
 test("region rules are read from content records (NI), replaceable by the content bundle", () => {

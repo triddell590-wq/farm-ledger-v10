@@ -22,11 +22,11 @@ export function buildSnap(ledger, data, meta, extra = {}) {
   const ix = indexHerd(data);
   const brd = board(s, data.milkWithhold, ix, now);
   // one store (review A #9): farm products and this ledger's own; the farm's wins on the same name
-  const store = storeFor(mergeStores(extra.farmStore || [], data.medProducts), "dairy");
+  const bottles = mergeStores(extra.farmStore || [], data.medProducts); const store = storeFor(bottles, "dairy");
   const doneKeys = new Set(data.tasks.filter((t) => t.sourceRef && t.done).map((t) => t.sourceRef));
   const people = Object.fromEntries((extra.members || []).map((m) => [m.uid, m.displayName || m.email]));
-  const snap = { ledger, lid: ledger.id, role: ledger.role, today, now, data, meta, s, ix, brd, store, contacts: extra.contacts || [], doneKeys, people };
-  snap.c = { s, ix, data, today, now, lid: ledger.id, doneKeys, brd, meta: meta.settings || {}, people };
+  const snap = { ledger, lid: ledger.id, role: ledger.role, today, now, data, meta, s, ix, brd, store, bottles, contacts: extra.contacts || [], doneKeys, people };
+  snap.c = { ledger, bottles, s, ix, data, today, now, lid: ledger.id, doneKeys, brd, meta: meta.settings || {}, people };
   snap.notMilked = new Set(notMilked(snap.c).map((x) => x.a.id));
   return snap;
 }

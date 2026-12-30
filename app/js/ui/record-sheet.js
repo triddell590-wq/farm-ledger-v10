@@ -219,8 +219,9 @@ export function genericEdit({ ledger, coll, rec, all, L }) {
 /** Make rows inside `root` that carry data-rec="coll:id" open the record (timelines, boards). */
 export function wireRecordTaps(root, getLedger, { onChange } = {}) {
   ensureRecordCss();
-  root.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches?.("[data-rec]")) { e.preventDefault(); e.target.click(); } });
+  root.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches?.("[data-rec],[data-bottle]")) { e.preventDefault(); e.target.click(); } });
   root.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-bottle]"); if (b && root.contains(b)) { e.preventDefault(); import("../screens/medicine-store.js").then((m) => m.openBottle(getLedger(), b.dataset.bottle)); return; } // a purchase or disposal line: the bottle in the store
     const t = e.target.closest("[data-rec]"); if (!t || !root.contains(t)) return;
     const inner = e.target.closest("a[href],button,input,select,label"); if (inner && inner !== t && t.contains(inner)) return; // its own buttons keep working
     const [coll, id] = t.dataset.rec.split(":"); if (!coll || !id) return;

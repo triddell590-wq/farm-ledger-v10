@@ -27,8 +27,8 @@ export function buildSnap(ledger, data, meta, extra = {}) {
   // money roles ever read it — never meta, which workers and vets can read (01-platform §15).
   const pp = money ? data.finance.find((r) => r.id === PRICE_PROFILE_ID) : null;
   s.prices = pp?.prices || {}; s.deductions = pp?.deductions ?? null; s.refPrice = pp?.refPrice ?? null; s.feedPerTonne = pp?.feedPerTonne ?? null;
-  const c = { s, data, today, now, lid: ledger.id, doneKeys, region: ledger.region || "NI", ledger, money, meta };
-  return { ledger, lid: ledger.id, role: ledger.role, today, now, data, meta, s, c, money, store: storeFor(extra.farmStore, "layers"), contacts: extra.contacts || [] };
+  const c = { bottles: extra.farmStore || [], s, data, today, now, lid: ledger.id, doneKeys, region: ledger.region || "NI", ledger, money, meta };
+  return { ledger, lid: ledger.id, role: ledger.role, today, now, data, meta, s, c, money, store: storeFor(extra.farmStore, "layers"), bottles: extra.farmStore || [], contacts: extra.contacts || [] };
 }
 
 export const { load: loadLayers, watch: watchLayers, live: liveSnap } = ledgerData({ name: "layers", colls: LAYER_COLLECTIONS, metas: LAYER_META, clock: true, build: buildSnap });

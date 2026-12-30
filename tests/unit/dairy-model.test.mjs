@@ -256,8 +256,8 @@ test("registers: every register builds, MC3 notes NIFAIS mode, collation", () =>
   const d = empty(); d.animals.push(cow("a", 1)); d.medicines.push({ id: "m", date: T, animalIds: ["a"], productName: "X", reason: "Mastitis" });
   const c = ctx(d, { registerMode: "nifais" });
   for (const k of Object.keys(REGISTERS)) { const r = buildRegister(k, c); assert.ok(r.headers.length && Array.isArray(r.rows), k); }
-  assert.match(buildRegister("register", c).note, /NIFAIS Online — this is a working copy/);
-  assert.equal(buildRegister("medicine", c).rows[0][1], "1");
+  assert.match(buildRegister("register", c).mark, /NIFAIS Online — this is a working copy/);
+  assert.equal(buildRegister("meddetail", c).rows[0][1], "1"); assert.ok(buildRegister("medicine", c).official, "DAERA's own page");
   assert.equal(collation(c).rows.length, 8);
 });
 

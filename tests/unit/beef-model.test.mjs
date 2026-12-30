@@ -7,7 +7,8 @@ import { indexHerd, classOf, dlwg, withdrawal, ageText, ageLong, bornInNI } from
 import { dueInfo, scStatus, heiferWindow, birthsToRegister, fertilityKpis, notSeenBulling } from "../../app/js/sectors/beef/model/breeding.js";
 import { bcrsDeadline, schemeLight, schemeLights, countLights, finishingFacts, maxBid, adj200 } from "../../app/js/sectors/beef/model/finishing.js";
 import { pitGeom, silageStock, fodderBudget, mealToday } from "../../app/js/sectors/beef/model/feed.js";
-import { mc3Row, medRow, registerGaps } from "../../app/js/sectors/beef/model/registers.js";
+import { officialDoc } from "../../app/js/content/daera-ledgers.js";
+import { registerGaps } from "../../app/js/sectors/beef/model/registers.js";
 import { fqaScore, FQA_STANDARD } from "../../app/js/sectors/beef/model/fqa.js";
 import { generatedTasks, beefAlerts, nifaisDays } from "../../app/js/sectors/beef/model/duties.js";
 import { doseFor } from "../../app/js/sectors/beef/actions.js";
@@ -148,10 +149,10 @@ test("feed: v9 pit geometry, stock after blocks used, fodder budget run-out", ()
 
 test("registers: MC3 row and medicine row in DAERA column order; gaps", () => {
   const a = { tag: "UK 9 123456 7001 2", colour: "White", breed: "Charolais", sex: "Steer", dob: "2024-08-22", damTag: "UK9 1", replacementTags: [{ tag: "Same no.", date: "2026-01-02" }] };
-  const r = mc3Row(a); assert.equal(r.length, 12); assert.equal(r[2], "W"); assert.equal(r[3], "CH"); assert.equal(r[4], "M"); assert.equal(r[5], "22/08/24"); assert.match(r[1], /Same no\. 02\/01\/26/);
+  const r = officialDoc("beef", "register", { data: { animals: [a] }, ix: { byId: new Map() }, s: {}, ledger: {} }).rows[0]; assert.equal(r.length, 12); assert.equal(r[2], "W"); assert.equal(r[3], "CH"); assert.equal(r[4], "M"); assert.equal(r[5], "22/08/2024"); assert.match(r[1], /02\/01\/26/);
   assert.deepEqual(registerGaps({ ...a, tag: "UK 9 123456 7001 " + tagCheckDigit("123456", "7001") }), []);
-  const m = medRow({ productName: "Draxxin", animalTags: ["T1"], administeredBy: "Seán", date: "2026-09-18", withdrawalMeatDays: 44, withdrawalEndDateMeat: "2026-11-01", quantity: "12", quantityUnit: "ml", batchNumber: "B1", source: "Vet" });
-  assert.equal(m[5], "44 d, ends 01/11/26"); assert.equal(m[6], "Nil"); assert.equal(m[8], "12ml");
+  const m = officialDoc("beef", "medicine", { data: { medicines: [{ productName: "Draxxin", animalTags: ["T1"], administeredBy: "Seán", date: "2026-09-18", withdrawalMeatDays: 44, withdrawalEndDateMeat: "2026-11-01", quantity: "12", quantityUnit: "ml", batchNumber: "B1", source: "Vet" }] }, s: {}, ledger: {} }).rows[0];
+  assert.equal(m[5], "44 days, 01/11/2026"); assert.equal(m[6], "—"); assert.equal(m[8], "12 ml");
 });
 
 test("FQA: header names the standard and says not approved; score counts auto items", () => {

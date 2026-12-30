@@ -39,7 +39,7 @@ export const tagFitted = (lid, e, newTag, date = todayStr()) => updateRecord(lid
 // ---- doses (one record per mob event: Research B batch layout)
 function dose_(lid, v) {
   const rec = clean({
-    kind: "use", date: v.date || todayStr(), mobId: v.mobId, mobName: v.mobName, reason: v.reason, productId: v.productId, productName: v.productName, batch: v.batch,
+    kind: "use", date: v.date || todayStr(), mobId: v.mobId, mobName: v.mobName, reason: v.reason, productId: v.productId, productName: v.productName, batch: v.batch, source: v.source,
     wormerGroup: v.wormerGroup || undefined, wormerColour: v.wormerGroup ? WORMER_GROUPS[v.wormerGroup]?.colour : undefined,
     numberTreated: +v.numberTreated, avgWeight: v.avgWeight ? +v.avgWeight : undefined, heaviest: v.heaviest ? +v.heaviest : undefined,
     doseMethod: v.doseMethod, doseEach: v.doseEach, totalDose: v.totalDose, unit: v.unit || "ml", rateMl: v.rateMl, ratePerKg: v.ratePerKg, bands: v.bands,
@@ -102,7 +102,7 @@ export const updateSheep = (lid, sh, ch) => updateRecord(lid, "sheep", sh, clean
 export const flagCull = (lid, sh, reason) => updateRecord(lid, "sheep", sh, { cullFlags: [...(sh.cullFlags || []), { reason, date: todayStr(), by: me() }] });
 export const ramMot = (lid, ram, m) => updateRecord(lid, "sheep", ram, { mot: [...(ram.mot || []), { ...m, date: m.date || todayStr(), by: me() }] });
 export const vetOp = (lid, v) => addRecord(lid, "vetOps", clean({ date: v.date, mobId: v.mobId, mobName: v.mobName, operation: v.operation, method: v.method, number: +v.number, ageDays: v.ageDays, anaesthetic: v.anaesthetic, by: v.by || me() }));
-export const feedRecord = (lid, v) => addRecord(lid, "feedRecords", clean({ date: v.date, feed: v.feed, supplier: v.supplier, batch: v.batch, tonnes: v.tonnes ? +v.tonnes : undefined, mobName: v.mobName }));
+export const feedRecord = (lid, v) => addRecord(lid, "feedRecords", clean({ date: v.date, feed: v.feed, supplier: v.supplier, maker: v.maker, batch: v.batch, tonnes: v.tonnes ? +v.tonnes : undefined, mobName: v.mobName }));
 export const saveSettings = (lid, patch) => setMeta(lid, "settings", patch);
 export const saveFqa = (lid, items) => setMeta(lid, "fqa", { items });
 

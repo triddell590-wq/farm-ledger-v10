@@ -4,7 +4,7 @@ import { html } from "../../../core/html.js";
 import { el } from "../../../ui/dom.js";
 import { textField } from "../../../ui/form.js";
 import { chooseField, pair, moreDetails, moreSays, medField, NOT_SET, wdLine, givenDay } from "../../../ui/med-form.js";
-import { rememberMedicine } from "../../../services/med-store.js";
+import { rememberMedicine, bottleSort } from "../../../services/med-store.js";
 import { toast } from "../../../ui/toast.js";
 import { checkRow } from "../../../ui/form.js";
 import { entrySheet, chipsField, numField, dateField, timeField, lawNote, liveHouses, nowHM, warn } from "./common.js";
@@ -41,7 +41,7 @@ export function salmSheet(snap, { flockId = null, sampleId = null } = {}) {
 /** Whole-house treatment (§7.4). mite=true: red-mite treatment (method, contractor). */
 export function treatSheet(snap, { houseId = null, mite = false } = {}) {
   const hs = liveHouses(snap).filter((x) => x.f).map((x) => x.h);
-  const store = (snap.store || []).filter((p) => !p.deleted && p.name).sort((a, b) => a.name.localeCompare(b.name));
+  const store = (snap.store || []).filter((p) => !p.deleted && p.name).sort(bottleSort);
   const num = (name, label, value = "", placeholder = "") => textField({ name, label, value, inputmode: "numeric", placeholder });
   const body = el(html`<form novalidate class="med-form">
     <div class="form-group">${hs.length > 1 ? chipsField("houseIds", "House", hs.map((h) => [h.id, h.name]), houseId ? [houseId] : [], { multi: true }) : ""}
@@ -52,7 +52,8 @@ export function treatSheet(snap, { houseId = null, mite = false } = {}) {
       ${pair(num("eggDays", "Egg withdrawal (days)", "", "0 if none"), num("meatDays", "Meat withdrawal (days)", "", "0 if none"))}</div>
     <p class="form-label">Dose</p>
     <div class="form-group">${textField({ name: "dose", label: "Dose", placeholder: mite ? "in drinking water" : "e.g. in water, 7 days" })}
-      ${pair(num("doses", "Number of doses", "1"), num("intervalDays", "Days between doses", "1"))}</div>
+      ${pair(num("doses", "Number of doses", "1"), num("intervalDays", "Days between doses", "1"))}
+      ${textField({ name: "totalUsed", label: "Total used, all doses", placeholder: "e.g. 500 ml" })}</div>
     ${moreDetails(html`${dateField("date", "First dose", snap.today)}${mite ? textField({ name: "contractor", label: "Contractor", optional: true }) : ""}${textField({ name: "vet", label: "Prescribing vet", optional: true })}`)}
     ${wdLine()}
   </form>`);
@@ -61,8 +62,8 @@ export function treatSheet(snap, { houseId = null, mite = false } = {}) {
     missing: (v) => (hs.length > 1 && !(v.houseIds || []).length ? "Choose the house to save" : !v.product ? "Choose the medicine to save" : !prodOf(v) && !v.productName ? "Name the medicine to save" : v.eggDays === "" ? "Add the egg withdrawal (0 if none)" : v.meatDays === "" ? "Add the meat withdrawal (0 if none)" : null),
     save(v, sh) {
       const p = prodOf(v); const name = p ? p.name : v.productName;
-      const kept = !p || p.notSet ? rememberMedicine(snap.ledger, snap.store, { name, batch: v.batch, wdEggs: v.eggDays, wdMeat: v.meatDays }) : p.id;
-      const r = saveTreatment(snap, { ...v, productName: name, productId: kept || p?.id, houseIds: hs.length > 1 ? v.houseIds : hs.map((h) => h.id), reason: mite ? "Red mite" : v.reason });
+      const kept = !p || p.notSet ? rememberMedicine(snap.ledger, snap.store, { id: p?.id, name, batch: v.batch, wdEggs: v.eggDays, wdMeat: v.meatDays }) : p.id;
+      const r = saveTreatment(snap, { ...v, source: p?.source, productName: name, productId: kept || p?.id, houseIds: hs.length > 1 ? v.houseIds : hs.map((h) => h.id), reason: mite ? "Red mite" : v.reason });
       sh.close(true, { force: true }); toast(r.eggsOkFrom ? `Saved · eggs withheld until ${dm(r.eggsOkFrom)}` : "Treatment saved");
     } });
   let last = null; const filled = {};

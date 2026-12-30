@@ -33,7 +33,7 @@ export function buildSnap(ledger, data, meta, extra = {}) {
   const money = canRead(ledger.role, "finance");
   const c = { s, ix, data, today, now, lid: ledger.id, doneKeys, meta, anchorIdx, nextNo: nextBatchNo(data.batches), knownBatches, finance: money ? data.finance : [], money };
   c.bf = batchFactsAll(c);
-  return { ledger, lid: ledger.id, role: ledger.role, today, now, data, meta, s, ix, c, store, contacts: extra.contacts || [], money, people: extra.people || {} };
+  return { ledger, lid: ledger.id, role: ledger.role, today, now, data, meta, s, ix, c, store, bottles: extra.farmStore || [], contacts: extra.contacts || [], money, people: extra.people || {} };
 }
 
 export const { load: loadPigs, watch: watchPigs, live: liveSnap } = ledgerData({ name: "pigs", colls: PIG_COLLECTIONS, metas: PIG_META, clock: true, build: buildSnap });
