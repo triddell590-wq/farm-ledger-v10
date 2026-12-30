@@ -33,8 +33,10 @@ export async function createLedger({ type, name, farmId, farmName, region = "NI"
 }
 
 /** Every ledger I belong to, with my role: [{ ...ledger, role }], sector order. */
-export async function listMine() {
-  const mems = await store.queryGroup("members", { where: [["uid", "==", me().uid]] });
+export async function listMine({ wait = false, onChanged } = {}) {
+  const print = (l) => l.map((m) => `${m._path}:${m.role}`).sort().join(); let mems = [];
+  // On a slow signal the phone's copy answers; if the server later says different (joined, taken off), onChanged()
+  mems = await store.queryGroup("members", { where: [["uid", "==", me().uid]], wait, onLate: (now) => { if (onChanged && print(now) !== print(mems)) onChanged(); } });
   const out = [];
   await Promise.all(mems.map(async (m) => {
     const lid = m._path.split("/")[1];

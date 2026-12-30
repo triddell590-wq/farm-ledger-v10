@@ -38,7 +38,8 @@ function write(name, args) { emit("store:write", { op: name, path: args[0] }); r
 export const store = {
   DELETE,
   newId: () => call("newId", []),
-  get: (path) => call("get", [path]),
+  /** opts.sure: throw when it can't be known (no signal, no copy here) instead of giving null. */
+  get: (path, opts) => call("get", [path, opts || {}]),
   set: (path, data, opts) => write("set", [path, data, opts || {}]),
   update: (path, partial) => write("update", [path, partial]),
   remove: (path) => write("remove", [path]),
