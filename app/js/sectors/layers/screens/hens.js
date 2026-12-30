@@ -1,5 +1,6 @@
 // Laying hens → Hens (design 2026-12-03): each flock (hens now, age, laying, a 12-week line), deaths
 // by cause, medicines with egg withdrawal, and only the health dates that apply to the farm's size.
+import { byLatest } from "../../../core/order.js";
 import { html, raw } from "../../../core/html.js";
 import { icon } from "../../../ui/icons.js";
 import { canRead, canWrite } from "../../../core/policy.js";
@@ -29,7 +30,7 @@ export default async function hens(ctx) {
     const c = snap.c; const flocks = liveFlocks(c); const band = sizeBand(c); const money = canRead(snap.role, "finance"); const edit = canWrite(snap.role, "flocks");
     const from30 = addDays(snap.today, -29); const month0 = `${snap.today.slice(0, 7)}-01`;
     const causes = {}; for (const d of snap.data.days || []) if (!d.deleted && d.date >= from30) for (const x of d.deaths || []) causes[x.cause] = (causes[x.cause] || 0) + (+x.n || 0);
-    const meds = [...(snap.data.medicines || [])].filter((m) => !m.deleted).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
+    const meds = [...(snap.data.medicines || [])].filter((m) => !m.deleted).sort(byLatest).slice(0, 6);
     const replace = todayTasks(c).find((t) => t.key === "replace");
     const nextCount = (() => { const r = RULES.inventories[c.region || "NI"]?.birds || RULES.inventories.NI.birds; let d = `${snap.today.slice(0, 4)}-${String(r.month).padStart(2, "0")}-${String(r.day).padStart(2, "0")}`; if (d < snap.today) d = `${+snap.today.slice(0, 4) + 1}${d.slice(4)}`; return d; })();
     return html`<div class="feed-kit">${largeTitle("Hens", `${BANDS[band.key].label}${band.byHand ? " (set by you)" : ""}`)}

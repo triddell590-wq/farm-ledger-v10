@@ -1,5 +1,6 @@
 // Printable registers for Paperwork and the inspector pack (design/12 §8). Each returns
 // { title, headers, rows, note, top } — one table per record kind. Pure.
+import { byLatest } from "../../../core/order.js";
 import { addDays } from "../../../core/dates.js";
 import { cowLabel, lactation, onFarm } from "./cows.js";
 import { quartersText, okLabel, datePart, timePart } from "./milking.js";
@@ -11,7 +12,7 @@ import { RT_HEADER } from "./content.js";
 const who = (c, id) => c.people?.[id] || "";
 const cow = (c, id) => { const a = c.ix.byId.get(id); return a ? cowLabel(a) : ""; };
 const tagOf = (c, id) => c.ix.byId.get(id)?.tag || "";
-const desc = (x, y) => String(y.date || "").localeCompare(String(x.date || ""));
+const desc = byLatest;
 
 export const REGISTERS = {
   meddetail: { title: "Treatment details", build(c) {

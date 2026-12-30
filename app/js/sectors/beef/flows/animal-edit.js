@@ -1,6 +1,7 @@
 // Adding and editing cattle: one animal, a herd list import (photo/paste, v9 parser), identity
 // edit (tags only change through "Replace a tag", design/10 §4.3), replace a tag (§6.9), BVD
 // result, and the card's detail sections (Identity · NIFAIS · Health · Pedigree · Notes).
+import { byLatest } from "../../../core/order.js";
 import { html, raw } from "../../../core/html.js";
 import { el } from "../../../ui/dom.js";
 import { openSheet } from "../../../ui/sheet.js";
@@ -156,7 +157,7 @@ export function sectionSheet(snap, a, sec) {
     return;
   }
   if (sec === "health") {
-    const meds = snap.data.medicines.filter((m) => !m.notUsed && ((m.animalIds || []).includes(a.id) || (m.animalTags || []).some((t) => normTag(t) === normTag(a.tag)))).sort((x, y) => y.date.localeCompare(x.date));
+    const meds = snap.data.medicines.filter((m) => !m.notUsed && ((m.animalIds || []).includes(a.id) || (m.animalTags || []).some((t) => normTag(t) === normTag(a.tag)))).sort(byLatest);
     const body = el(html`<div>${kvRows([["BVD", a.bvd?.status ? `${bvdWord(a.bvd.status)}${a.bvd.resultDate ? ` · ${shortDate(a.bvd.resultDate)}` : ""}` : "No result"], ["TB", a.tb?.lastTest ? `${a.tb.status || "Clear"} · ${shortDate(a.tb.lastTest)}` : "See Paperwork → TB"]])}
       <p class="form-label">Treatments (${meds.length})</p>${kvRows(meds.slice(0, 30).map((m) => [`${shortDate(m.date)} · ${m.productName}`, m.withdrawalEndDateMeat ? `wd ${shortDate(m.withdrawalEndDateMeat)}` : m.reason || ""]))}
       ${canEdit ? html`<button type="button" class="btn secondary" data-bvd style="margin-top:16px">Record a BVD result</button>` : ""}</div>`);

@@ -3,6 +3,7 @@
 // litter out, water tests, training, Salmonella results, FCI copies, feed deliveries, thins and
 // clear-outs, density notices and Bird Register returns. Each returns a printable document
 // { title, top, headers, rows, note } that ui.js prints or downloads as CSV.
+import { byLatest } from "../../../core/order.js";
 import { listOf, cropDay, dateOfDay, deathsByDate, aliveEnd, cumMortPct, cullTotal, cropEvents } from "./crop.js";
 import { withdrawalEnd, salmResultText, turnaroundDays } from "./paper.js";
 import { plannedMax, densityNeeds } from "./density.js";
@@ -13,7 +14,7 @@ import { datePart, addDays } from "./time.js";
 const live = (l) => (l || []).filter((r) => !r.deleted);
 const hName = (ix, id) => ix.houseById.get(id)?.name || "";
 const cropLabel = (ix, id) => { const c = ix.cropById.get(id); return c ? `${hName(ix, c.houseId)} crop ${c.no || ""}`.trim() : ""; };
-const byDateDesc = (a, b) => String(b.date || b.catchAt || "").localeCompare(String(a.date || a.catchAt || ""));
+const byDateDesc = (a, b) => String(b.date || b.catchAt || "").localeCompare(String(a.date || a.catchAt || "")) || byLatest(a, b);
 const num = (v, dp = 0) => (v == null || v === "" || Number.isNaN(+v) ? "" : (+v).toFixed(dp));
 
 export const DOCS = [

@@ -1,5 +1,6 @@
 // The sow card (design/13 §4.2, Research C tool 1): this cycle with every date, the litters
 // table newest first, lifetime totals, health; Farrowed · Weaned · Served · Cull.
+import { byLatest } from "../../../core/order.js";
 import { plural as pl } from "../../../ui/format.js";
 import { html, raw } from "../../../core/html.js";
 import { icon } from "../../../ui/icons.js";
@@ -25,7 +26,7 @@ export default async function sow(ctx) {
     const p = s.type === "boar" ? null : sowPill(snap.s, c, s, snap.today, wk[6]);
     const room = c.inCrate ? snap.ix.rooms.get(c.inCrate.roomId) : null;
     const lt = lifetime(c.litters);
-    const meds = (snap.data.medicines || []).filter((m) => m.sowId === s.id).sort((a, b) => b.date.localeCompare(a.date));
+    const meds = (snap.data.medicines || []).filter((m) => m.sowId === s.id).sort(byLatest);
     const sub = [s.tag || (snap.s.herdMark ? `${snap.s.herdMark} ${s.sowNo}` : null), s.type === "boar" ? s.breed : `Parity ${c.parity}`, c.batchId ? batchName(snap.ix.batches.get(c.batchId)) : null].filter(Boolean).join(" · ");
     const status = s.type === "boar" ? "Boar" : c.status === "inpig" || c.status === "farrowing" ? `In pig ${c.days} d` : c.status === "served" ? `Served ${c.days} d ago` : c.status === "suckling" ? `Suckling ${daysBetween(c.last.farrowedAt, snap.today)} d` : STATUS_WORD[c.status];
     // this cycle

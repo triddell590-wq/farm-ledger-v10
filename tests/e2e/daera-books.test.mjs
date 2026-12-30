@@ -23,10 +23,10 @@ for (const [type, seed] of Object.entries(SEED)) test(`${type}: DAERA's official
     assert.equal(printed.replace(/\s+/g, " "), (await scr.locator(".print-view.daera").innerHTML()).replace(/\s+/g, " "), `${h} prints the same`);
   }
   // a disease written in goes on the page
-  await H.go(p, links.find((h) => /diseases$/.test(h))); await H.settle(p, 600); await p.evaluate(() => scrollTo(0, 0)); await p.locator(".screen:last-child [data-official-add]").click(); await H.settle(p, 400); const s = p.locator(".sheet");
+  await H.go(p, links.find((h) => /diseases$/.test(h))); await H.settle(p, 600); await p.locator(".screen:last-child [data-official-add]").evaluate((b) => b.click()); await H.settle(p, 400); const s = p.locator(".sheet");
   await s.locator("[name=what]").fill("Made-up fever"); await s.locator("[name=animals]").fill("T 101"); await shot("disease-sheet", false); await s.locator(".sheet-foot .btn").click(); await H.settle(p, 800); assert.match(await p.locator(".screen:last-child .dbk-disease").last().textContent(), /T 101.*Made-up fever/s);
   // a medicine bought is added from the purchase page and shows there
-  await H.go(p, links.find((h) => /medpurchases$/.test(h))); await H.settle(p, 600); await p.evaluate(() => scrollTo(0, 0)); await p.locator(".screen:last-child [data-official-add]").click(); await H.settle(p, 400);
+  await H.go(p, links.find((h) => /medpurchases$/.test(h))); await H.settle(p, 600); await p.locator(".screen:last-child [data-official-add]").evaluate((b) => b.click()); await H.settle(p, 400);
   for (const [k, v] of Object.entries({ name: "Testamox", batch: "TX1", expiry: "2028-06-01", quantity: "100 ml", source: "Bannside Vets" })) await s.locator(`[name=${k}]`).fill(v); await s.locator(".sheet-foot .btn").click(); await H.settle(p, 900);
   assert.match(await p.locator(".screen:last-child .print-view.daera").textContent(), /Testamox, 100 ml/);
   // tapping a line opens that record, once

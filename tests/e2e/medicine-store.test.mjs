@@ -44,6 +44,10 @@ test("each animal is dosed to its own weight, for wormers too; it follows every 
   await s.locator(".sheet-foot .btn").click(); await H.settle(p, 800);
   const med = (await recs(p, lid, "medicines")).filter((m) => m.productName === "Wormaway"); assert.deepEqual(med.map((m) => [m.doses[0].weightKg, m.doses[0].dose]).sort((a, b) => a[0] - b[0]), [[120, 2.4], [300, 6], [600, 12]]);
   await H.go(p, `/l/${lid}/medicines`); await H.settle(p, 600); assert.match(await text(p), /Wormaway ?Cattle 2 ml per 100 kg ?Meat 30 days/); // it's in the store for next time
+  // the same three again with another medicine: the book has all of the first, then all of the second (Tom, 30 Dec)
+  await H.go(p, `/l/${lid}/herd`); await H.settle(p, 400); await treat(p, lid, [...cows].reverse()); await H.settle(p, 500); await s.locator("[name=product]").selectOption({ label: "Ivomec Super" }); await s.locator("[name=reason]").selectOption("Worm/fluke"); for (const i of [0, 1, 2]) await w(i).fill("500"); await s.locator(".sheet-foot .btn").click(); await H.settle(p, 800);
+  await H.go(p, `/l/${lid}/paperwork/medicine`); await H.settle(p, 600); const lines = (await p.locator(".screen:last-child .dbk-use tr.tap").evaluateAll((r) => r.map((x) => [x.cells[0].textContent, x.cells[1].textContent]))).slice(-6);
+  assert.deepEqual(lines.map((l) => l[0]), ["Wormaway", "Wormaway", "Wormaway", "Ivomec Super", "Ivomec Super", "Ivomec Super"]); assert.deepEqual(lines.slice(0, 3).map((l) => l[1]), lines.slice(3).map((l) => l[1]));
   assert.deepEqual(errors, []); await p.context().close();
 });
 

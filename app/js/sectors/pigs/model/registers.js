@@ -1,6 +1,7 @@
 // Printable registers for the Pigs ledger (design/13 §8.3 and the inspection pack). Each doc:
 // { title, top: [[k, v]], headers, rows, note }. Fields follow Research B's record layouts
 // (pig_move, pig_breeder, med_use, alarm_test, visitor). No £ figure appears in any register.
+import { byLatest } from "../../../core/order.js";
 import { pm1Rows, PM1_HEADERS, CAT_NAME, notifyDays } from "./paperwork.js";
 import { cycleOf, sowLabel, lifetime } from "./sows.js";
 import { batchName } from "./batches.js";
@@ -9,7 +10,7 @@ import { officialDoc, isOfficial } from "../../../content/daera-ledgers.js";
 import { WASH, WASH_WORD } from "./rooms.js";
 
 const live = (a) => (a || []).filter((r) => !r.deleted);
-const desc = (k) => (a, b) => String(b[k] || "").localeCompare(String(a[k] || ""));
+const desc = (k) => (a, b) => String(b[k] || "").localeCompare(String(a[k] || "")) || byLatest(a, b);
 
 export function registerDoc(snap, doc) {
   if (isOfficial("pigs", doc)) return officialDoc("pigs", doc, snap); // DAERA's own pages

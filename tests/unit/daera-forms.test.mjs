@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { officialHtml, within, medicinePurchases, mc3Line, herdRegister, withdrawal } from "../../app/js/content/daera-forms.js";
 import { officialDoc, officialKeys } from "../../app/js/content/daera-ledgers.js";
+import { latestFirst } from "../../app/js/core/order.js";
 import { toHtmlTable } from "../../app/js/ui/print.js";
 
 const text = (h) => h.replace(/<style.*?<\/style>/gs, "").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
@@ -84,4 +85,14 @@ test("PM2 codes: pigs born and marked here are B/OFF, bought-in ones OFF; deaths
 test("a pack takes the lines from a date on, with their records", () => {
   const d = medicinePurchases([PEN, { ...PEN, id: "p2", batch: "X", boughtOn: "2020-01-01" }]); const w = within(d, "2026-01-01"); assert.equal(w.rows.length, 1); assert.deepEqual(w.refs, ["bottle:p1"]);
   assert.equal(within({ headers: ["Date"], rows: [["2020-01-01"], ["2026-02-02"]] }, "2026-01-01").rows.length, 1);
+});
+
+test("same-day treatments run in the order they were done: all the drench, then all the spot-on (Tom, 30 Dec)", () => {
+  const at = (s) => new Date(Date.UTC(2026, 11, 30, 10, 0, s)); const T = (i) => `UK 9 123456 ${String(i).padStart(4, "0")} 1`;
+  const dose = (name, s, act) => Array.from({ length: 10 }, (_, i) => ({ id: `${(i * 7 + s) % 10}${name}`, date: "2026-12-30", productName: name, animalTags: [T(i + 1)], createdAt: at(s + (i % 2)), ...(act ? { actionId: name } : { courseId: name }) }));
+  const all = [...dose("Spot-on", 40, true), ...dose("Drench", 5, false), { id: "0", date: "2026-12-29", productName: "Backdated", animalTags: [T(1)], createdAt: at(59) }].sort((a, b) => a.id.localeCompare(b.id));
+  const r = officialDoc("beef", "medicine", X({ medicines: all })); assert.deepEqual(r.rows.map((x) => x[0]), ["Backdated", ...Array(10).fill("Drench"), ...Array(10).fill("Spot-on")]);
+  const tags = Array.from({ length: 10 }, (_, i) => T(i + 1)); assert.deepEqual(r.rows.slice(1, 11).map((x) => x[1]), tags); assert.deepEqual(r.rows.slice(11).map((x) => x[1]), tags);
+  assert.deepEqual(latestFirst(all).map((m) => m.productName).filter((x, i, l) => x !== l[i - 1]), ["Spot-on", "Drench", "Backdated"]);
+  assert.ok(officialHtml(officialDoc("beef", "medicine", X({ medicines: all.slice(0, 18).map((m) => ({ ...m, withdrawalMeatDays: 28, withdrawalEndDateMeat: "2027-01-27" })) }))).match(/<section/g).length === 1, "18 treatments fit on a sheet");
 });

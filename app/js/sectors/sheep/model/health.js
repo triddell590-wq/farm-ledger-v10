@@ -1,4 +1,5 @@
 // Worms, doses, withdrawal, FEC and lameness (design/11 §6.1–6.3, §7).
+import { byLatest } from "../../../core/order.js";
 import { addDays, daysBetween } from "../../../core/dates.js";
 
 // Wormer groups with their colour code (word + swatch, never colour alone).
@@ -44,7 +45,7 @@ export function mobWithdrawal(data, mobId, today) {
   }
   return best;
 }
-export const doses = (data, mobId) => (data.medicines || []).filter((m) => !m.deleted && m.kind !== "disposal" && (!mobId || m.mobId === mobId)).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+export const doses = (data, mobId) => (data.medicines || []).filter((m) => !m.deleted && m.kind !== "disposal" && (!mobId || m.mobId === mobId)).sort(byLatest);
 export const isWormer = (m) => m.reason === "Worms" || !!m.wormerGroup && m.reason !== "Fluke";
 
 /** How many times a group was used on a mob this year (rotation warning). */
