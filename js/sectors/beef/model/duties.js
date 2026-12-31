@@ -66,6 +66,13 @@ export function generatedTasks(c) {
     if (!d.nifaisNotified) out.push({ key: `death:${d.id}`, title: `${usesNifaisRegister(s) ? "Record on NIFAIS" : "Notify NIFAIS"} of death: ${deadName(ix, d)}`.trim(), show: d.date, due: addDays(d.date, nd.death), action: { type: "notified", coll: "deaths", id: d.id }, legal: true });
     if (d.tseRequired && !d.tseDone) out.push({ key: `tse:${d.id}`, title: `Phone the TSE sampling site: ${deadName(ix, d)}`.trim(), show: d.date, due: addDays(d.date, 1), action: { type: "tse", id: d.id }, legal: true });
   }
+  // cattle booked in to the factory: the papers, from the day before
+  const sales = new Set((data.sales || []).map((x) => x.id));
+  for (const l of data.loads || []) {
+    if (l.deleted || !l.date || (l.status === "gone" && (!l.saleId || sales.has(l.saleId)))) continue;
+    const n = (l.ids || []).filter((id) => { const a = ix.byId.get(id); return a && onFarm(a); }).length; if (!n) continue;
+    out.push({ key: `load:${l.id}:${l.date}`, title: today > l.date ? `Did ${n === 1 ? "the animal" : `the ${n} cattle`} go to ${l.factory?.name || "the factory"}?` : `${n === 1 ? "1 animal" : `${n} cattle`} going to ${l.factory?.name || "the factory"}: check the papers`, show: addDays(l.date, -1), due: l.date, href: A(`load/${l.id}`) });
+  }
   // factory sale saved without its kill sheet (review A #3)
   for (const sl of data.sales || []) {
     if (sl.deleted || !sl.awaitingKillSheet || !sl.date) continue;

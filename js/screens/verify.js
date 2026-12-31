@@ -17,16 +17,30 @@ export async function resendVerification() { await auth.sendVerification(); last
 // Firebase only tells the phone the email is confirmed when it is asked again. The link opens
 // in the mail app or Safari, so ask each time the person comes back to Farm Ledger.
 let asking = false;
+function confirmed() {
+  toast("Your email is confirmed.");
+  // redraw only screens that show the notice and hold no half-typed form
+  if (!sheetDepth() && ["/farm/today", "/settings", "/settings/data"].includes(currentPath().split("?")[0])) refresh();
+}
 export async function checkConfirmed() {
   if (asking || !auth.user || auth.user.emailVerified || !navigator.onLine) return;
   asking = true;
   try {
     const u = await auth.reload();
     if (!u || !u.emailVerified) return;
-    toast("Your email is confirmed.");
-    // redraw only screens that show the notice and hold no half-typed form
-    if (!sheetDepth() && ["/farm/today", "/settings", "/settings/data"].includes(currentPath().split("?")[0])) refresh();
+    confirmed();
   } catch (e) { console.warn("email check", e); } finally { asking = false; }
+}
+/** The app opened with the sign-in kept on the phone (core/auth-firebase.js): now check it with Google. A closed
+ *  account is signed out (app.js then shows the welcome screen); no signal changes nothing. */
+export async function checkSignIn() {
+  if (auth.backendName() !== "firebase" || !auth.user) return;
+  const uid = auth.user.uid; const before = auth.user.emailVerified;
+  try { await auth.reload(); } catch (e) {
+    if (/^auth\/(user-disabled|user-token-expired|user-not-found|invalid-user-token)$/.test(e.code) && auth.user?.uid === uid) await auth.signOut(); // Google's code leaves it signed in
+    return;
+  }
+  if (!before && auth.user?.emailVerified) confirmed();
 }
 export function watchConfirmed() {
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkConfirmed(); });

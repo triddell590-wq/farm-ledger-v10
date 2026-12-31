@@ -38,10 +38,10 @@ export const session = {
     if (!auth.user) { S.ledgers = null; S.profile = null; return; }
     if (S.loading && !force) return S.loading;
     S.loading = (async () => {
-      try { S.profile = await ensureProfile(); } catch (e) { console.warn("profile", e); }
-      const cleared = loadCleared(auth.user.uid).catch(() => {}); // notices this person cleared
-      try { S.ledgers = named(await listMine()); } catch (e) { console.warn("ledgers", e); S.ledgers = S.ledgers || []; }
-      await cleared;
+      const uid = auth.user.uid; const profile = ensureProfile().then((p) => { S.profile = p; }, (e) => console.warn("profile", e));
+      const cleared = loadCleared(uid).catch(() => {}); // notices this person cleared
+      try { S.ledgers = named(await listMine({ wait: force, onChanged: () => { if (auth.user?.uid === uid) session.load(true); } })); } catch (e) { console.warn("ledgers", e); S.ledgers = S.ledgers || []; }
+      await Promise.all([profile, cleared]);
       emit("session:ledgers", S.ledgers);
     })();
     try { await S.loading; } finally { S.loading = null; }
