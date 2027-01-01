@@ -52,7 +52,7 @@ export const STANDARDS = [
 // Spreading. closed: first day it's not allowed → last day. Same dates every year.
 export const SPREAD = {
   slurry: { name: "Slurry", from: "10-15", to: "01-31", unit: "gal", tight: true, water: 10, lake: 20, tightWater: 15, tightLake: 30, max: 50, tightMax: 30, rest: 21 },
-  fym: { name: "Farmyard manure", from: "10-31", to: "01-31", unit: "t", tight: true, water: 10, lake: 20, tightWater: 15, tightLake: 30, max: 50, tightMax: 30, rest: 21 },
+  fym: { name: "Farmyard manure", from: "10-31", to: "01-31", unit: "t", tight: true, water: 10, lake: 20, tightWater: 15, tightLake: 30, max: 50, tightMax: 50, rest: 21 }, // the lower February rate is for slurry only: regulation 8(9)(c)
   fertiliser: { name: "Fertiliser", from: "09-15", to: "01-31", unit: "bags", water: 2, lake: null },
 };
 export const TIGHT = (md) => md.startsWith("02-") || (md >= "09-30" && md <= "10-15");
