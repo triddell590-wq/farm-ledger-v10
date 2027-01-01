@@ -17,6 +17,7 @@ test("closed periods: first and last day of each", () => {
   assert.equal(spreadOn("slurry", "2026-11-01").until, "2027-02-01"); assert.equal(spreadOn("slurry", "2027-01-05").until, "2027-02-01");
   assert.deepEqual([spreadOn("slurry", "2027-02-10").water, spreadOn("slurry", "2027-02-10").max, spreadOn("slurry", "2027-03-01").water, spreadOn("slurry", "2027-03-01").max], [15, 30, 10, 50]);
   assert.equal(spreadOn("slurry", "2027-10-01").tight, true);
+  assert.equal(spreadOn("fym", "2027-02-10").max, 50, "the lower February rate is for slurry only"); assert.equal(spreadOn("fym", "2027-02-10").water, 15);
 });
 test("writing down a spread: too much, too soon, wrong time", () => {
   const fields = [{ id: "a", name: "Far Hill", acreage: 10 / 0.404686 }];

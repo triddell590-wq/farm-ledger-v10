@@ -15,13 +15,13 @@ import { printDoc } from "../ui/print.js";
 import { makeScreen, largeTitle, backLink, emptyState, groupLabel, farmTabs } from "./common.js";
 import { loadPayment, npk, haOf } from "../services/payment.js";
 import { planRow, hungriest, shopping, needOf, pIndexOf, isGrass } from "../services/field-plan.js";
-import { P_INDEX, K_INDEX, USES, USE_PRINT, MANURES, SAMPLE_HA, PLAN_SOURCE } from "../content/field-plan.js";
+import { PH_TARGET, P_INDEX, K_INDEX, USES, USE_PRINT, MANURES, SAMPLE_HA, PLAN_SOURCE } from "../content/field-plan.js";
 import { spreadSheet, spreadRow, wireSpreads } from "./payment.js";
 
 const pill = (lvl, text) => html`<span class="pill ${lvl}">${raw(icon(lvl === "ok" ? "check" : lvl === "late" ? "alert" : lvl === "due" ? "clock" : "info"))}${text}</span>`;
 const chev = raw(icon("chevron"));
 export const NEEDS = [["p", "Phosphate"], ["k", "Potash"], ["ph", "Lime"]];
-export const needWord = (what, n) => (what === "ph" ? { low: "Needs lime", right: "About right", plenty: "High", none: "No result" } : { low: "Short", right: "About right", plenty: "Plenty", none: "No result" })[n];
+export const needWord = (what, n) => (what === "ph" ? { low: "Needs lime", right: "About right", none: "No result" } : { low: "Short", right: "About right", plenty: "Plenty", none: "No result" })[n];
 const shownIndex = (v) => (v === "4" ? "4 or more" : v);
 const PILL = { todo: ["neutral", "Plan it"], soil: ["late", "Soil test"], over: ["late", "Too much"], changed: ["due", "Change plan"], ok: ["ok", "Planned"], crop: ["neutral", "Not grass"] };
 const rowsOf = (d) => d.fields.map((f) => planRow(f, { year: d.year, today: d.today, low: d.low, spreads: d.spreads, fields: d.fields }));
@@ -51,7 +51,7 @@ function page(d, back, paint) {
     <div class="num-tile hero pay-top ${lvl}"><span class="label">${lvl === "ok" ? "Right now" : "First thing to do"}</span><span class="value words ${lvl}">${big}</span><span class="sub">${sub}</span></div>
     ${need.length || lime.length ? html`<div class="section">${groupLabel("Where it does most good")}<div class="list">
       ${need.length ? html`<div class="row no-lead"><span class="main"><span class="secondary">Slurry first</span><span class="primary">${need.slice(0, 4).map((r) => r.f.name).join(", ")}</span><span class="secondary">${need.length === 1 ? "It's" : "They're"} short of phosphate, and slurry has plenty</span></span></div>` : ""}
-      ${lime.length ? html`<div class="row no-lead"><span class="main"><span class="secondary">Lime first</span><span class="primary">${lime.slice(0, 4).map((r) => r.f.name).join(", ")}</span><span class="secondary">Under pH 6, so grass can't use all you spread. Your soil report says how much. Peaty ground needs less.</span></span></div>` : ""}</div></div>` : ""}
+      ${lime.length ? html`<div class="row no-lead"><span class="main"><span class="secondary">Lime first</span><span class="primary">${lime.slice(0, 4).map((r) => r.f.name).join(", ")}</span><span class="secondary">Under CAFRE's target of pH ${PH_TARGET.mineral}, or ${PH_TARGET.peat} on peat. Your soil report says how much lime.</span></span></div>` : ""}</div></div>` : ""}
     <div class="section">${groupLabel("Fields, hungriest first", `${num(d.fields.reduce((t, f) => t + (+f.acreage || 0), 0), 1)} acres`)}<div class="list">${rows.map((r) => html`<button type="button" class="row no-lead fp-row" data-field="${r.f.id}"><span class="main"><span class="fp-head"><span class="primary">${r.f.name}</span>${r.state === "todo" && r.soil !== "ok" ? pill("neutral", "Add soil") : pill(...PILL[r.state])}</span>
       ${r.grass && r.f.soil ? html`<span class="fp-needs">${NEEDS.map(([k, t]) => { const v = needOf(r.f, k); return html`<span class="fp-need ${v}"><small>${t}</small><b>${needWord(k, v)}</b></span>`; })}</span>` : ""}
       <span class="secondary">${!r.grass ? "Ploughed ground: plan it on CAFRE's calculator" : r.use ? [r.use, ...amountWords(r)].join(" · ") : r.soil === "old" ? "The soil result is over 4 years old" : r.soil === "none" ? "No soil result yet" : "Nothing planned yet"}</span></span></button>`)}</div>
@@ -82,6 +82,7 @@ export function soilSheet(d, f, paint, first = false) {
     ${idx("p", "Phosphorus (P) index", P_INDEX, s.p)}${idx("k", "Potassium (K) index", K_INDEX, s.k)}
     <div class="form-group" style="margin-top:14px"><div class="pair">${textField({ name: "ph", label: "pH", value: s.ph ?? "", inputmode: "decimal", placeholder: "e.g. 5.8" })}${textField({ name: "date", label: "Date on the report", type: "date", value: s.date || "" })}</div>
     <div class="pair">${textField({ name: "pMg", label: "Phosphorus, mg/l", value: s.pMg ?? "", inputmode: "decimal", optional: true })}${textField({ name: "fieldNo", label: "Field number", value: f.fieldNo || "", optional: true })}</div></div>
+    <div style="margin-top:12px">${segmented("peat", [{ value: "", label: "Ordinary ground" }, { value: "1", label: "Peaty ground" }], s.peat ? "1" : "")}</div>
     <p class="hint">${big ? "This field is over 4 hectares, so it should have more than one sample. Use the one with the highest phosphorus." : "If the report only gives phosphorus in mg/l, type it in and the index is picked for you."}</p></form>`);
   if (!can) b.querySelectorAll("input,button").forEach((x) => (x.disabled = true));
   const fm = wireForm(b); const btn = el(html`<button type="button" class="btn">Save</button>`);
@@ -91,7 +92,7 @@ export function soilSheet(d, f, paint, first = false) {
   const sh = openSheet({ title: `${f.name}: soil`, body: b, footer: can ? btn : null, cancelText: can ? "Cancel" : "Done", isDirty: () => can && JSON.stringify(fm.values()) !== start });
   btn.onclick = async () => {
     const v = fm.values(); const mg = v.pMg !== "" && pIndexOf(v.pMg) === v.p ? +v.pMg : null; // a figure that disagrees with the index chosen isn't kept
-    updateRecord(f.ledger.id, "fields", f, { soil: { date: v.date, p: v.p, k: v.k || null, ph: v.ph === "" ? null : +v.ph, pMg: mg }, fieldNo: v.fieldNo || "" });
+    updateRecord(f.ledger.id, "fields", f, { soil: { date: v.date, p: v.p, k: v.k || null, ph: v.ph === "" ? null : +v.ph, pMg: mg, peat: v.peat === "1" }, fieldNo: v.fieldNo || "" });
     sh.close(true, { force: true }); toast("Soil result saved"); paint(); again(d, f, paint);
   };
 }

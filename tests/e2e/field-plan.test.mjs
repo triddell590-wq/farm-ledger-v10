@@ -51,7 +51,7 @@ test("the map's Soil view: words and colours on the fields, a drain with its str
   await H.go(p, "/farm/map"); await p.waitForSelector(".leaflet-container"); await p.waitForTimeout(600); await p.click('[data-mode="soil"]'); await p.waitForTimeout(300); assert.ok(await p.isVisible("[data-soilbar]")); assert.ok(await p.isVisible("[data-water]"));
   await p.click("[data-water]"); await p.waitForTimeout(400); await shot("water-pick"); await p.click('.sheet [data-k="drain"]'); await p.waitForTimeout(900); const b = await p.$eval("[data-map]", (m) => { const r = m.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
   assert.ok(await p.isDisabled("[data-finish]")); await p.mouse.click(b.x + b.w * 0.25, b.y + b.h * 0.45); await p.waitForTimeout(350); await p.mouse.click(b.x + b.w * 0.75, b.y + b.h * 0.6); await p.waitForTimeout(350); await p.click("[data-finish]"); await p.waitForTimeout(500);
-  await p.fill('.sheet [name="name"]', "Bottom sheugh"); await save(900); assert.match(await text("[data-status]"), /Slurry stays 1[05] m from a drain/); assert.match(await text("[data-key]"), /Stay out/); await shot("map");
+  await p.fill('.sheet [name="name"]', "Bottom sheugh"); await shot("water-save"); await save(900); assert.match(await text("[data-status]"), /Slurry stays 1[05] m from a drain/); assert.match(await text("[data-key]"), /Stay out/); await shot("map");
   await p.click('[data-need="ph"]'); await p.waitForTimeout(200); await shot("map-lime"); await p.click("[data-mode=photo]"); await p.waitForTimeout(200); assert.ok(!(await p.isVisible("[data-soilbar]")) && !(await p.isVisible("[data-water]")));
 });
 test("the plan opens from a field on the map", async () => {

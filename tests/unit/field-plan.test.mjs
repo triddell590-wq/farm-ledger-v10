@@ -1,5 +1,6 @@
 import test from "node:test"; import assert from "node:assert/strict";
-import { pIndexOf, soilState, needOf, manureHa, bagKgHa, extensive, pLimit, doneOn, planRow, hungriest, shopping, planWarnings, planGaps, stripPx } from "../../app/js/services/field-plan.js";
+import { pIndexOf, soilState, needOf, manureHa, bagKgHa, extensive, pLimit, doneOn, planRow, hungriest, shopping, planWarnings, planGaps, stripPx, backFrom } from "../../app/js/services/field-plan.js";
+import { P_LIMIT, P_LIMIT_LOW, P_LIMIT_CUT, MANURES, PH_TARGET } from "../../app/js/content/field-plan.js"; import { spreadOn } from "../../app/js/services/payment.js";
 const HA = 0.404686; const near = (a, b, d = 0.05) => assert.ok(Math.abs(a - b) <= d, `${a} ≈ ${b}`);
 const F = (o = {}) => ({ id: "a", name: "Far Hill", type: "Grazing", acreage: 10, soil: { date: "2025-11-20", p: "1", k: "1", ph: 5.6 }, ...o });
 const npk = (product, bags) => { const [n, p, k] = product.split("-").map(Number); return { product, bags, n, p, k }; };
@@ -55,4 +56,19 @@ test("gaps for standard 1, and strips drawn to scale", () => {
   const s = [{ kind: "fertiliser", unit: "bags", amount: 10, p: 5, date: "2027-03-01", fieldIds: ["a"] }];
   assert.equal(planGaps([F({ soil: null })], s, ctx).length, 1); assert.match(planGaps([F()], s, ctx)[0].text, /no plan/); assert.equal(planGaps([F({ plan: { 2027: { use: "graze" } } })], s, ctx).length, 0); assert.equal(planGaps([F({ soil: null })], [{ ...s[0], p: 0 }], ctx).length, 0);
   near(stripPx(10, 0, 17), 20 / (156543.03392 / 2 ** 17), 0.001);
+});
+
+test("the figures are the law's: Schedule 3 of S.R. 2019/81 as amended, typed out again from legislation.gov.uk", () => {
+  assert.deepEqual(P_LIMIT, { reseed: [120, 80, 65, 50, 30, 0], graze: [80, 50, 35, 20, 0, 0], silage: [[100, 70, 55, 40, 20, 0], [25, 25, 25, 25, 0, 0], [15, 15, 15, 15, 0, 0], [10, 10, 10, 10, 0, 0]], hay: [80, 55, 43, 30, 0, 0] });
+  assert.deepEqual(P_LIMIT_LOW, { reseed: [80, 65, 50, 30, 0, 0], graze: [50, 35, 20, 0, 0, 0], silage: [[70, 55, 40, 0, 0, 0]], hay: [55, 43, 30, 0, 0, 0] });
+  assert.deepEqual([P_LIMIT_CUT.silage[0], P_LIMIT_CUT.hay], [[100, 70, 55, 40, 0, 0], [80, 55, 43, 30, 0, 0]]);
+  const fed = [npk("27-0-0", 3)]; assert.equal(pLimit({ use: "silage", cuts: 1, ferts: fed }, "3", true), 0, "nothing at index 3 on an extensive farm"); assert.equal(pLimit({ use: "silage", cuts: 1, ferts: fed }, "3", false), 20);
+  assert.deepEqual(Object.fromEntries(Object.entries(MANURES).filter(([k]) => k !== "freeRange").map(([k, m]) => [k, [m.n, ...m.p]])), { cattle: [2.6, 0.6, 1.2], pig: [3.6, 0.75, 1.5], cattleFym: [6, 1.9, 3.2], sheepFym: [7, 1.9, 3.2], broiler: [33, 9.6, 16], layer: [16, 7.8, 13] });
+});
+test("lime: CAFRE's targets, lower on peat", () => {
+  assert.deepEqual(PH_TARGET, { mineral: 6.2, peat: 5.5 }); const n = (ph, peat) => needOf(F({ soil: { ph, peat } }), "ph"); assert.deepEqual([n(6.1), n(6.2), n(5.4, true), n(5.5, true), n(7.5)], ["low", "right", "low", "right", "right"]);
+});
+test("how far slurry stays back: the date, the slope and the kind of water", () => {
+  const at = (kind, date, steep) => backFrom({ kind, steep }, spreadOn("slurry", date));
+  assert.deepEqual([at("drain", "2027-04-01"), at("drain", "2027-02-10"), at("drain", "2027-04-01", true), at("lake", "2027-04-01"), at("lake", "2027-10-01"), at("lake", "2027-04-01", true), at("well", "2027-04-01"), at("supply", "2027-04-01"), at("sink", "2027-04-01")], [10, 15, 15, 20, 30, 30, 50, 250, 15]);
 });

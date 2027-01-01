@@ -8,7 +8,7 @@ import { html, raw, esc } from "../core/html.js";
 import { el } from "../ui/dom.js";
 import { icon } from "../ui/icons.js";
 import { openSheet, confirmSheet } from "../ui/sheet.js";
-import { textField, selectField, checkRow, wireForm, guardButton } from "../ui/form.js";
+import { textField, selectField, segmented, checkRow, wireForm, guardButton } from "../ui/form.js";
 import { stockUnits, matchStock, setUnitField, fieldHeadline, headWord } from "../services/field-stock.js";
 import { listRecords, addRecord, updateRecord, softDelete, restore } from "../services/records.js";
 import { canRead, canWrite } from "../core/policy.js";
@@ -16,9 +16,9 @@ import { toast } from "../ui/toast.js";
 import { num } from "../ui/format.js";
 import { largeTitle, groupLabel, emptyState } from "./common.js";
 import { areaAcres, fieldSides, mFmt, geocodePostcode, NI_CENTRE } from "./map-geo.js";
-import { needOf, isGrass, stripPx } from "../services/field-plan.js";
+import { needOf, isGrass, stripPx, backFrom } from "../services/field-plan.js";
 import { spreadOn, loadPayment } from "../services/payment.js";
-import { WATERS } from "../content/field-plan.js";
+import { WATERS, FERT_BACK } from "../content/field-plan.js";
 import { todayStr } from "../core/dates.js";
 
 let leafletReady = null;
@@ -35,7 +35,7 @@ const USES = ["Grazing", "Silage", "Hay", "Tillage", "Rough grazing", "Other"];
 const LINE = { Grazing: "#3BE37F", Silage: "#FFC21A", Hay: "#FFC21A", Tillage: "#FF8A3D", "Rough grazing": "#B7E36B" };
 // Soil view: what the soil report says, in words on the field as well as colour.
 const NEED = { low: ["#FFB020", "Short"], right: ["#3BE37F", "About right"], plenty: ["#5AB0FF", "Plenty"], none: ["#E8E8E8", "No result"] };
-const PH_WORD = { low: "Needs lime", right: "About right", plenty: "High", none: "No result" };
+const PH_WORD = { low: "Needs lime", right: "About right", none: "No result" };
 const lineOf = (f) => LINE[f.type] || "#4FC3F7";
 const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services";
 // Sentinel-2 grass growth via Copernicus Data Space (same configuration instance as v9).
@@ -127,21 +127,21 @@ export default async function mapTab(farm) {
     $("[data-key]").replaceChildren(...has.map((k) => el(html`<span><i style="background:${NEED[k][0]}"></i>${need === "ph" ? PH_WORD[k] : NEED[k][1]}</span>`)), ...(waters.length ? [el(html`<span><i class="strip"></i>Stay out</span>`)] : []));
     const day = spreadOn("slurry", todayStr()); const on = day.open ? day : spreadOn("slurry", day.until);
     for (const w of waters) {
-      const k = WATERS[w.kind]; const pts = (w.line || []).map((x) => [x.lat, x.lng]); if (!k || !pts.length) continue; const m = k.metres || on[k.buffer];
+      const k = WATERS[w.kind]; const pts = (w.line || []).map((x) => [x.lat, x.lng]); if (!k || !pts.length) continue; const m = backFrom(w, on);
       const open = () => { if (!draw.on) waterSheet(w, null, m); };
       if (k.point || pts.length < 2) { L.circle(pts[0], { radius: m, color: "#FF4D3D", weight: 2, fillColor: "#FF4D3D", fillOpacity: 0.3 }).addTo(waterLayer).on("click", open); L.circleMarker(pts[0], { radius: 6, color: "#fff", weight: 2, fillColor: "#1473E6", fillOpacity: 1 }).addTo(waterLayer).on("click", open); continue; }
       L.polyline(pts, { color: "#FF4D3D", weight: Math.max(6, stripPx(m, pts[0][0], map.getZoom())), opacity: 0.38, lineCap: "round", lineJoin: "round" }).addTo(waterLayer).on("click", open);
       L.polyline(pts, { color: "#1473E6", weight: 4, interactive: false }).addTo(waterLayer);
     }
-    const far = [...new Set(waters.map((w) => WATERS[w.kind]?.name && `${WATERS[w.kind].metres || on[WATERS[w.kind].buffer]} m from a ${w.kind === "drain" ? "drain" : w.kind === "river" ? "river" : w.kind === "lake" ? "lough" : "well"}`).filter(Boolean))];
+    const far = [...new Set(waters.map((w) => WATERS[w.kind]?.name && `${backFrom(w, on)} m from a ${{ drain: "drain", river: "river", lake: "lough", well: "well", supply: "public supply", sink: "swallow hole" }[w.kind]}${w.steep ? " on steep ground" : ""}`).filter(Boolean))];
     status(draw.on ? "" : far.length ? `Slurry stays ${far.join(", ")}${day.open ? "" : ", from 1 February"}.` : "");
   };
   function waterSheet(w, line, m) { // a new one (line), or one that's been tapped
     const can = canWrite(space.role, "waters"); const k = w ? WATERS[w.kind] : WATERS[draw.water];
-    const b = el(html`<form novalidate><p class="sheet-lead">${w ? `Slurry and manure stay ${m} m back` : k.name}</p><div class="form-group">${textField({ name: "name", label: "Name", value: w?.name || "", placeholder: "e.g. bottom sheugh", optional: true })}</div>${w ? html`<p class="hint">Fertiliser stays 2 m from any water. In February and early October slurry stays further back: 15 m, or 30 m from a lough.</p>` : ""}${w && can ? html`<button type="button" class="text-btn danger" data-del style="margin-top:12px">Take it off the map</button>` : ""}</form>`);
+    const b = el(html`<form novalidate><p class="sheet-lead">${w ? `Slurry and manure stay ${m} m back` : k.name}</p><div class="form-group">${textField({ name: "name", label: "Name", value: w?.name || "", placeholder: "e.g. bottom sheugh", optional: true })}</div>${k.buffer ? html`<h2 class="group-label" style="margin-top:16px">Slope of the ground beside it</h2>${segmented("steep", [{ value: "", label: "Under 15%" }, { value: "1", label: "Over 15%" }], w?.steep ? "1" : "")}<p class="hint">15% is about 1 m of fall in every 7 m. ${k.buffer === "lake" ? "Slurry stays 20 m back. That goes up to 30 m on steep ground, in February, and from 30 September to 15 October." : "Slurry stays 10 m back. That goes up to 15 m on steep ground, in February, and from 30 September to 15 October. With a dribble bar or trailing shoe, on ground under 10%, it can be 3 m (5 m on those dates)."} Fertiliser stays ${FERT_BACK[k.buffer][0]} m back, or ${FERT_BACK[k.buffer][1]} m on steep ground.</p>` : ""}${w && can ? html`<button type="button" class="text-btn danger" data-del style="margin-top:12px">Take it off the map</button>` : ""}</form>`);
     const fm = wireForm(b); const btn = el(html`<button type="button" class="btn">Save</button>`); const sh = openSheet({ title: w ? w.name || k.name : "Save it on the map", body: b, footer: can ? btn : null, cancelText: can ? "Cancel" : "Done" });
     if (!can) b.querySelectorAll("input").forEach((x) => (x.disabled = true));
-    const kind = draw.water; btn.onclick = () => { const name = fm.values().name; if (w) updateRecord(space.id, "waters", w, { name }); else addRecord(space.id, "waters", { kind, name, line }); sh.close(true, { force: true }); toast("Saved on the map"); refresh(); };
+    const kind = draw.water; btn.onclick = () => { const v = fm.values(); const set = { name: v.name, ...(k.buffer ? { steep: v.steep === "1" } : {}) }; if (w) updateRecord(space.id, "waters", w, set); else addRecord(space.id, "waters", { kind, line, ...set }); sh.close(true, { force: true }); toast("Saved on the map"); refresh(); };
     const del = b.querySelector("[data-del]"); if (del) del.onclick = () => { softDelete(space.id, "waters", w.id); sh.close(true, { force: true }); toast("Taken off the map", { action: "Undo", duration: 6000, onAction: () => { restore(space.id, "waters", w.id); refresh(); } }); refresh(); };
   }
   function pickWater() {

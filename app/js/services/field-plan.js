@@ -3,7 +3,7 @@
 //   field.soil = { date, pMg, p: "2-", k: "1", ph }
 //   field.plan = { "2027": { use, cuts, manure, amount, ferts: [{ product, bags, n, p, k }] } }
 // Amounts are kept the way a farmer says them: gallons, tonnes or bags an acre, for the whole year.
-import { P_INDEX, P_BANDS, P_LIMIT, P_LIMIT_LOW, MANURES, SOIL_YEARS, PH_TARGET, LOW_BAG_N, LOW_MANURE_N, CUT_BAG_N, USES } from "../content/field-plan.js";
+import { P_INDEX, P_BANDS, P_LIMIT, P_LIMIT_LOW, P_LIMIT_CUT, STEEP, WATERS, MANURES, SOIL_YEARS, PH_TARGET, LOW_BAG_N, LOW_MANURE_N, CUT_BAG_N, USES } from "../content/field-plan.js";
 import { addMonths } from "../core/dates.js";
 
 const HA = 0.404686, GAL = 0.00454609;
@@ -19,7 +19,7 @@ export function soilState(f, today) {
 /** low | right | plenty | none, for the three things a farmer acts on. */
 export function needOf(f, what) {
   const s = f.soil; if (!s) return "none";
-  if (what === "ph") return !(+s.ph > 0) ? "none" : +s.ph < PH_TARGET ? "low" : +s.ph > 7 ? "plenty" : "right";
+  if (what === "ph") return !(+s.ph > 0) ? "none" : +s.ph < PH_TARGET[s.peat ? "peat" : "mineral"] ? "low" : "right";
   const v = s[what]; if (!v) return "none";
   return v === "0" || v === "1" ? "low" : v === "3" || v === "4" ? "plenty" : "right";
 }
@@ -38,7 +38,7 @@ export function extensive(fields, year, manureN = null) {
 /** Most phosphate for the year, kg P2O5 a hectare. */
 export function pLimit(p, index, low) {
   const i = P_INDEX.indexOf(index); if (i < 0 || !p?.use) return null;
-  const cut = p.use === "silage" || p.use === "hay"; const t = low && !(cut && bagKgHa(p.ferts, "n") > CUT_BAG_N) ? P_LIMIT_LOW : P_LIMIT;
+  const cut = p.use === "silage" || p.use === "hay"; const t = !low ? P_LIMIT : cut && bagKgHa(p.ferts, "n") > CUT_BAG_N ? P_LIMIT_CUT : P_LIMIT_LOW;
   if (p.use !== "silage") return t[p.use][i];
   return t.silage.slice(0, Math.min(4, Math.max(1, +p.cuts || 1))).reduce((s, row) => s + row[i], 0);
 }
@@ -107,5 +107,7 @@ export function planGaps(fields, spreads, { year, today }) {
     else if (r.unplanned) out.push({ text: `${f.name}: bagged phosphate with no plan`, note: "It has to be planned before it's spread", state: "gap", href }); }
   return out;
 }
+/** How far manure stays from a marked water (metres). on = spreadOn("slurry", date). */
+export const backFrom = (w, on) => { const k = WATERS[w.kind]; return k.metres || (w.steep ? Math.max(STEEP[k.buffer], on[k.buffer]) : on[k.buffer]); };
 /** Leaflet wants pixels: how wide a strip `metres` each side of a line is at this zoom. */
 export const stripPx = (metres, lat, zoom) => (2 * metres * 2 ** zoom) / (156543.03392 * Math.cos((lat * Math.PI) / 180));
