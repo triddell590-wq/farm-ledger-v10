@@ -5,6 +5,7 @@ import { reduceMotion } from "./dom.js";
 import { icon } from "./icons.js";
 import { clearToasts } from "./toast.js";
 import { wireTagChecks } from "./tag-check.js";
+import { watchFields } from "./field-state.js";
 
 const stack = [];
 let layer = null;
@@ -18,6 +19,11 @@ function ensureLayer() {
 }
 function appEl() { return document.getElementById("app"); }
 const isDialog = () => matchMedia("(min-width:640px)").matches;
+
+// The + menu's picture for a thing heads the pop-up it opens, so you can see you pressed the right one.
+let nextIcon = null;
+export function headIcon(name) { nextIcon = { name, at: Date.now() }; }
+function takeIcon() { const n = nextIcon; nextIcon = null; return n && Date.now() - n.at < 2500 ? n.name : null; }
 
 /**
  * openSheet({ title, size: 'large'|'small', body: Node, footer: Node, isDirty, discardTitle, label })
@@ -36,9 +42,9 @@ export function openSheet(o = {}) {
   let head = null;
   if (size === "large" || o.title) {
     head = document.createElement("div"); head.className = "sheet-head";
-    head.innerHTML = `<div><button type="button" class="text-btn" data-sheet-cancel>${o.cancelText || "Cancel"}</button></div><h2></h2><div></div>`;
+    const ic = o.icon || (size === "large" ? takeIcon() : null);
+    head.innerHTML = `${ic ? `<span class="head-icon" aria-hidden="true">${icon(ic)}</span>` : ""}<h2></h2>${size === "small" ? `<button type="button" class="icon-btn" aria-label="Close" data-sheet-cancel>${icon("close")}</button>` : `<button type="button" class="text-btn" data-sheet-cancel>${o.cancelText || "Cancel"}</button>`}`;
     head.querySelector("h2").textContent = o.title || "";
-    if (size === "small") head.firstElementChild.innerHTML = "", head.lastElementChild.innerHTML = `<button type="button" class="icon-btn" aria-label="Close" data-sheet-cancel style="margin-left:auto">${icon("close")}</button>`;
     sh.appendChild(head);
   }
   const body = document.createElement("div"); body.className = "sheet-body";
@@ -47,6 +53,7 @@ export function openSheet(o = {}) {
   sh.appendChild(body);
   if (o.footer) { const f = document.createElement("div"); f.className = "sheet-foot"; f.appendChild(o.footer); sh.appendChild(f); }
   layer.append(scrim, sh);
+  const unwatch = watchFields(sh, body); // blank, answered, and what's needed next (css/popups.css)
 
   // Dirty detection (review A #23): a sheet the person never touched closes without asking,
   // whatever its own isDirty() says. The form's state is fingerprinted just before the first
@@ -107,7 +114,7 @@ export function openSheet(o = {}) {
     scrim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: dur(200), fill: "forwards" });
     if (below && below.el.isConnected) { below.el.style.transform = dialog ? "translate(-50%,-50%)" : "translateY(0)"; below.scrim.style.opacity = 1; }
     else if (!stack.length) { const ap = appEl(); if (ap) ap.classList.remove("pushed-back"); }
-    a.onfinish = () => { sh.remove(); scrim.remove(); };
+    a.onfinish = () => { sh.remove(); scrim.remove(); }; unwatch();
     document.removeEventListener("keydown", onKey, true);
     if (prevFocus && prevFocus.focus && document.contains(prevFocus)) prevFocus.focus({ preventScroll: true });
     o.onClose && o.onClose(result);

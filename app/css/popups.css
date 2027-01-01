@@ -1,0 +1,59 @@
+/* ---------- pop-ups: one layout everywhere (Tom, 1 Jan 2027) ----------
+   The rule: what it asks is small, what you answered is big and bold, both start at the same left edge.
+   A blank looks blank. Only one thing is picked out at a time: the next one needed (ui/field-state.js).
+   Colour means something: green = chosen or next, amber = check this, red = stop. Nothing else is coloured. */
+.sheet-head{display:flex;gap:12px;min-height:56px;padding:4px 8px 4px 20px}
+.sheet-head h2{flex:1;min-width:0;text-align:left;font-size:21px;line-height:26px;font-weight:800;letter-spacing:-.01em;overflow-wrap:anywhere}
+.sheet-head .head-icon{flex:none;width:40px;height:40px;margin-left:-4px;border-radius:12px;display:grid;place-items:center;background:var(--grass);color:var(--on-grass)}
+.sheet-head .head-icon svg{width:22px;height:22px}
+.sheet-head .text-btn{padding:0 12px;min-height:48px}
+.sheet .sheet-body .group-label,.sheet .sheet-body .form-label{font-size:17px;line-height:22px;font-weight:700;color:var(--ink);margin:16px 4px 8px}
+.sheet .sheet-body .group-label:first-child{margin-top:4px}
+.sheet .sheet-body .group-label .text-btn{font-size:16px}
+.sheet .sheet-body .hint{margin:8px 4px 0;font-size:15px;color:var(--ink-2)}
+.sheet-lead{margin:0 0 4px;font-size:19px;line-height:25px;font-weight:700}
+
+/* a question and its answer */
+.sheet .sheet-body .fs{display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:0;min-height:60px;padding:7px 16px 5px;text-align:left}
+.sheet .sheet-body .fs > label,.sheet .sheet-body .fs > .label{flex:none;max-width:none;padding:0;font-size:14px;line-height:18px;font-weight:500;color:var(--ink-2)}
+.sheet .sheet-body .fs .opt,.sheet .sheet-body .fs > label small{font-size:14px;color:var(--ink-3);font-weight:400}
+.sheet .sheet-body .fs input,.sheet .sheet-body .fs select{flex:none;width:100%;max-width:none;min-height:30px;height:30px;padding:0;text-align:left;text-align-last:left;font-size:18px;font-weight:700;color:var(--ink);letter-spacing:0;text-overflow:ellipsis;background:none;border:0;box-shadow:none}
+.sheet .sheet-body .fs input::placeholder{font-size:17px;font-weight:400;color:var(--ink-3);opacity:1}
+.sheet .sheet-body .fs > .dp-wrap{flex:none;width:100%;gap:0;border:0}
+.sheet .sheet-body .fs > .dp-wrap .dp-text{flex:1 1 0;width:0}
+.sheet .sheet-body .fs .dp-btn{height:30px;width:40px;margin-right:-10px}
+.sheet .sheet-body .fs .dp-btn::after{content:"";position:absolute;right:-16px;top:-22px;bottom:-6px;width:60px} /* a whole thumb's worth */
+.sheet .sheet-body .fs.is-list::after{content:"";position:absolute;right:20px;bottom:20px;width:8px;height:8px;border:solid var(--ink-3);border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
+.sheet .sheet-body .fs.is-list select{padding-right:22px}
+.sheet .sheet-body .fs.is-todo select{color:var(--ink-3);font-weight:500}
+.sheet .sheet-body .pair .fs{padding-top:7px}
+
+/* choosing which animals: the first and biggest thing on the pop-up */
+.sheet .sheet-body .pick-row.fs{display:grid!important;grid-template-columns:minmax(0,1fr) 24px;grid-template-rows:auto auto;align-items:center;min-height:64px;padding-right:12px}
+.sheet .sheet-body .pick-row.fs > .label{grid-column:1}
+.sheet .sheet-body .pick-row.fs > .pick-val{grid-column:1;text-align:left;font-size:19px;line-height:26px;font-weight:700;color:var(--ink)}
+.sheet .sheet-body .pick-row.fs > svg{grid-column:2;grid-row:1/3;color:var(--ink-3)}
+.sheet .sheet-body .pick-row.fs.is-todo > .pick-val{color:var(--ink-3);font-weight:500}
+
+/* the next thing needed, and the box being typed in */
+.sheet .sheet-body .field.is-next{background:var(--grass-soft);box-shadow:inset 0 0 0 2px var(--grass);border-radius:var(--r-sm)}
+.sheet .sheet-body .field.is-next > label,.sheet .sheet-body .field.is-next > .label{color:var(--grass-deep);font-weight:700}
+.sheet .sheet-body .fs.is-next select,.sheet .sheet-body .pick-row.fs.is-next > .pick-val{color:var(--grass-deep);font-weight:700}
+.sheet .sheet-body .fs.is-next input::placeholder{color:var(--ink-2)}
+.sheet .sheet-body .fs.is-next.is-list::after{border-color:var(--grass)}
+.sheet .sheet-body .pick-row.is-next > svg{color:var(--grass)}
+.sheet .sheet-body .field:focus-within{box-shadow:inset 0 0 0 2px var(--grass);border-radius:var(--r-sm)}
+.sheet .sheet-body .field.is-next::before,.sheet .sheet-body .field.is-next + .field::before,.sheet .sheet-body .field:focus-within::before,.sheet .sheet-body .field:focus-within + .field::before{opacity:0}
+
+/* what's been chosen is solid: no wondering which one is on */
+.sheet .chip[aria-checked=true],.sheet .chip[aria-pressed=true]{background:var(--grass);color:var(--on-grass);box-shadow:none}
+.sheet .segmented .thumb{background:var(--grass);box-shadow:none}
+.sheet .segmented button[aria-checked=true]{color:var(--on-grass);font-weight:700}
+.sheet .segmented{box-shadow:inset 0 0 0 1px var(--hair)}
+.sheet .more-box summary b{font-weight:700}
+
+/* Save: says what's still needed in writing you can read, and a tap takes you there */
+.sheet-foot{border-top:1px solid var(--hair);padding-top:10px}
+.sheet-foot .btn:disabled{opacity:1;background:var(--surface);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink-3);pointer-events:none}
+.sheet-foot:has(.btn:disabled){cursor:pointer}
+@media (prefers-reduced-motion:no-preference){.is-next.nudge{animation:nudge .5s var(--ease-out)}@keyframes nudge{30%{transform:translateX(6px)}60%{transform:translateX(-4px)}}}
