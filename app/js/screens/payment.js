@@ -15,6 +15,7 @@ import { toast } from "../ui/toast.js";
 import { printDoc } from "../ui/print.js";
 import { makeScreen, largeTitle, backLink, emptyState, groupLabel, farmTabs } from "./common.js";
 import { loadPayment, conditionRows, spreadOn, spreadWarnings, nitrogenYear, standardRows, nextDates, npk, baseAmount, haOf } from "../services/payment.js";
+import { planWarnings, planRow } from "../services/field-plan.js";
 import { SOURCE, SPREAD, N_NAMES, STANDARDS } from "../content/farm-payment.js";
 
 const pill = (lvl, text) => html`<span class="pill ${lvl}">${raw(icon(lvl === "ok" ? "check" : lvl === "late" ? "alert" : lvl === "due" ? "clock" : "info"))}${text}</span>`;
@@ -58,6 +59,7 @@ function home(d, back, paint) {
 
     <div class="section">${groupLabel("The seven standards")}<p class="hint" style="margin-top:0">What an inspector checks. The app looks through your records and shows what's missing.</p><div class="list">${std.map((s) => html`<a class="row" href="#/farm/payment/standard-${s.id}"><span class="tile neutral pay-n">${s.id}</span><span class="main"><span class="primary">${s.name}</span></span>${s.gaps ? pill("late", `${s.gaps} to fix`) : s.fix.length ? pill("due", `${s.fix.length} due`) : s.look ? pill("neutral", `${s.look} to check`) : pill("ok", "In order")}<span class="chev">${chev}</span></a>`)}</div></div>
 
+    ${planLink(d)}
     <div class="section">${groupLabel("Nutrient record")}<a class="list row pay-rec" href="#/farm/payment/record"><span class="main"><span class="primary">${yr} record</span><span class="secondary">${saved.recordDone?.[yr] ? `Finished ${shortDate(saved.recordDone[yr])}` : recLeft >= 0 ? `Has to be ready by 30 June · mostly filled in for you` : "Should have been ready by 30 June"}</span></span>${saved.recordDone?.[yr] ? pill("ok", "Done") : n.perHa != null && d.landSure ? html`<span class="value">${num(n.perHa)}<small> kg N/ha</small></span>` : ""}<span class="chev">${chev}</span></a></div>
 
     <div class="section">${groupLabel("Dates coming up")}<div class="list">${nextDates(today, 5).map((x) => html`<div class="row pay-date"><span class="d ${x.kind}"><b>${+x.date.slice(8)}</b>${dm(x.date).split(" ")[1]}</span><span class="main"><span class="primary">${x.text}</span></span></div>`)}</div>
@@ -68,9 +70,14 @@ function home(d, back, paint) {
   const ap = node.querySelector("[data-check=applied]"); if (ap) ap.onclick = async () => { await save(d, { applied: { ...saved.applied, [y]: saved.applied?.[y] ? null : today } }); paint(); };
   return node;
 }
+function planLink(d) {
+  const rows = d.fields.map((f) => planRow(f, { year: d.year, today: d.today, low: d.low, spreads: d.spreads, fields: d.fields })).filter((r) => r.grass);
+  const bad = rows.filter((r) => ["soil", "over", "changed"].includes(r.state)).length; const set = rows.filter((r) => r.use).length; const soil = rows.filter((r) => r.soil === "ok").length;
+  return html`<div class="section">${groupLabel("Soil and spreading plan")}<a class="list row pay-rec" href="#/farm/payment/fields"><span class="main"><span class="primary">Field plan ${d.year}</span><span class="secondary">${rows.length ? `${soil} of ${plural(rows.length, "field")} with a soil result · ${set} planned` : "What each field needs, and what goes on it"}</span></span>${bad ? pill("late", `${bad} to fix`) : rows.length && set === rows.length ? pill("ok", "Planned") : ""}<span class="chev">${chev}</span></a></div>`;
+}
 const save = async (d, ch) => { await setMeta(d.space.id, "payment", ch); d.saved = { ...d.saved, ...ch }; };
-const spreadRow = (d, r) => html`<button type="button" class="row no-lead" data-sp="${r.id}"><span class="main"><span class="primary">${KIND[r.kind] || "Spread"}${r.product ? ` · ${r.product}` : ""}</span><span class="secondary">${whereText(d, r)}${amountText(r) ? ` · ${amountText(r)}` : ""}</span></span><span class="value">${dm(r.date)}</span></button>`;
-const wireSpreads = (node, d, paint) => node.querySelectorAll("[data-sp]").forEach((b) => (b.onclick = () => spreadSheet(d, d.spreads.find((r) => r.id === b.dataset.sp), paint)));
+export const spreadRow = (d, r) => html`<button type="button" class="row no-lead" data-sp="${r.id}"><span class="main"><span class="primary">${KIND[r.kind] || "Spread"}${r.product ? ` · ${r.product}` : ""}</span><span class="secondary">${whereText(d, r)}${amountText(r) ? ` · ${amountText(r)}` : ""}</span></span><span class="value">${dm(r.date)}</span></button>`;
+export const wireSpreads = (node, d, paint) => node.querySelectorAll("[data-sp]").forEach((b) => (b.onclick = () => spreadSheet(d, d.spreads.find((r) => r.id === b.dataset.sp), paint)));
 
 // ---------- scheme training ----------
 function conditionSheet(d, c, paint) {
@@ -94,7 +101,7 @@ function standard(d, id, back, paint) {
   const node = el(html`<div>${back}${largeTitle(s.name, `Standard ${s.id} · ${s.full}`)}
     ${auto ? html`<div class="section">${groupLabel("From your records", s.fix.length || "")}${s.fix.length ? html`<div class="list">${s.fix.map((x) => html`<${raw(x.href ? `a href="${x.href}"` : "div")} class="row no-lead"><span class="main"><span class="primary">${x.text}</span>${x.note ? html`<span class="secondary">${x.note}</span>` : ""}</span>${pill(x.state === "gap" ? "late" : "due", x.state === "gap" ? "Fix" : "Check")}</${raw(x.href ? "a" : "div")}>`)}</div>` : html`<div class="info-card ok">${raw(icon("check"))}<span>Nothing missing in the records the app can check.</span></div>`}</div>` : ""}
     <div class="section">${groupLabel("Only you can see these", `${s.own.length - s.look} of ${s.own.length}`)}<p class="hint" style="margin-top:0">Tick each one when you've looked. The tick lasts a year.</p><div class="form-group">${s.own.map((o) => checkRow(o.id, o.text, o.done, o.on ? (o.done ? `Checked ${shortDate(o.on)}` : `Last checked ${shortDate(o.on)}: look again`) : ""))}</div></div>
-    ${id === "1" ? html`<div class="section"><div class="list"><a class="row no-lead" href="#/farm/payment/record"><span class="main"><span class="primary">Nutrient record</span><span class="secondary">Land, stock, nitrogen and spreading</span></span><span class="chev">${chev}</span></a></div></div>` : ""}
+    ${id === "1" ? html`<div class="section"><div class="list"><a class="row no-lead" href="#/farm/payment/fields"><span class="main"><span class="primary">Field plan</span><span class="secondary">Soil results, and what goes on each field</span></span><span class="chev">${chev}</span></a><a class="row no-lead" href="#/farm/payment/record"><span class="main"><span class="primary">Nutrient record</span><span class="secondary">Land, stock, nitrogen and spreading</span></span><span class="chev">${chev}</span></a></div></div>` : ""}
     ${id === "2" ? html`<div class="section">${groupLabel("Sprays written down")}${d.spreads.some((r) => r.kind === "spray") ? html`<div class="list">${d.spreads.filter((r) => r.kind === "spray").map((r) => spreadRow(d, r))}</div>` : html`<p class="hint" style="margin-top:0">None yet. Keep each one for 3 years.</p>`}</div>` : ""}
     <p class="source">${SOURCE} An inspector can look at more than is listed here.</p></div>`);
   wireSpreads(node, d, paint);
@@ -103,8 +110,8 @@ function standard(d, id, back, paint) {
 }
 
 // ---------- writing down a spread ----------
-function spreadSheet(d, r, paint) {
-  const can = canWrite(d.space.role, "spreads"); const o = r || { kind: "slurry", date: d.today, by: auth.user?.displayName || "" };
+export function spreadSheet(d, r, paint, first = {}) {
+  const can = canWrite(d.space.role, "spreads"); const o = r || { kind: "slurry", date: d.today, by: auth.user?.displayName || "", ...first };
   const b = el(html`<form novalidate>${segmented("kind", [["slurry", "Slurry"], ["fym", "Manure"], ["fertiliser", "Fertiliser"], ["spray", "Spray"]].map(([value, label]) => ({ value, label })), o.kind)}
     <div data-part style="margin-top:12px"></div></form>`);
   const btn = el(html`<button type="button" class="btn">Save</button>`); const f = wireForm(b); const part = b.querySelector("[data-part]"); let kind = null;
@@ -120,7 +127,7 @@ function spreadSheet(d, r, paint) {
   draw(o.kind);
   const miss = () => { const v = f.values(); const spray = v.kind === "spray"; return d.fields.length && !(v.fieldIds || []).length ? "Choose the fields to save" : !d.fields.length && !v.place ? "Add the field to save" : (spray || v.kind === "fertiliser") && !v.product ? `Name the ${spray ? "spray" : "fertiliser"} to save` : !(+v.amount > 0) ? (spray ? "Add the dose to save" : "Add how much to save") : !v.date ? "Add the date to save" : spray && !v.time ? "Add the time to save" : null; };
   const check = () => { const v = f.values(); if (v.kind !== kind) draw(v.kind); guardButton(btn, "Save", miss);
-    b.querySelector("[data-warn]").replaceChildren(...spreadWarnings({ ...f.values(), id: r?.id }, d).map((w) => el(html`<div class="info-card ${w.level === "late" ? "warn" : ""}" style="margin-top:12px" role="status">${raw(icon("alert"))}<span>${w.text}</span></div>`))); };
+    b.querySelector("[data-warn]").replaceChildren(...[...spreadWarnings({ ...v, id: r?.id }, d), ...planWarnings({ ...v, id: r?.id, p: v.kind === "fertiliser" ? npk(v.product)?.[1] : null }, d)].map((w) => el(html`<div class="info-card ${w.level === "late" ? "warn" : ""}" style="margin-top:12px" role="status">${raw(icon("alert"))}<span>${w.text}</span></div>`))); };
   f.onChange(check); check(); const start = JSON.stringify(f.values());
   if (!can) b.querySelectorAll("input,select,button").forEach((x) => (x.disabled = true));
   if (r && can) { const del = el(html`<button type="button" class="text-btn danger" style="margin-top:12px">Remove this record</button>`); b.append(del); del.onclick = async () => { if (await confirmSheet({ title: "Remove this record?", confirm: "Remove", danger: true })) { softDelete(d.space.id, "spreads", r.id); sh.close(true, { force: true }); toast("Removed"); paint(); } }; }

@@ -16,7 +16,7 @@ export const CONDITIONS = [
     link: ["Register on srgni.com", "https://srgni.com/log-in/"], link2: ["Open the training page", "https://www.cafre.ac.uk/business-support/knowledge-transfer-programmes/bovine-genetics-project"] },
   { id: "carbon", name: "Carbon footprint", full: "Carbon Footprinting Project", by: "2029-05-15", first: 10, then: 15, open: false,
     steps: [["reg", "Registered"], ["train", "CAFRE training finished"]],
-    why: "DAERA hasn't opened this for farmers yet, so there's nothing to do. The date here is the one planned and could move." },
+    why: "DAERA hasn't opened this for farmers yet, so there's nothing to do. It hasn't settled the date either." },
 ];
 
 // Once-only or yearly paperwork for the schemes that hang on the payment.
