@@ -49,7 +49,7 @@ async function signScreen(ctx) {
       ${raw(qrSvg(url, { cls: "qr" }))}<p>Scan with your phone camera and fill in the form. Takes a minute.</p><p style="font-weight:700">${ASF}</p><p style="font-size:14px">Visitor records are kept for the farm's assurance scheme and covered by the farm's privacy notice.</p></div>
     <button type="button" class="btn" style="margin-top:16px" data-print>${raw(icon("print"))}Print or PDF</button>
     <p class="hint">The code opens the visitor form for this pig unit. Until sign-in-free forms are switched on, it works on phones signed in to this ledger — keep a phone or tablet at the gate.</p></div>`);
-  body.querySelector("[data-print]").onclick = () => printView(body.querySelector("[data-sign]").cloneNode(true));
+  body.querySelector("[data-print]").onclick = () => printView(body.querySelector("[data-sign]").cloneNode(true), "", "Gate sign");
   return { el: body, title: "Gate sign", depth: 2, tab: "paperwork" };
 }
 

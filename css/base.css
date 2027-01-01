@@ -44,9 +44,10 @@ h1,h2,h3,p{margin:0}
 .page{max-width:640px;margin:0 auto}
 .page.wide{max-width:1080px}
 .section{margin-top:28px}
-.group-label{font-size:14px;line-height:19px;font-weight:500;color:var(--ink-2);margin:0 4px 8px;display:flex;justify-content:space-between;gap:8px}
+.group-label{font-size:17px;line-height:22px;font-weight:700;color:var(--ink);margin:0 4px 8px;display:flex;justify-content:space-between;gap:8px}
 .card + .card{margin-top:16px}
 .stack > * + *{margin-top:16px}
 .row-gap{display:flex;gap:8px;flex-wrap:wrap}
 .center{text-align:center}
 .spacer{flex:1}
+.group-label > span + span{font-weight:600;color:var(--ink-2)}

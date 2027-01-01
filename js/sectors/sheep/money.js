@@ -21,11 +21,13 @@ import { addDays } from "../../core/dates.js";
 
 /**
  * How far through selling the year is (review B #13): lambs sold vs the lambs this crop should
- * give (weaned, else turned out, born or scanned). partial = under 75% sold this year.
+ * give (weaned, else turned out, born or scanned). partial = under 75% sold this year, or none sold
+ * and the crop not scanned yet: from 1 January there's nothing fair to set against a whole year.
  */
 export function yearProgress(sold, expected, isThisYear) {
-  const partial = !!(isThisYear && expected && sold < expected * 0.75);
-  return { partial, label: partial ? `so far this year (${num(sold)} of ~${num(expected)} lambs sold)` : "" };
+  const early = !!(isThisYear && !expected && !sold);
+  const partial = early || !!(isThisYear && expected && sold < expected * 0.75);
+  return { partial, label: early ? "so far this year (no lambs sold yet)" : partial ? `so far this year (${num(sold)} of ~${num(expected)} lambs sold)` : "" };
 }
 
 const OUTLET = { abattoir: "Processor", market: "Mart", farm: "Another farm", export: "Export" };

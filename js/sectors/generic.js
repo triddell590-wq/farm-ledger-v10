@@ -4,7 +4,7 @@
 import { html, raw } from "../core/html.js";
 import { el } from "../ui/dom.js";
 import { icon } from "../ui/icons.js";
-import { openSheet } from "../ui/sheet.js";
+import { openSheet, headIcon } from "../ui/sheet.js";
 import { textField, wireForm, guardButton } from "../ui/form.js";
 import { toast } from "../ui/toast.js";
 import { taskList } from "../ui/tasks.js";
@@ -141,7 +141,7 @@ export function quickAddSheet(ledger, items, { focus = null } = {}) {
     const pick = focus.map((id) => items.find((i) => i.id === id)).filter(Boolean);
     if (pick.length) shown = pick;
   }
-  if (focus && shown.length === 1 && shown !== items) { shown[0].run(); return Promise.resolve(); }
+  if (focus && shown.length === 1 && shown !== items) { headIcon(shown[0].icon); shown[0].run(); return Promise.resolve(); }
   const rest = items.filter((i) => !shown.includes(i));
   const tiles = (list) => list.map((i) => html`<button type="button" class="share-tile" data-q="${i.id}">${raw(icon(i.icon))}${i.label}</button>`);
   const headed = (list) => quickGroups(list).map(([name, part]) => html`<h3 class="qa-head">${name}</h3><div class="share-grid">${tiles(part)}</div>`);
@@ -151,7 +151,7 @@ export function quickAddSheet(ledger, items, { focus = null } = {}) {
   const sh = openSheet({ size: "small", body, label: "Quick add", auto: true });
   body.addEventListener("click", (e) => {
     if (e.target.closest("[data-more]")) { e.target.closest("[data-more]").replaceWith(el(html`<div>${headed(rest)}</div>`)); return; }
-    const b = e.target.closest("[data-q]"); if (!b) return; const it = items.find((i) => i.id === b.dataset.q); sh.close(undefined, { force: true }); setTimeout(() => it.run(), 120);
+    const b = e.target.closest("[data-q]"); if (!b) return; const it = items.find((i) => i.id === b.dataset.q); sh.close(undefined, { force: true }); setTimeout(() => { headIcon(it.icon); it.run(); }, 120);
   });
   return sh.done;
 }

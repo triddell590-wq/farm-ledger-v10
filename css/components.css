@@ -103,7 +103,7 @@
 .row.no-lead + .row::before,.row.no-lead + .row.no-lead::before{left:16px}
 .row .main{flex:1;min-width:0}
 .row .primary,.row .secondary{display:block}
-.row .primary{font-size:var(--body-size);line-height:24px;overflow-wrap:anywhere}
+.row .primary{font-size:var(--body-size);line-height:24px;font-weight:600;overflow-wrap:anywhere}
 .row .secondary{font-size:15px;line-height:20px;color:var(--ink-2);margin-top:1px}
 .row .value{font-size:19px;line-height:24px;font-weight:700;text-align:right;white-space:nowrap}
 .row .chev{color:var(--ink-3);flex:none}
