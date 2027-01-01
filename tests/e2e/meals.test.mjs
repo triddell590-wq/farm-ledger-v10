@@ -87,7 +87,7 @@ for (const [type, [seed, list]] of Object.entries(TOT)) test(`${type}: total mea
     if (type === "dairy") { key = "milking"; gid = "dairy:milking"; }
     if (type === "sheep") { key = (await listRecords(lid, "mobs"))[0].id; gid = `sheep:${key}`; }
     await addRecord(lid, "feedGroups", { name: "F", groupId: gid, animalIds: [], rations: [{ from: addDays(todayStr(), -99), mealGroup: 100, silageGroup: 1000, meal: 0, silage: 0, blocks: 0, every: 1 }] });
-    return { key, back: addDays(todayStr(), -9) };
+    return { key, back: addDays(todayStr(), -9), today: todayStr() };
   }, [lid, type]);
   const open = async () => { await H.go(p, `/l/${lid}/${list}/${o.key}`); await H.settle(p, 600); return (await p.locator(".screen:last-child [data-totals]").textContent()).replace(/\s+/g, " "); };
   const prices = async (meal, sil) => { await H.go(p, `/l/${lid}/${type === "sheep" ? "feeding" : "feed"}`); await H.settle(p, 600); await p.locator(".screen:last-child #prices").click(); await H.settle(p, 500); const s = p.locator(".sheet"); await s.locator(`input[name=${type === "beef" ? "p" : "meal"}]`).fill(String(meal)); await s.locator(`input[name=${type === "beef" ? "sv" : "silage"}]`).fill(String(sil)); await save(p); };
@@ -97,7 +97,7 @@ for (const [type, [seed, list]] of Object.entries(TOT)) test(`${type}: total mea
   await prices(400, 40); t = await open(); assert.match(t, /Meal cost.*£3,010\.00/); // 99 days at £300, today at £400
   await p.locator(".screen:last-child [data-total]").click(); await H.settle(p, 500);
   const d = p.locator(".sheet input[name=d]"); await d.evaluate((n, v) => { n.value = v; n.dispatchEvent(new Event("input", { bubbles: true })); n.dispatchEvent(new Event("change", { bubbles: true })); }, o.back); await save(p);
-  t = (await p.locator(".screen:last-child [data-totals]").textContent()).replace(/\s+/g, " "); assert.match(t, /Meal ?1 t ?Silage ?10 t/);
+  t = (await p.locator(".screen:last-child [data-totals]").textContent()).replace(/\s+/g, " "); assert.match(t, o.back.slice(0, 7) === o.today.slice(0, 7) ? /Meal ?1 t ?Silage ?10 t/ : /This month ?Since .*Meal ?[\d.]+ k?g? ?t? ?1 t ?Silage ?[\d.]+ t ?10 t/); // a start in an earlier month adds a This month column
   await p.locator(".screen:last-child [data-feed]").click(); await H.settle(p, 500); await p.locator(".sheet [data-del]").click(); await H.settle(p, 700);
   t = await open(); assert.match(t, /900 kg/); assert.match(await text(p), /Not set yet/); assert.match(await text(p), /Set feed/);
   assert.deepEqual(errors, []); await p.context().close();

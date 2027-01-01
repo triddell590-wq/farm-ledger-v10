@@ -1,4 +1,4 @@
-// build fl10-08d0f9745ef9
+// build fl10-5cb2fd60769d
 // Farm Ledger 10 service worker: keeps a full copy of the app on the phone so it opens with no
 // signal. The page and every other app file come from the saved copy first (refreshed behind);
 // satellite map tiles are cached as you look at them. Firebase traffic is left to Firebase's

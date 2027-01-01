@@ -183,7 +183,7 @@ test("sheep: one stage control on Flock, Sheep settings on More, money per ewe s
   await H.go(p, `/l/${lid}/more`); await H.settle(p, 500);
   assert.match(await p.locator("body").textContent(), /Sheep settings/);
   await H.go(p, `/l/${lid}/money`); await H.settle(p, 700);
-  assert.match(await p.locator("body").textContent(), /so far this year \(\d+ of ~\d+ lambs sold\)/);
+  assert.match(await p.locator("body").textContent(), /so far this year \((\d+ of ~\d+ lambs sold|no lambs sold yet)\)/);
   assert.ok(await p.locator("[data-bench-later]").count());
   await H.shot(p, "2a-sheep-money");
   assert.deepEqual(p.errors, []);

@@ -21,6 +21,7 @@ export function stateOf(f) {
 }
 /** The question the Save button is asking for, else the first blank one. */
 export function nextOf(fields, ask) {
+  const need = fields.find((f) => f.need && f.state === "blank"); if (need) return need;
   const blank = fields.filter((f) => f.state === "blank"); const want = new Set(words(ask).filter((w) => !DULL.has(w)).map(stem));
   return blank.find((f) => words(f.label).some((w) => want.has(stem(w)))) || blank[0] || null;
 }
@@ -37,6 +38,7 @@ export function watchFields(sheet, body) {
       const state = stateOf(f); f.classList.toggle("is-todo", state !== "done"); if (!f.matches(".search-field")) list.push({ el: f, state, label: labelOf(f) });
       const box = plain && f.querySelector("input:not([type=hidden]):not(.dp-real)"); if (box && !box.placeholder && /^(text|number|tel|email|)$/.test(box.type)) box.placeholder = "Type here"; // never an empty gap under a question
     }
+    for (const f of body.querySelectorAll("[data-need]")) { const on = f.querySelector("[aria-checked=true]"); list.unshift({ el: f, state: on ? "done" : "blank", label: f.dataset.need, need: true }); }
     const b = save(); const next = b && b.disabled ? nextOf(list.filter((x) => shown(x.el)), b.textContent) : null;
     for (const x of list) x.el.classList.toggle("is-next", !!next && x.el === next.el);
   };
@@ -48,7 +50,7 @@ export function watchFields(sheet, body) {
     seen.observe(foot, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["disabled"] });
     foot.addEventListener("click", (e) => { // the button that can't save yet: go to what it's asking for
       const b = save(); if (!b || !b.disabled || e.target.closest("button:not(:disabled),a,input,select")) return;
-      paint(); const n = body.querySelector(".field.is-next"); if (!n) return;
+      paint(); const n = body.querySelector(".is-next"); if (!n) return;
       n.scrollIntoView({ block: "nearest" }); n.classList.remove("nudge"); void n.offsetWidth; n.classList.add("nudge");
       const c = n.querySelector(".dp-text,input:not([type=hidden]),textarea"); if (c) c.focus({ preventScroll: true });
     });

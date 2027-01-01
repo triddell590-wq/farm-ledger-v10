@@ -4,6 +4,8 @@
 .print-view table{width:100%;border-collapse:collapse}
 .print-view th,.print-view td{border:1px solid #999;padding:4px 6px;text-align:left;vertical-align:top}
 .print-view th{background:#eee;font-weight:700}
+.print-view h3{margin:14px 0 5px;font-size:14px;line-height:18px;break-after:avoid}
+.print-view tr{break-inside:avoid}
 .print-view .ph{display:flex;justify-content:space-between;gap:16px;margin-bottom:8px}
 .print-view .pf{margin-top:8px;font-size:11px;color:#444}
 /* laid out off screen: the browser prints it from here, or the phone makes a PDF of it (ui/pdf.js) */

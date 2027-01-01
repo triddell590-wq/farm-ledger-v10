@@ -7,14 +7,14 @@
 .sheet-head .head-icon{flex:none;width:40px;height:40px;margin-left:-4px;border-radius:12px;display:grid;place-items:center;background:var(--grass);color:var(--on-grass)}
 .sheet-head .head-icon svg{width:22px;height:22px}
 .sheet-head .text-btn{padding:0 12px;min-height:48px}
-.sheet .sheet-body .group-label,.sheet .sheet-body .form-label{font-size:17px;line-height:22px;font-weight:700;color:var(--ink);margin:16px 4px 8px}
+.sheet .sheet-body .group-label,.sheet .sheet-body .form-label{font-size:17px;line-height:22px;font-weight:700;color:var(--ink);margin:14px 4px 6px}
 .sheet .sheet-body .group-label:first-child{margin-top:4px}
 .sheet .sheet-body .group-label .text-btn{font-size:16px}
-.sheet .sheet-body .hint{margin:8px 4px 0;font-size:15px;color:var(--ink-2)}
+.sheet .sheet-body .hint{margin:6px 4px 0;font-size:15px;color:var(--ink-2)}
 .sheet-lead{margin:0 0 4px;font-size:19px;line-height:25px;font-weight:700}
 
 /* a question and its answer */
-.sheet .sheet-body .fs{display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:0;min-height:60px;padding:7px 16px 5px;text-align:left}
+.sheet .sheet-body .fs{display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:0;min-height:56px;padding:5px 16px 3px;text-align:left}
 .sheet .sheet-body .fs > label,.sheet .sheet-body .fs > .label{flex:none;max-width:none;padding:0;font-size:14px;line-height:18px;font-weight:500;color:var(--ink-2)}
 .sheet .sheet-body .fs .opt,.sheet .sheet-body .fs > label small{font-size:14px;color:var(--ink-3);font-weight:400}
 .sheet .sheet-body .fs input,.sheet .sheet-body .fs select{flex:none;width:100%;max-width:none;min-height:30px;height:30px;padding:0;text-align:left;text-align-last:left;font-size:18px;font-weight:700;color:var(--ink);letter-spacing:0;text-overflow:ellipsis;background:none;border:0;box-shadow:none}
@@ -26,10 +26,10 @@
 .sheet .sheet-body .fs.is-list::after{content:"";position:absolute;right:20px;bottom:20px;width:8px;height:8px;border:solid var(--ink-3);border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
 .sheet .sheet-body .fs.is-list select{padding-right:22px}
 .sheet .sheet-body .fs.is-todo select{color:var(--ink-3);font-weight:500}
-.sheet .sheet-body .pair .fs{padding-top:7px}
+.sheet .sheet-body .pair .fs{padding-top:5px}
 
 /* choosing which animals: the first and biggest thing on the pop-up */
-.sheet .sheet-body .pick-row.fs{display:grid!important;grid-template-columns:minmax(0,1fr) 24px;grid-template-rows:auto auto;align-items:center;min-height:64px;padding-right:12px}
+.sheet .sheet-body .pick-row.fs{display:grid!important;grid-template-columns:minmax(0,1fr) 24px;grid-template-rows:auto auto;align-items:center;min-height:58px;padding-right:12px}
 .sheet .sheet-body .pick-row.fs > .label{grid-column:1}
 .sheet .sheet-body .pick-row.fs > .pick-val{grid-column:1;text-align:left;font-size:19px;line-height:26px;font-weight:700;color:var(--ink)}
 .sheet .sheet-body .pick-row.fs > svg{grid-column:2;grid-row:1/3;color:var(--ink-3)}
@@ -57,3 +57,18 @@
 .sheet-foot .btn:disabled{opacity:1;background:var(--surface);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink-3);pointer-events:none}
 .sheet-foot:has(.btn:disabled){cursor:pointer}
 @media (prefers-reduced-motion:no-preference){.is-next.nudge{animation:nudge .5s var(--ease-out)}@keyframes nudge{30%{transform:translateX(6px)}60%{transform:translateX(-4px)}}}
+
+/* Farm payment (screens/payment.js) */
+.pay-top::before{content:none}
+.pay .num-tile.hero .value.words{font-size:28px;line-height:34px;letter-spacing:-.01em}
+.pay .num-tile .value small,.pay .row .value small{font-size:16px;font-weight:600;color:var(--ink-2);letter-spacing:0}
+.pay .pay-top{border-left:5px solid var(--ok)} .pay .pay-top.due{border-left-color:var(--due)} .pay .pay-top.late{border-left-color:var(--late)}
+.pay .row .pill{flex:none} .pay .pay-n{font-size:18px;font-weight:800}
+.pay .pay-rec{display:flex;color:inherit} .pay .btn.secondary[data-spread]{margin-top:12px}
+.pay-date .d{flex:none;width:44px;text-align:center;font-size:13px;line-height:16px;font-weight:600;color:var(--ink-2)}
+.pay-date .d b{display:block;font-size:20px;line-height:24px;font-weight:800;color:var(--ink)}
+.pay-date .d.stop b{color:var(--late-ink)} .pay-date .d.go b{color:var(--ok-ink)}
+.pay .source{margin:20px 4px 0;font-size:14px;line-height:19px;color:var(--ink-2)}
+.pay .hint{margin:8px 4px 0} .pay .info-card.ok{background:var(--ok-soft);color:var(--ok-ink)}
+.pay .hint:has(+ .list),.pay .hint:has(+ .form-group){margin-bottom:10px}
+.need{margin-bottom:14px} .need.is-next .group-label{color:var(--grass-deep)!important} .need.is-next .chip{box-shadow:inset 0 0 0 2px var(--grass);background:var(--grass-soft)}

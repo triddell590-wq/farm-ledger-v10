@@ -11,7 +11,7 @@ export const SUBCOLLECTIONS = { photos: ["chunks"] };
 
 const TYPES = {
   // Farm space: farm-wide records shared by all ledgers on the farm.
-  farm: { name: "Farm", collections: ["finance", "medProducts", "medStock", "purchases", "fields", "places", "contacts"], meta: ["keeper", "settings"] },
+  farm: { name: "Farm", collections: ["finance", "medProducts", "medStock", "purchases", "fields", "places", "contacts", "spreads"], meta: ["keeper", "settings", "payment"] },
   beef: { collections: ["animals", "calvings", "services", "scans", "heats", "weighings", "medicines", "movements", "sales", "purchases", "deaths", "diseaseReports", "tbTests", "vetOps", "groups", "feedGroups", "feedAdjust", "finance", "medProducts", "fields", "loads"], meta: ["keeper", "fqa", "silage", "settings", "places", "tbDay", "calfChecks", "v9extra"] },
   sheep: { collections: ["mobs", "sheep", "groups", "animals", "lambings", "lambCrops", "scans", "weighings", "medicines", "movements", "sales", "purchases", "inventories", "deaths", "diseaseReports", "vetOps", "feedRecords", "finance", "feedGroups", "feedAdjust"], meta: ["keeper", "settings", "fqa"] },
   dairy: { collections: ["animals", "calvings", "services", "heats", "pds", "straws", "medicines", "medProducts", "milkWithhold", "mastitis", "dryOffs", "tankLog", "milkQuality", "recordings", "scoreSessions", "footTrims", "parlourService", "freshChecks", "calfFeeds", "handover", "imports", "movements", "deaths", "diseaseReports", "tbTests", "vetOps", "groups", "training", "abFailures", "weighings", "sales", "purchases", "finance", "feedGroups", "feedAdjust"], meta: ["keeper", "settings", "rtChecklist", "silage", "slurry"] },

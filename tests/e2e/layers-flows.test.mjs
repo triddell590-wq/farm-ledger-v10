@@ -18,7 +18,7 @@ test("Today: tabs, laying, store, owed, money — and the day's eggs in one box"
   await H.go(p, `/l/${lid}/today`);
   assert.deepEqual((await p.locator(".tabbar .tab span").allTextContents()), ["Today", "Eggs", "Hens", "Money", "More"]);
   const t = await text();
-  assert.match(t, /Laying \d+(\.\d)?%/); assert.match(t, /In the store: [\d.]+ dozen/); assert.match(t, /Owed to you: £28\.00/); assert.match(t, /Cost a dozen/);
+  assert.match(t, /Laying \d+(\.\d)?%/); assert.match(t, /In the store: [\d.]+ dozen/); assert.match(t, /Owed to you: £28\.00/); assert.match(t, /Cost a dozen|Sell eggs from the Eggs tab/); // on the first days of a month there may be no sales yet
   const box = p.locator(".screen:last-child input[name^=eggs-]");
   await box.fill("96"); await p.locator("[data-save-day]").click(); await H.settle(p, 500);
   await box.fill("98"); await p.locator("[data-save-day]").click(); await H.settle(p, 500);

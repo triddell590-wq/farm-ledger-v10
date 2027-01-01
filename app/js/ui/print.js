@@ -53,7 +53,7 @@ async function sharePdf(content, extraClass, title) {
 }
 
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const table = (t) => `${t.sub ? `<h3>${esc(t.sub)}</h3>` : ""}<table><thead><tr>${t.headers.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${
+const table = (t) => `${t.sub ? `<h3>${esc(t.sub)}</h3>` : ""}<table>${t.headers.some(Boolean) ? `<thead><tr>${t.headers.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead>` : ""}<tbody>${
   t.rows.map((r, i) => `<tr${t.refs?.[i] ? ` data-rec="${esc(t.refs[i])}" class="tap" tabindex="0" role="button"` : ""}>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="${t.headers.length}">Nothing recorded yet.</td></tr>`}</tbody></table>`;
 
 /** A register as a printable table, for every sector. A doc may hold several `tables` (each with
