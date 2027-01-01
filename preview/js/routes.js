@@ -14,6 +14,7 @@ export function defineRoutes() {
   define(/^\/farm\/(?<tab>today|money|map|people|more)$/, S("overview"));
   define(/^\/farm\/vat$/, S("farm-vat"));
   define(/^\/farm\/payment(?:\/(?<view>record|standard-[1-7]))?$/, S("payment"));
+  define(/^\/farm\/payment\/fields$/, S("field-plan"));
   define(/^\/farm\/medicines$/, S("medicine-store"));
   define(/^\/farm\/(?<kind>documents|contacts)$/, S("farm-records"));
   define(/^\/farm\/photos$/, S("photos"));

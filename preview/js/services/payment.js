@@ -3,6 +3,7 @@
 // loads. £ never appears here: only percentages of the payment (money lives in `finance`).
 import { CONDITIONS, STANDARDS, SPREAD, TIGHT, N_RATE, N_LIMIT, N_DEROGATED, COUNT_DAYS, APPLY, DATES } from "../content/farm-payment.js";
 import { addMonths, daysBetween, shortDate } from "../core/dates.js";
+import { extensive, planGaps } from "./field-plan.js";
 
 const HA = 0.404686;
 export const haOf = (acres) => (+acres || 0) * HA;
@@ -114,7 +115,7 @@ export async function loadPayment(farm, today) {
   const [{ listRecords, getMeta }, { canRead }, { ledgerItems }] = await Promise.all([import("./records.js"), import("../core/policy.js"), import("./duties.js")]);
   const space = farm.space; const list = (l, c) => (l && canRead(l.role, c) ? listRecords(l.id, c).catch(() => []) : Promise.resolve([]));
   const ledgers = farm.ledgers.filter((l) => l.role !== "accountant");
-  const [saved, fields, spreads, items] = await Promise.all([space ? getMeta(space.id, "payment").catch(() => null) : null, list(space, "fields"), list(space, "spreads"), Promise.all(ledgers.map((l) => ledgerItems(l, { today }).catch(() => []))).then((x) => x.flat())]);
+  const [saved, fields, spreads, items] = await Promise.all([space ? getMeta(space.id, "payment").catch(() => null) : null, Promise.all([space, ...ledgers].map(async (l) => (await list(l, "fields")).map((f) => ({ ...f, ledger: l })))).then((x) => x.flat()), list(space, "spreads"), Promise.all(ledgers.map((l) => ledgerItems(l, { today }).catch(() => []))).then((x) => x.flat())]);
   const herds = [], flocks = [], extra = {};
   await Promise.all(ledgers.map(async (l) => {
     if (l.type === "beef" || l.type === "dairy") { const [animals, calvings] = await Promise.all([list(l, "animals"), list(l, "calvings")]); herds.push({ type: l.type, animals, calvings }); }
@@ -126,7 +127,10 @@ export async function loadPayment(farm, today) {
     }
   }));
   const s = saved || {}; const mapHa = fields.reduce((t, f) => t + haOf(f.acreage), 0);
-  return { farm, space, ledgers, saved: s, fields, spreads: spreads.sort((a, b) => String(b.date).localeCompare(String(a.date))), items, herds, flocks, extra, today, mapHa, ha: +s.ha > 0 ? +s.ha : mapHa, landSure: +s.ha > 0, cattle: ledgers.some((l) => l.type === "beef" || l.type === "dairy"), other: ledgers.some((l) => ["pigs", "layers", "broilers"].includes(l.type)),
-    // a year the app wasn't there for from the start can't be counted from its records alone
-    since: [...herds.flatMap((h) => h.animals), ...flocks.flatMap((f) => f.mobs)].map((r) => (r.createdAt ? new Date(r.createdAt.toDate ? r.createdAt.toDate() : r.createdAt).toISOString().slice(0, 10) : "")).filter(Boolean).sort()[0] || null };
+  const since = [...herds.flatMap((h) => h.animals), ...flocks.flatMap((f) => f.mobs)].map((r) => (r.createdAt ? new Date(r.createdAt.toDate ? r.createdAt.toDate() : r.createdAt).toISOString().slice(0, 10) : "")).filter(Boolean).sort()[0] || null;
+  const year = today.slice(0, 4); const full = +s.ha > 0 && since && since <= `${+year - 1}-02-01`; // last year's stock figure only counts when the app saw the whole year
+  const manureN = full ? nitrogenYear({ herds, flocks, ha: +s.ha, year: +year - 1, today }).perHa : null; const grass = extensive(fields, year, manureN);
+  (extra["1"] = extra["1"] || []).push(...planGaps(fields, spreads, { year, today }));
+  return { farm, space, ledgers, year, grass, low: grass.on, grassWith: (f) => extensive(fields.map((x) => (x.id === f.id ? f : x)), year, manureN).on, saved: s, fields, spreads: spreads.sort((a, b) => String(b.date).localeCompare(String(a.date))), items, herds, flocks, extra, today, mapHa, ha: +s.ha > 0 ? +s.ha : mapHa, landSure: +s.ha > 0, cattle: ledgers.some((l) => l.type === "beef" || l.type === "dairy"), other: ledgers.some((l) => ["pigs", "layers", "broilers"].includes(l.type)),
+    since }; // a year the app wasn't there for from the start can't be counted from its records alone
 }

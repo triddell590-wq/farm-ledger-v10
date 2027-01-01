@@ -72,3 +72,14 @@
 .pay .hint{margin:8px 4px 0} .pay .info-card.ok{background:var(--ok-soft);color:var(--ok-ink)}
 .pay .hint:has(+ .list),.pay .hint:has(+ .form-group){margin-bottom:10px}
 .need{margin-bottom:14px} .need.is-next .group-label{color:var(--grass-deep)!important} .need.is-next .chip{box-shadow:inset 0 0 0 2px var(--grass);background:var(--grass-soft)}
+
+/* Field plan (screens/field-plan.js): three things a soil report says, always in the same order */
+.fp-row .fp-needs{margin:8px 0 7px} .fp-row .fp-head+.secondary{margin-top:4px} .fp-soil+.need{margin-top:16px} .sheet-lead+.need .group-label{margin-top:4px} .fp-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.fp-head .primary{font-size:19px;line-height:24px;font-weight:700}
+.fp-needs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%}
+.fp-need{display:flex;flex-direction:column;min-width:0;padding:6px 8px 7px;border-radius:10px;background:var(--surface-2);border-left:4px solid var(--hair);text-align:left}
+.fp-need small{font-size:13px;line-height:17px;color:var(--ink-2)} .fp-need b{font-size:15px;line-height:19px;font-weight:700;color:var(--ink)} .fp-need i{font-style:normal;font-size:13px;line-height:17px;color:var(--ink-2)}
+.fp-need.low{background:var(--due-soft);border-left-color:var(--due)} .fp-need.right{border-left-color:var(--ok)} .fp-need.none b{font-weight:500;color:var(--ink-2)}
+.fp-soil{display:block;width:100%;text-align:left} .fp-when{display:flex;justify-content:space-between;gap:12px;padding:8px 2px 0;font-size:14px;line-height:18px;color:var(--ink-2)} .fp-when b{color:var(--grass-ink,var(--ink));font-weight:700}
+.fp-ans{display:flex;flex-direction:column;gap:3px;margin-top:12px;padding:11px 14px;border-radius:12px;background:var(--ok-soft)} .fp-ans b{display:flex;align-items:center;gap:8px;font-size:18px;line-height:23px;color:var(--ok-ink)} .fp-ans b svg{width:20px;height:20px;flex:none}
+.fp-ans span{font-size:15px;line-height:20px} .fp-ans.late{background:var(--late-soft)} .fp-ans.late b{color:var(--late-ink)}

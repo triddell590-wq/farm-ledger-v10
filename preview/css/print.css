@@ -139,3 +139,6 @@
   body.printing>*:not(.print-float){display:none!important}
   body.printing>.print-float{position:static!important;width:auto}
 }
+/* Fertilisation plan: DAERA's Annex T sheet, its shading and column letters (screens/field-plan.js) */
+.fpt{font:11px/13px Arial,Helvetica,sans-serif;color:#000} .fpt p{margin:0} .fpt-t{font-size:15px;line-height:19px;font-weight:700} .print-view .fpt-s{margin:2px 0 8px;font-size:12px;line-height:16px} .print-view .fpt-n{margin-top:8px;font-size:10px;line-height:13px;color:#333}
+.fpt table{table-layout:fixed} .print-view .fpt th,.print-view .fpt td{border:1px solid #000;padding:4px;font-size:11px;line-height:13px;overflow-wrap:break-word;color:#000} .print-view .fpt th{background:#fff;height:1px} .print-view .fpt .sh{background:#dde8d0} .print-view .fpt th.c{text-align:center} .fpt .ft{margin-top:8px} .print-view .fpt td{height:20px}
