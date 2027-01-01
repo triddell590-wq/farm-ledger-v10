@@ -10,7 +10,9 @@ import { sectorName } from "../sectors/registry.js";
 import { META, ADD_LEDGER } from "../sectors/meta.js";
 import { todaysTasks } from "../services/tasks.js";
 import { moneyFor, periodRange } from "../services/money.js";
-import { canRead, canWrite } from "../core/policy.js";
+import { canRead, canWrite, canWriteMeta } from "../core/policy.js";
+import { getMeta } from "../services/records.js";
+import { paymentAlerts } from "../services/payment.js";
 import { taskList } from "../ui/tasks.js";
 import { sortNow, isNow, nowCount, alertsNotTasks, alertLevel } from "../services/today-rules.js";
 import { todayStr } from "../core/dates.js";
@@ -33,6 +35,13 @@ export function alertCard(a, showTag = true) {
     <div style="flex:1;min-width:0"><div class="a-title">${a.title}</div>
       <div class="a-body">${showTag && a.ledger ? html`${META[a.ledger.type]?.short} · ` : ""}${a.body || ""}</div>
       ${a.href || a.lid ? html`<div class="a-actions">${a.href ? html`<a class="text-btn" href="${a.href}">${a.action || "Open"}</a>` : ""}${clearButton(a)}</div>` : ""}</div></div>`;
+}
+
+/** The farm payment's own dates (services/payment.js): for whoever runs the farm, in Northern Ireland. */
+async function farmNotices(farm, ledgers, today) {
+  const sp = farm?.space; if (!sp || !canWriteMeta(sp.role, "payment") || !ledgers.length || (sp.region && sp.region !== "NI")) return [];
+  const saved = await getMeta(sp.id, "payment").catch(() => null); const has = (...t) => ledgers.some((l) => t.includes(l.type));
+  return uncleared(sp.id, paymentAlerts(saved || {}, { today, cattle: has("beef", "dairy"), slurrySaid: has("beef") }));
 }
 
 export default async function today(farm, params) {
@@ -91,6 +100,7 @@ export default async function today(farm, params) {
     const today = todayStr();
     const alerts = (await Promise.all(ledgers.map((l, i) => mods[i].alerts(l, l.role).catch(() => []).then((as) => alertsNotTasks(uncleared(l.id, as), allTasks.filter((t) => t.ledger.id === l.id)).map((a) => ({ ...a, level: alertLevel(a, today), ledger: l })))))).flat()
       .filter((a) => !(ledgers.find((l) => l === a.ledger)?.role === "accountant") || a.money)
+      .concat(await farmNotices(farm, ledgers, today))
       .sort((a, b) => ORDER[a.level] - ORDER[b.level] || String(a.date || "").localeCompare(String(b.date || "")));
     const ab = body.querySelector("[data-alerts]");
     ab.replaceChildren();

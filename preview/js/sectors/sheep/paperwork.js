@@ -21,7 +21,7 @@ export default async function paperwork(ctx) {
     const r = restriction(snap.data);
     return html`<div>${largeTitle("Paperwork", [snap.s.flockNo ? `Flock ${snap.s.flockNo}` : "Add your flock number in Targets", snap.keeper.name].filter(Boolean).join(" · "))}
       ${r ? banner("late", `Flock restricted (${r.disease}) since ${short(r.date)}`, " Moves are stopped until your vet confirms in writing.") : ""}
-      <div class="list">${row(L("paperwork/fqa"), "Inspection ready?", "FQAS self-check — sheep items", fq.pct == null ? html`<span class="kv-v">—</span>` : html`<span class="kv-v ${fq.pct >= 80 ? "v-ok" : "v-due"}">${fq.pct}%</span>`)}</div>
+      <div class="list">${row(L("paperwork/fqa"), "Inspection ready?", "FQAS self-check — sheep items", fq.pct == null ? html`<span class="kv-v">—</span>` : html`<span class="kv-v ${fq.pct >= 80 ? "v-ok" : "v-due"}">${fq.pct}%</span>`)}${row("#/farm/payment", "Farm payment", "Scheme training, slurry dates and the seven standards")}</div>
       <div class="section">${groupLabel("This year")}<div class="list">
         ${row(L("paperwork/inventory"), "Annual inventory", `Count 1–5 Dec${inv.deadline ? ` · send by ${short(inv.deadline)}` : ""}`, invPill)}
         ${row(L("paperwork/tagging"), "Tagging", tg.untagged ? `${tg.untagged} lambs to tag${tg.tagBy ? ` by ${short(tg.tagBy)}` : ""}` : "All lambs tagged", tg.untagged && tg.tagBy && tg.tagBy < snap.today ? pill("late", "Late") : "")}

@@ -62,7 +62,7 @@ function inspectHtml(snap, back) {
     <div class="pg-inspect">${TILES.map(([k, l, ic]) => html`<a class="pg-itile" href="#/l/${lid}/reg/${k}">${raw(icon(ic, { size: 30 }))}<span>${l}</span></a>`)}
       <a class="pg-itile" href="#/l/${lid}/qvr">${raw(icon("syringe", { size: 30 }))}<span>Vet visits (QVR)${q.last ? ` · ${q.weeks} wk` : ""}</span></a><a class="pg-itile" href="#/l/${lid}/rt">${raw(icon("check", { size: 30 }))}<span>Checklist · ${sm.done}/${sm.n}</span></a></div>
     <button type="button" class="btn" data-pack style="margin-top:16px">${raw(icon("share"))}Share as PDF</button>
-    <p class="hint">Builds one document on this phone — works with no signal. Choose “Save as PDF” in the print screen, then share it. Movements and visitors cover 3 years, medicines 5.</p></div>`;
+    <p class="hint">Builds one document on this phone — works with no signal. Print it, or send it from the same screen. Movements and visitors cover 3 years, medicines 5.</p></div>`;
 }
 
 export function packHtml(snap) {
@@ -74,6 +74,6 @@ export function packHtml(snap) {
   return cover + PACK.map((k) => [k, registerDoc(snap, k)]).filter(([, d]) => d).map(([k, d]) => `<section class="pack-doc">${toHtmlTable(within(d, /^(med|disp|dis)/.test(k) ? five : three))}</section>`).join("");
 }
 function printPack(snap) {
-  printView(packHtml(snap), "pack");
+  printView(packHtml(snap), "pack", "Inspection pack");
 }
 export { el };

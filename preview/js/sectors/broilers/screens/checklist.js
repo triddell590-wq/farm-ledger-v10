@@ -58,7 +58,7 @@ function inspect(snap) {
     <div class="br-inspect">${TILES.map(([k, l, ic]) => html`<a class="br-itile" href="${L(k === "house" && crop ? `paperwork/house/${crop.id}` : `paperwork/${k}`)}">${raw(icon(ic, { size: 30 }))}<span>${l}</span></a>`)}
       <a class="br-itile" href="${L("rt")}">${raw(icon("check", { size: 30 }))}<span>Checklist · ${sm.ok}/${sm.total}</span></a><a class="br-itile" href="${L("paperwork/visitors")}">${raw(icon("people", { size: 30 }))}<span>Visitors</span></a></div>
     <button type="button" class="btn br-mt" data-pack>${raw(icon("share"))}Share as PDF</button>
-    <p class="hint">Builds one document on this phone — works with no signal. Choose “Save as PDF” in the print screen, then share it. House records for this and the last crop; Salmonella results for 2 years; medicines for 5.</p></div>`;
+    <p class="hint">Builds one document on this phone — works with no signal. Print it, or send it from the same screen. House records for this and the last crop; Salmonella results for 2 years; medicines for 5.</p></div>`;
 }
 
 /** Inspection pack: cover + registers (dated rows cut to what the inspector needs). */
