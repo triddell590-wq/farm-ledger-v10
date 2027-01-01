@@ -20,6 +20,7 @@ for (const type of ["beef", "dairy", "sheep", "pigs", "layers", "broilers"]) {
       if (!(await p.locator(".sheet [data-q]").count())) await open();
       await p.locator(`.sheet [data-q="${id}"]`).click(); await p.waitForTimeout(550);
       if (!(await p.locator(".sheet").count())) { await H.go(p, today); await H.settle(p, 300); continue; }
+      if (process.env.SHOT_DIR) await p.screenshot({ path: `${process.env.SHOT_DIR}/pop-${type}-${id}.png` });
       const m = await p.evaluate(() => { const s = [...document.querySelectorAll(".sheet")].pop(), b = s.querySelector(".sheet-body"); const B = b.getBoundingClientRect(); return { r: b.scrollHeight / b.clientHeight, side: [...b.querySelectorAll("input,select,.chip")].filter((e) => e.offsetParent && !(e.matches(".chip") && /auto|scroll/.test(getComputedStyle(e.parentElement).overflowX))).filter((e) => { const c = e.getBoundingClientRect(); return c.left < B.left - 1 || c.right > B.right + 1; }).map((e) => e.name || e.textContent.trim()) }; });
       if (m.r > 1.25 && !LISTS.has(`${id}:${type}`)) long.push(`${id} ${m.r.toFixed(2)}`); if (m.side.length) long.push(`${id} cut off: ${m.side.join()}`);
       await p.evaluate(() => document.querySelectorAll(".sheet-layer").forEach((l) => l.replaceChildren())); await p.evaluate(() => { location.hash = "#/farm/today"; }); await p.waitForTimeout(150); await H.go(p, today); await p.waitForTimeout(150);

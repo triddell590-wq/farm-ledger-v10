@@ -99,6 +99,7 @@ export function openSheet(o = {}) {
       const ok = await confirmSheet({ title: o.discardTitle || "Discard changes?", confirm: "Discard", cancel: "Keep editing", danger: true });
       if (!ok) return;
     }
+    if (entry.closing) return;
     entry.closing = true; sh.classList.add("closing");
     const i = stack.indexOf(entry); if (i >= 0) stack.splice(i, 1);
     const cur = getComputedStyle(sh).transform;
@@ -112,7 +113,12 @@ export function openSheet(o = {}) {
     o.onClose && o.onClose(result);
     resolve(result);
   }
-  sh.addEventListener("click", (e) => { if (e.target.closest("[data-sheet-cancel]")) close(); });
+  sh.addEventListener("click", (e) => {
+    if (e.target.closest("[data-sheet-cancel]")) { close(); return; }
+    // a link to another screen: put the pop-up away first, or the screen opens out of sight behind it
+    const a = e.target.closest('a[href^="#/"]'); if (!a || a.target || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault(); openScreen(a.getAttribute("href"));
+  });
   scrim.addEventListener("click", () => close());
   function onKey(e) {
     if (stack[stack.length - 1] !== entry) return;
@@ -155,5 +161,10 @@ export function confirmSheet({ title, body = "", confirm = "OK", cancel = "Cance
   b.querySelector("[data-yes]").onclick = () => s.close(true, { force: true });
   b.querySelector("[data-no]").onclick = () => s.close(false, { force: true });
   return s.done.then((r) => r === true);
+}
+/** Close every open pop-up (asking first if something typed would be lost), then go to a screen. */
+export async function openScreen(hash) {
+  while (stack.length) { const top = stack[stack.length - 1]; await top.close(); if (stack.includes(top)) return false; }
+  location.hash = hash; return true;
 }
 export const sheetDepth = () => stack.length;

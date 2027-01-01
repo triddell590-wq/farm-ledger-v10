@@ -200,6 +200,6 @@ export function startNotify() {
   on("auth:change", (u) => { if (!u) { cur = { items: [], at: 0, loading: null }; setBadge(0); emit("notify:items", []); } });
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { soon(false); refreshDevice().catch(() => {}); } });
   if (auth.user) { soon(true); refreshDevice().catch(() => {}); }
-  // The service worker asks the page to open a screen when a notification is tapped.
-  if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", (e) => { const d = e.data || {}; if (d.type === "fl-open" && d.url) location.hash = d.url.replace(/^.*#/, "#"); });
+  // The service worker asks the page to open a screen when a notification is tapped (any pop-up is put away first).
+  if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", (e) => { const d = e.data || {}; if (d.type === "fl-open" && d.url) import("../ui/sheet.js").then((m) => m.openScreen(d.url.replace(/^.*#/, "#"))); });
 }

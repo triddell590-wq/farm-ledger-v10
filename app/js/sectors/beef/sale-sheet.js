@@ -2,6 +2,7 @@
 import { html, raw } from "../../core/html.js";
 import { el } from "../../ui/dom.js";
 import { icon } from "../../ui/icons.js";
+import { printView } from "../../ui/print.js";
 import { shortDate, daysBetween } from "../../core/dates.js";
 import { backLink } from "../../screens/common.js";
 import { loadBeef } from "./data.js";
@@ -34,7 +35,7 @@ export default async function saleSheet(ctx) {
       <p class="hint" style="margin-top:12px">Health status as recorded by the breeder on ${shortDate(snap.today)}.</p>
     </div>
     <div class="act-grid"><button type="button" class="btn secondary" data-print>${raw(icon("print"))}Print</button><button type="button" class="btn secondary" data-share>${raw(icon("share"))}Share</button></div></div>`);
-  body.querySelector("[data-print]").onclick = () => window.print();
+  body.querySelector("[data-print]").onclick = () => printView(body.querySelector("[data-sheet]").cloneNode(true), "", `Sale sheet ${p.regName || a.tag}`);
   body.querySelector("[data-share]").onclick = async () => {
     const text = body.querySelector("[data-sheet]").innerText;
     try { if (navigator.share) await navigator.share({ title: p.regName || a.tag, text }); else { await navigator.clipboard.writeText(text); (await import("../../ui/toast.js")).toast("Sale sheet copied. Paste it into WhatsApp or an email."); } } catch (e) { /* cancelled */ }
