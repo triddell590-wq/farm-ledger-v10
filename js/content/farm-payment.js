@@ -16,7 +16,7 @@ export const CONDITIONS = [
     link: ["Register on srgni.com", "https://srgni.com/log-in/"], link2: ["Open the training page", "https://www.cafre.ac.uk/business-support/knowledge-transfer-programmes/bovine-genetics-project"] },
   { id: "carbon", name: "Carbon footprint", full: "Carbon Footprinting Project", by: "2029-05-15", first: 10, then: 15, open: false,
     steps: [["reg", "Registered"], ["train", "CAFRE training finished"]],
-    why: "DAERA hasn't opened this for farmers yet, so there's nothing to do. The date here is the one planned and could move." },
+    why: "DAERA hasn't opened this for farmers yet, so there's nothing to do. It hasn't settled the date either." },
 ];
 
 // Once-only or yearly paperwork for the schemes that hang on the payment.
@@ -52,7 +52,7 @@ export const STANDARDS = [
 // Spreading. closed: first day it's not allowed → last day. Same dates every year.
 export const SPREAD = {
   slurry: { name: "Slurry", from: "10-15", to: "01-31", unit: "gal", tight: true, water: 10, lake: 20, tightWater: 15, tightLake: 30, max: 50, tightMax: 30, rest: 21 },
-  fym: { name: "Farmyard manure", from: "10-31", to: "01-31", unit: "t", tight: true, water: 10, lake: 20, tightWater: 15, tightLake: 30, max: 50, tightMax: 30, rest: 21 },
+  fym: { name: "Farmyard manure", from: "10-31", to: "01-31", unit: "t", tight: true, water: 10, lake: 20, tightWater: 15, tightLake: 30, max: 50, tightMax: 50, rest: 21 }, // the lower February rate is for slurry only: regulation 8(9)(c)
   fertiliser: { name: "Fertiliser", from: "09-15", to: "01-31", unit: "bags", water: 2, lake: null },
 };
 export const TIGHT = (md) => md.startsWith("02-") || (md >= "09-30" && md <= "10-15");

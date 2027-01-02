@@ -8,7 +8,7 @@ import { html, raw, esc } from "../core/html.js";
 import { el } from "../ui/dom.js";
 import { icon } from "../ui/icons.js";
 import { openSheet, confirmSheet } from "../ui/sheet.js";
-import { textField, selectField, checkRow, wireForm, guardButton } from "../ui/form.js";
+import { textField, selectField, segmented, checkRow, wireForm, guardButton } from "../ui/form.js";
 import { stockUnits, matchStock, setUnitField, fieldHeadline, headWord } from "../services/field-stock.js";
 import { listRecords, addRecord, updateRecord, softDelete, restore } from "../services/records.js";
 import { canRead, canWrite } from "../core/policy.js";
@@ -16,6 +16,10 @@ import { toast } from "../ui/toast.js";
 import { num } from "../ui/format.js";
 import { largeTitle, groupLabel, emptyState } from "./common.js";
 import { areaAcres, fieldSides, mFmt, geocodePostcode, NI_CENTRE } from "./map-geo.js";
+import { needOf, isGrass, stripPx, backFrom } from "../services/field-plan.js";
+import { spreadOn, loadPayment } from "../services/payment.js";
+import { WATERS, FERT_BACK } from "../content/field-plan.js";
+import { todayStr } from "../core/dates.js";
 
 let leafletReady = null;
 function loadLeaflet() {
@@ -29,6 +33,9 @@ function loadLeaflet() {
 }
 const USES = ["Grazing", "Silage", "Hay", "Tillage", "Rough grazing", "Other"];
 const LINE = { Grazing: "#3BE37F", Silage: "#FFC21A", Hay: "#FFC21A", Tillage: "#FF8A3D", "Rough grazing": "#B7E36B" };
+// Soil view: what the soil report says, in words on the field as well as colour.
+const NEED = { low: ["#FFB020", "Short"], right: ["#3BE37F", "About right"], plenty: ["#5AB0FF", "Plenty"], none: ["#E8E8E8", "No result"] };
+const PH_WORD = { low: "Needs lime", right: "About right", none: "No result" };
 const lineOf = (f) => LINE[f.type] || "#4FC3F7";
 const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services";
 // Sentinel-2 grass growth via Copernicus Data Space (same configuration instance as v9).
@@ -48,14 +55,16 @@ export default async function mapTab(farm) {
   const space = farm && farm.space;
   const sources = farm ? [space, ...farm.ledgers].filter((l) => l && canRead(l.role, "fields") && l.role !== "accountant") : [];
   const target = space && canWrite(space.role, "fields") ? space : sources.find((l) => canWrite(l.role, "fields"));
+  const soilView = !!space && canRead(space.role, "spreads") && (!space.region || space.region === "NI"); // the rules in it are Northern Ireland's
   const postcode = (space?.settings?.postcode || "").trim();
   const body = el(html`<div>${largeTitle("Map", farm?.farmName || "")}
     <div class="map-wrap" data-wrap>
       <div class="map-box" data-map role="application" aria-label="Map of your farm"></div>
       <div class="map-top">
         <button type="button" class="map-chip strong" data-full>${raw(icon("expand"))}<span>Full screen</span></button>
-        <span class="map-seg" role="group" aria-label="Map picture"><button type="button" data-mode="photo" class="on">Photo</button><button type="button" data-mode="growth">Growth</button></span>
+        <span class="map-seg" role="group" aria-label="Map picture"><button type="button" data-mode="photo" class="on">Photo</button><button type="button" data-mode="growth">Growth</button>${soilView ? html`<button type="button" data-mode="soil">Soil</button>` : ""}</span>
       </div>
+      <div class="map-soil" data-soilbar hidden><span class="map-seg" role="group" aria-label="What to show"><button type="button" data-need="p">Phosphate</button><button type="button" data-need="k">Potash</button><button type="button" data-need="ph">Lime</button></span><div class="map-key" data-key></div></div>
       <div class="map-status" data-status hidden></div>
       <div class="map-card" data-card hidden></div>
       <div class="map-draw" data-draw hidden>
@@ -64,22 +73,24 @@ export default async function mapTab(farm) {
       </div>
       <div class="map-jump" data-jump></div>
     </div>
-    ${target ? html`<div class="btn-col" style="margin-top:12px"><button type="button" class="btn" data-drawnew>${raw(icon("plus"))}Draw a field on the map</button></div>` : ""}
+    ${target ? html`<div class="btn-col" style="margin-top:12px"><button type="button" class="btn" data-drawnew>${raw(icon("plus"))}Draw a field on the map</button>${soilView && canWrite(space.role, "waters") ? html`<button type="button" class="btn secondary" data-water hidden>${raw(icon("water"))}Mark a drain, river or well</button>` : ""}</div>` : ""}
     <div class="section" data-list></div></div>`);
   const $ = (s) => body.querySelector(s);
   let map = null, L = null, fieldLayer = null, labelLayer = null, drawLayer = null, photo = null, growth = null;
-  let fields = [], places = [], selected = null, full = false;
+  let fields = [], places = [], waters = [], selected = null, full = false, waterLayer = null, soil = false, need = store.get("fl-need") || "p";
   let units = [], stock = new Map(); // groups and mobs, and which field each is in (A #28)
   const gps = { watch: null, fix: null, dot: null, ring: null, follow: false, err: "" };
-  const draw = { on: false, pts: [], editing: null };
+  const draw = { on: false, pts: [], editing: null, water: null };
 
   const load = async () => {
     fields = []; places = [];
     for (const l of sources) { try { (await listRecords(l.id, "fields")).forEach((f) => fields.push({ ...f, ledger: l })); } catch (e) { /* no access */ } }
     if (space) { try { places = await listRecords(space.id, "places"); } catch (e) { places = []; } }
+    if (soilView) { try { waters = await listRecords(space.id, "waters"); } catch (e) { waters = []; } }
     units = farm ? await stockUnits(farm.ledgers).catch(() => []) : [];
     stock = matchStock(fields, units);
   };
+  const colOf = (f) => (soil ? NEED[needOf(f, need)][0] : lineOf(f));
   const headline = (f) => fieldHeadline(stock.get(f.id) || []);
   const farmPlace = () => places.find((p) => p.id === "farm" || p.kind === "farm");
   const status = (t) => { const s = $("[data-status]"); s.textContent = t || ""; s.hidden = !t; };
@@ -89,7 +100,7 @@ export default async function mapTab(farm) {
     const box = $("[data-list]");
     if (!fields.length) { box.replaceChildren(el(emptyState({ iconName: "map", title: "No fields yet", body: target ? "Tap “Draw a field on the map” and trace the field's edge on the satellite photo — the acres are worked out for you." : "Fields your farm adds show here." }))); return; }
     const total = fields.reduce((s, f) => s + (Number(f.acreage) || 0), 0);
-    box.replaceChildren(el(html`<div>${groupLabel("Fields", `${num(total, 1)} acres`)}<div class="list">${fields.map((f) => html`<button type="button" class="row" data-f="${f.id}"><span class="tile" style="background:${lineOf(f)};color:#12301c">${raw(icon("map"))}</span><span class="main"><span class="primary">${f.name}</span><span class="secondary">${[f.type || "", headline(f)].filter(Boolean).join(" · ")}${f.polygon?.length > 2 ? "" : " · not drawn on the map yet"}</span></span><span class="value">${num(Number(f.acreage) || 0, 1)} <span class="t-callout ink-2">ac</span></span></button>`)}</div></div>`));
+    box.replaceChildren(el(html`<div>${groupLabel("Fields", `${num(total, 1)} acres`)}<div class="list">${fields.map((f) => html`<button type="button" class="row" data-f="${f.id}"><span class="tile" style="background:${colOf(f)};color:#12301c">${raw(icon("map"))}</span><span class="main"><span class="primary">${f.name}</span><span class="secondary">${[f.type || "", headline(f)].filter(Boolean).join(" · ")}${f.polygon?.length > 2 ? "" : " · not drawn on the map yet"}</span></span><span class="value">${num(Number(f.acreage) || 0, 1)} <span class="t-callout ink-2">ac</span></span></button>`)}</div></div>`));
     box.querySelectorAll("[data-f]").forEach((b) => (b.onclick = () => { const f = fields.find((x) => x.id === b.dataset.f); if (f.polygon?.length > 2 && map) { jumpField(f); $("[data-wrap]").scrollIntoView({ behavior: "smooth", block: "start" }); } else fieldSheet(f); }));
   };
 
@@ -97,15 +108,46 @@ export default async function mapTab(farm) {
   const paintFields = () => {
     if (!map) return; fieldLayer.clearLayers();
     for (const f of fields) if (f.polygon && f.polygon.length > 2) {
+      const st = soil ? needOf(f, need) : null; const col = colOf(f);
       const ll = f.polygon.map((x) => [x.lat, x.lng]); const on = selected === f.id;
       L.polygon(ll, { color: "#000", weight: 8, opacity: 0.35, fill: false, interactive: false }).addTo(fieldLayer);
-      const p = L.polygon(ll, { color: lineOf(f), weight: on ? 5 : 4, fillColor: lineOf(f), fillOpacity: on ? 0.5 : 0.08 }).addTo(fieldLayer);
-      const hl = headline(f);
+      const p = L.polygon(ll, { color: col, weight: on ? 5 : 4, fillColor: col, fillOpacity: soil ? (st === "none" ? 0.18 : on ? 0.65 : 0.45) : on ? 0.5 : 0.08 }).addTo(fieldLayer);
+      const hl = soil ? (isGrass(f) || st !== "none" ? (need === "ph" ? PH_WORD[st] : NEED[st][1]) : "Ploughed") : headline(f);
       p.bindTooltip(`${esc(f.name)}${hl ? `<br><span class="fl-head">${esc(hl)}</span>` : ""}`, { permanent: true, direction: "center", className: "fl-field-label" });
       p.on("click", (e) => { L.DomEvent.stopPropagation(e); if (!draw.on) select(f.id); });
     }
-    paintEdges(); paintCard();
+    paintEdges(); paintCard(); paintWater();
   };
+  // ---------- soil view: the strips to stay out of, and the key ----------
+  const paintWater = () => {
+    if (!map || !waterLayer) return; waterLayer.clearLayers(); const bar = $("[data-soilbar]");
+    bar.hidden = !soil || draw.on || !!selected; if (!soil) return;
+    body.querySelectorAll("[data-need]").forEach((b) => b.classList.toggle("on", b.dataset.need === need));
+    const has = ["low", "right", "plenty", "none"].filter((k) => fields.some((f) => f.polygon?.length > 2 && needOf(f, need) === k));
+    $("[data-key]").replaceChildren(...has.map((k) => el(html`<span><i style="background:${NEED[k][0]}"></i>${need === "ph" ? PH_WORD[k] : NEED[k][1]}</span>`)), ...(waters.length ? [el(html`<span><i class="strip"></i>Stay out</span>`)] : []));
+    const day = spreadOn("slurry", todayStr()); const on = day.open ? day : spreadOn("slurry", day.until);
+    for (const w of waters) {
+      const k = WATERS[w.kind]; const pts = (w.line || []).map((x) => [x.lat, x.lng]); if (!k || !pts.length) continue; const m = backFrom(w, on);
+      const open = () => { if (!draw.on) waterSheet(w, null, m); };
+      if (k.point || pts.length < 2) { L.circle(pts[0], { radius: m, color: "#FF4D3D", weight: 2, fillColor: "#FF4D3D", fillOpacity: 0.3 }).addTo(waterLayer).on("click", open); L.circleMarker(pts[0], { radius: 6, color: "#fff", weight: 2, fillColor: "#1473E6", fillOpacity: 1 }).addTo(waterLayer).on("click", open); continue; }
+      L.polyline(pts, { color: "#FF4D3D", weight: Math.max(6, stripPx(m, pts[0][0], map.getZoom())), opacity: 0.38, lineCap: "round", lineJoin: "round" }).addTo(waterLayer).on("click", open);
+      L.polyline(pts, { color: "#1473E6", weight: 4, interactive: false }).addTo(waterLayer);
+    }
+    const far = [...new Set(waters.map((w) => WATERS[w.kind]?.name && `${backFrom(w, on)} m from a ${{ drain: "drain", river: "river", lake: "lough", well: "well", supply: "public supply", sink: "swallow hole" }[w.kind]}${w.steep ? " on steep ground" : ""}`).filter(Boolean))];
+    status(draw.on ? "" : far.length ? `Slurry stays ${far.join(", ")}${day.open ? "" : ", from 1 February"}.` : "");
+  };
+  function waterSheet(w, line, m) { // a new one (line), or one that's been tapped
+    const can = canWrite(space.role, "waters"); const k = w ? WATERS[w.kind] : WATERS[draw.water];
+    const b = el(html`<form novalidate><p class="sheet-lead">${w ? `Slurry and manure stay ${m} m back` : k.name}</p><div class="form-group">${textField({ name: "name", label: "Name", value: w?.name || "", placeholder: "e.g. bottom sheugh", optional: true })}</div>${k.buffer ? html`<h2 class="group-label" style="margin-top:16px">Slope of the ground beside it</h2>${segmented("steep", [{ value: "", label: "Under 15%" }, { value: "1", label: "Over 15%" }], w?.steep ? "1" : "")}<p class="hint">15% is about 1 m of fall in every 7 m. ${k.buffer === "lake" ? "Slurry stays 20 m back. That goes up to 30 m on steep ground, in February, and from 30 September to 15 October." : "Slurry stays 10 m back. That goes up to 15 m on steep ground, in February, and from 30 September to 15 October. With a dribble bar or trailing shoe, on ground under 10%, it can be 3 m (5 m on those dates)."} Fertiliser stays ${FERT_BACK[k.buffer][0]} m back, or ${FERT_BACK[k.buffer][1]} m on steep ground.</p>` : ""}${w && can ? html`<button type="button" class="text-btn danger" data-del style="margin-top:12px">Take it off the map</button>` : ""}</form>`);
+    const fm = wireForm(b); const btn = el(html`<button type="button" class="btn">Save</button>`); const sh = openSheet({ title: w ? w.name || k.name : "Save it on the map", body: b, footer: can ? btn : null, cancelText: can ? "Cancel" : "Done" });
+    if (!can) b.querySelectorAll("input").forEach((x) => (x.disabled = true));
+    const kind = draw.water; btn.onclick = () => { const v = fm.values(); const set = { name: v.name, ...(k.buffer ? { steep: v.steep === "1" } : {}) }; if (w) updateRecord(space.id, "waters", w, set); else addRecord(space.id, "waters", { kind, line, ...set }); sh.close(true, { force: true }); toast("Saved on the map"); refresh(); };
+    const del = b.querySelector("[data-del]"); if (del) del.onclick = () => { softDelete(space.id, "waters", w.id); sh.close(true, { force: true }); toast("Taken off the map", { action: "Undo", duration: 6000, onAction: () => { restore(space.id, "waters", w.id); refresh(); } }); refresh(); };
+  }
+  function pickWater() {
+    const b = el(html`<div><div class="list">${Object.entries(WATERS).map(([k, x]) => html`<button type="button" class="row no-lead" data-k="${k}"><span class="main"><span class="primary">${x.name}</span><span class="secondary">${x.point ? "Tap the spot" : "Tap along it"}</span></span><span class="chev">${raw(icon("chevron"))}</span></button>`)}</div><p class="hint">The app shades the strip where slurry and manure can't go.</p></div>`);
+    const sh = openSheet({ title: "What is it?", body: b }); b.querySelectorAll("[data-k]").forEach((x) => (x.onclick = () => { sh.close(true, { force: true }); setTimeout(() => startDraw(null, x.dataset.k), 250); }));
+  }
   const paintEdges = () => {
     labelLayer.clearLayers(); const f = fields.find((x) => x.id === selected); if (!f || draw.on) return;
     for (const s of fieldSides(f.polygon).sides) L.marker(s.mid, { interactive: false, keyboard: false, icon: L.divIcon({ className: "edge-lbl", html: `<span>${mFmt(s.len)}</span>`, iconSize: [0, 0] }) }).addTo(labelLayer);
@@ -115,13 +157,14 @@ export default async function mapTab(farm) {
     const card = $("[data-card]"); const f = fields.find((x) => x.id === selected);
     if (!f || draw.on) { card.hidden = true; return; }
     const round = fieldSides(f.polygon).perimeter; const can = canWrite(f.ledger.role, "fields");
-    card.replaceChildren(el(html`<div class="map-card-in"><span class="fc-swatch" style="background:${lineOf(f)}"></span><span class="fc-text"><b>${f.name}</b><span>${num(Number(f.acreage) || 0, 1)} ac${round ? ` · ${mFmt(round)} round` : ""} · ${f.type || ""}${headline(f) ? ` · ${headline(f)}` : ""}</span></span>
-      ${can ? html`<button type="button" class="map-chip" data-redraw>Redraw</button><button type="button" class="map-chip go" data-edit>Edit</button>` : html`<button type="button" class="map-chip" data-edit>Details</button>`}<button type="button" class="map-x" data-close aria-label="Close">×</button></div>`));
+    card.replaceChildren(el(html`<div class="map-card-in"><span class="fc-swatch" style="background:${colOf(f)}"></span><span class="fc-text"><b>${f.name}</b><span>${num(Number(f.acreage) || 0, 1)} ac${round ? ` · ${mFmt(round)} round` : ""} · ${f.type || ""}${!soil && headline(f) ? ` · ${headline(f)}` : ""}</span></span>
+      ${soil ? html`<button type="button" class="map-chip go" data-plan>Plan</button>` : can ? html`<button type="button" class="map-chip" data-redraw>Redraw</button><button type="button" class="map-chip go" data-edit>Edit</button>` : html`<button type="button" class="map-chip" data-edit>Details</button>`}<button type="button" class="map-x" data-close aria-label="Close">×</button></div>`));
     card.hidden = false;
     card.querySelector("[data-close]").onclick = () => select(null);
-    card.querySelector("[data-edit]").onclick = () => fieldSheet(f);
+    const ed = card.querySelector("[data-edit]"); if (ed) ed.onclick = () => fieldSheet(f); const pl = card.querySelector("[data-plan]"); if (pl) pl.onclick = () => openPlan(f);
     const rd = card.querySelector("[data-redraw]"); if (rd) rd.onclick = () => startDraw(f);
   };
+  async function openPlan(f) { const [{ openField }, d] = await Promise.all([import("./field-plan.js"), loadPayment(farm, todayStr())]); openField(d, f.id, () => refresh()); }
   const jumpField = (f) => { map.fitBounds(f.polygon.map((x) => [x.lat, x.lng]), { padding: [30, 30], maxZoom: 18 }); select(f.id); };
   const paintJump = () => {
     const bar = $("[data-jump]"); const drawn = fields.filter((f) => f.polygon?.length > 2);
@@ -131,7 +174,7 @@ export default async function mapTab(farm) {
       ${farmP || postcode ? html`<button type="button" class="map-chip" data-j="farm">Farm</button>` : ""}
       ${places.filter((p) => p !== farmP).map((p) => html`<button type="button" class="map-chip" data-j="place" data-id="${p.id}">${p.name}</button>`)}
       ${drawn.length > 1 ? html`<button type="button" class="map-chip" data-j="all">All fields</button>` : ""}
-      ${drawn.map((f) => html`<button type="button" class="map-chip fchip" data-j="field" data-id="${f.id}" style="--fc:${lineOf(f)}">${f.name}</button>`)}
+      ${drawn.map((f) => html`<button type="button" class="map-chip fchip" data-j="field" data-id="${f.id}" style="--fc:${colOf(f)}">${f.name}</button>`)}
       ${space ? html`<button type="button" class="map-chip" data-j="places">${raw(icon("plus"))}Places</button>` : ""}</div>`));
     bar.onclick = (e) => {
       const b = e.target.closest("[data-j]"); if (!b || !map) return; const k = b.dataset.j;
@@ -187,7 +230,7 @@ export default async function mapTab(farm) {
 
   // ---------- grass growth ----------
   function setMode(mode) {
-    store.set("fl-imagery", mode);
+    store.set("fl-imagery", mode); soil = mode === "soil"; const wb = $("[data-water]"); if (wb) wb.hidden = !soil;
     body.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("on", b.dataset.mode === mode));
     if (mode === "growth") {
       if (!growth) {
@@ -205,6 +248,7 @@ export default async function mapTab(farm) {
       }
       growth.addTo(map); status("Grass growth: newest clear satellite pass in the last 60 days. Brown = bare, green = strong, white = cloud.");
     } else { if (growth && map.hasLayer(growth)) map.removeLayer(growth); status(""); }
+    paintFields(); paintList(); paintJump();
   }
 
   // ---------- full screen ----------
@@ -216,9 +260,9 @@ export default async function mapTab(farm) {
   }
 
   // ---------- drawing a field ----------
-  function startDraw(editing = null) {
-    if (!map) return; draw.on = true; draw.pts = []; draw.editing = editing; select(null);
-    $("[data-draw]").hidden = false; $("[data-hint]").textContent = editing ? `Redrawing ${editing.name}: tap each corner, then Finish.` : "Tap the map at each corner of the field, then tap Finish. Zoom in for a tight line.";
+  function startDraw(editing = null, water = null) {
+    if (!map) return; draw.on = true; draw.pts = []; draw.editing = editing; draw.water = water; select(null); status("");
+    $("[data-draw]").hidden = false; $("[data-hint]").textContent = water ? (WATERS[water].point ? "Tap the spot, then Finish." : "Tap along the water from one end to the other, then Finish.") : editing ? `Redrawing ${editing.name}: tap each corner, then Finish.` : "Tap the map at each corner of the field, then tap Finish. Zoom in for a tight line.";
     map.doubleClickZoom.disable(); draw.autoFull = !full; if (!full) setFull(true); paintDraw();
     setTimeout(() => drawableView(editing), 90); // after full screen has resized the map
   }
@@ -233,18 +277,20 @@ export default async function mapTab(farm) {
     if (drawnF.length) { map.fitBounds(drawnF.flatMap((f) => f.polygon.map((x) => [x.lat, x.lng])), { padding: [30, 30], maxZoom: 17 }); return; }
     $("[data-hint]").textContent = "Add your postcode in Settings → Farm details so the map opens on your farm. For now, zoom in on the field, then tap its corners.";
   }
-  function stopDraw() { draw.on = false; draw.pts = []; draw.editing = null; drawLayer.clearLayers(); $("[data-draw]").hidden = true; map.doubleClickZoom.enable(); if (draw.autoFull && full) setFull(false); draw.autoFull = false; paintFields(); }
+  function stopDraw() { draw.on = false; draw.pts = []; draw.editing = null; draw.water = null; drawLayer.clearLayers(); $("[data-draw]").hidden = true; map.doubleClickZoom.enable(); if (draw.autoFull && full) setFull(false); draw.autoFull = false; paintFields(); }
   function paintDraw() {
     drawLayer.clearLayers();
     draw.pts.forEach((p) => L.circleMarker(p, { radius: 6, color: "#fff", weight: 2, fillColor: "#A8432F", fillOpacity: 1 }).addTo(drawLayer));
-    if (draw.pts.length >= 2) L.polygon(draw.pts, { color: "#A8432F", weight: 2, dashArray: "6,6", fillOpacity: 0.15 }).addTo(drawLayer);
-    const n = draw.pts.length; const ac = n >= 3 ? areaAcres(draw.pts.map(([lat, lng]) => ({ lat, lng }))) : 0;
-    $("[data-count]").textContent = n >= 3 ? `${n} pts · ${num(ac, 2)} ac` : `${n} point${n === 1 ? "" : "s"}`;
-    $("[data-undo]").disabled = !n; $("[data-finish]").disabled = n < 3;
+    if (draw.water && draw.pts.length >= 2) L.polyline(draw.pts, { color: "#1473E6", weight: 4 }).addTo(drawLayer);
+    if (!draw.water && draw.pts.length >= 2) L.polygon(draw.pts, { color: "#A8432F", weight: 2, dashArray: "6,6", fillOpacity: 0.15 }).addTo(drawLayer);
+    const n = draw.pts.length; const least = draw.water ? (WATERS[draw.water].point ? 1 : 2) : 3; const ac = !draw.water && n >= 3 ? areaAcres(draw.pts.map(([lat, lng]) => ({ lat, lng }))) : 0;
+    $("[data-count]").textContent = ac ? `${n} pts · ${num(ac, 2)} ac` : `${n} point${n === 1 ? "" : "s"}`;
+    $("[data-undo]").disabled = !n; $("[data-finish]").disabled = n < least;
   }
   $("[data-undo]").onclick = () => { draw.pts.pop(); paintDraw(); };
   $("[data-cancel]").onclick = () => stopDraw();
   $("[data-finish]").onclick = () => {
+    if (draw.water) { const line = draw.pts.map(([lat, lng]) => ({ lat, lng })); const k = draw.water; stopDraw(); draw.water = k; waterSheet(null, line); draw.water = null; return; }
     const poly = draw.pts.map(([lat, lng]) => ({ lat, lng })); const acres = Math.round(areaAcres(poly) * 100) / 100; const f = draw.editing;
     stopDraw();
     if (f) { updateRecord(f.ledger.id, "fields", f, { polygon: poly, acreage: acres }); toast(`${f.name} redrawn · ${num(acres, 2)} acres`); refresh(f.id); }
@@ -258,6 +304,7 @@ export default async function mapTab(farm) {
     const b = el(html`<form novalidate><div class="form-group">${textField({ name: "name", label: "Field name", value: f?.name || "", autofocus: !f })}${textField({ name: "acreage", label: "Acres", value: acres, inputmode: "decimal" })}${selectField({ name: "type", label: "Use", value: f?.type || "Grazing", options: USES.map((u) => ({ value: u, label: u })) })}${textField({ name: "description", label: "Notes", value: f?.description || "", optional: true })}</div>
       ${drawn ? html`<p class="hint">Worked out from the boundary you drew: ${num(drawn.acreage, 2)} acres. Change it if your maps say different.</p>` : f && f.polygon?.length > 2 ? html`<p class="hint">Drawn boundary: about ${num(areaAcres(f.polygon) || 0, 2)} acres.</p>` : can ? html`<p class="hint">Not on the map yet — use “Draw boundary” to trace it.</p>` : ""}
       ${units.length ? html`<h2 class="group-label" style="margin-top:20px">In this field</h2><div class="form-group" data-stock>${units.map((u) => { const inF = f && (stock.get(f.id) || []).includes(u); const other = !inF && fields.find((x) => x.id !== f?.id && (stock.get(x.id) || []).includes(u)); return checkRow(`u:${u.key}`, `${u.name} · ${headWord(u.type, u.n)}`, !!inF, other ? `Now in ${other.name}` : u.ledger.name); })}</div><p class="hint">Tick the groups and mobs grazing here. The map shows the head count on the field.</p>` : ""}
+      ${f && soilView ? html`<div class="btn-col" style="margin-top:16px"><button type="button" class="btn secondary" data-plan>${raw(icon("document"))}Soil result and plan</button></div>` : ""}
       ${f && can ? html`<div class="btn-col" style="margin-top:16px"><button type="button" class="btn secondary" data-redraw>${f.polygon?.length > 2 ? "Redraw boundary on the map" : "Draw boundary on the map"}</button><button type="button" class="btn secondary" style="color:var(--late)" data-del>${raw(icon("trash"))}Delete this field</button></div>` : ""}</form>`);
     if (!can) b.querySelectorAll("input,select").forEach((i) => (i.disabled = true));
     const btn = el(html`<button type="button" class="btn">Save field</button>`);
@@ -276,6 +323,7 @@ export default async function mapTab(farm) {
       }
       sh.close(true, { force: true }); toast("Field saved"); refresh(id);
     };
+    const pb = b.querySelector("[data-plan]"); if (pb) pb.onclick = () => { sh.close(true, { force: true }); setTimeout(() => openPlan(f), 300); };
     const rd = b.querySelector("[data-redraw]"); if (rd) rd.onclick = () => { sh.close(true, { force: true }); setTimeout(() => startDraw(f), 250); };
     const del = b.querySelector("[data-del]");
     if (del) del.onclick = async () => {
@@ -310,6 +358,8 @@ export default async function mapTab(farm) {
   async function refresh(focusId) { await new Promise((r) => setTimeout(r, 80)); await load(); paintList(); paintJump(); paintFields(); if (focusId) { const f = fields.find((x) => x.id === focusId); if (f && f.polygon?.length > 2) jumpField(f); } }
 
   await load(); paintList();
+  const wa = $("[data-water]"); if (wa) wa.onclick = pickWater;
+  body.querySelectorAll("[data-need]").forEach((b) => (b.onclick = () => { need = b.dataset.need; store.set("fl-need", need); select(null); paintList(); paintJump(); }));
   const dn = $("[data-drawnew]"); if (dn) dn.onclick = () => startDraw(null);
   $("[data-full]").onclick = () => setFull(!full);
   body.querySelectorAll("[data-mode]").forEach((b) => (b.onclick = () => map && setMode(b.dataset.mode)));
@@ -329,12 +379,13 @@ export default async function mapTab(farm) {
       photo = L.tileLayer(`${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 20, maxNativeZoom: 19, attribution: "Tiles &copy; Esri" }).addTo(map);
       L.tileLayer(`${ESRI}/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 20, maxNativeZoom: 19, opacity: 0.9, zIndex: 2 }).addTo(map);
       L.tileLayer(`${ESRI}/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 20, maxNativeZoom: 19, zIndex: 2 }).addTo(map);
-      fieldLayer = L.layerGroup().addTo(map); labelLayer = L.layerGroup().addTo(map); drawLayer = L.layerGroup().addTo(map);
-      map.on("click", (e) => { if (draw.on) { if (map.getZoom() < 14) { toast("Zoom in on the field first (pinch or +), then tap its corners."); return; } draw.pts.push([e.latlng.lat, e.latlng.lng]); paintDraw(); } else if (selected) select(null); });
+      fieldLayer = L.layerGroup().addTo(map); waterLayer = L.layerGroup().addTo(map); labelLayer = L.layerGroup().addTo(map); drawLayer = L.layerGroup().addTo(map);
+      map.on("click", (e) => { if (draw.on) { if (map.getZoom() < 14) { toast("Zoom in on the field first (pinch or +), then tap its corners."); return; } if (draw.water && WATERS[draw.water].point) draw.pts = []; draw.pts.push([e.latlng.lat, e.latlng.lng]); paintDraw(); } else if (selected) select(null); });
+      map.on("zoomend", () => { if (soil && !draw.on) paintWater(); });
       paintFields(); paintJump();
       const drawn = fields.filter((f) => f.polygon?.length > 2);
       if (!(await goFarm(false)) && drawn.length) map.fitBounds(drawn.flatMap((f) => f.polygon.map((x) => [x.lat, x.lng])), { padding: [24, 24], maxZoom: 17 });
-      if (store.get("fl-imagery") === "growth") setMode("growth");
+      const was = store.get("fl-imagery"); if (was === "growth" || (was === "soil" && soilView)) setMode(was);
     } catch (e) { console.error(e); $("[data-map]").replaceChildren(el(html`<div class="center t-callout ink-2" style="padding:40px 16px">The map couldn't load. Your fields are listed below.</div>`)); }
   };
   const destroy = () => { stopGps(); document.documentElement.classList.remove("map-is-full"); if (map) map.remove(); };
