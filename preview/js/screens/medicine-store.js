@@ -55,10 +55,23 @@ export async function disposePicker(ledger, other = null) {
 
 /** Add a bottle, or change one (r). like: another bottle of the same medicine, so its label is filled in.
  *  ledger = a sector ledger or the farm's own space. */
-export function medicineSheet(ledger, bottle = null, { like = null } = {}) {
+/** A photographed box: what its code and words say, with the last bottle of the same medicine for the doses.
+ *  scan: { text, code, files }; keep: what had been typed already. */
+export async function medicineFromScan(ledger, scan, keep = {}) {
+  const [{ readMedicine, withCode }, { sameCode }, known] = await Promise.all([import("../services/read-paper.js"), import("../services/barcode.js"), bottlesNow(ledger).catch(() => [])]);
+  const med = withCode(readMedicine(scan.text, { known: known.map((p) => p.name) }), scan.code); const newest = [...known].sort((a, b) => String(b.boughtOn || "").localeCompare(String(a.boughtOn || "")));
+  const byCode = med.gtin ? newest.find((p) => sameCode(p.gtin, med.gtin)) : null; const like = byCode || (med.proved.has("name") ? newest.find((p) => sameName(p, { name: med.name })) : null) || null;
+  return medicineSheet(ledger, null, { like, read: { ...med, name: like?.name || med.name, byCode: !!byCode }, scan, keep });
+}
+/** like: another bottle of this one. read, scan, keep: see medicineFromScan. */
+export function medicineSheet(ledger, bottle = null, { like = null, read = null, scan = null, keep = {} } = {}) {
   const r = bottle; const from = bottle || like;
   const { home, can } = storePlace(ledger); const types = typesOn(ledger); const mine = kindOf(ledger.type);
-  const has = from?.animals || {}; const farm = farmKinds(ledger.farmId);
+  const farm = farmKinds(ledger.farmId);
+  // a first box: the label's own dose and withdrawal, only when it gives one set of figures for one of the farm's animals
+  const only = read && !like && !read.several ? (read.kinds.length === 1 ? read.kinds[0] : !read.kinds.length && farm.length === 1 ? farm[0] : null) : null;
+  const fromLabel = only && farm.includes(only) ? labelOf({ rateAmount: read.rateAmount && read.rateKg ? read.rateAmount : null, rateKg: read.rateAmount && read.rateKg ? read.rateKg : null, wdMeat: read.wdMeat, ...(only === "cattle" ? { wdMilkHours: read.wdMilkHours } : {}) }) : {};
+  const has = from?.animals || (Object.keys(fromLabel).length ? { [only]: fromLabel } : {});
   // this ledger's own animal first, then the others on the farm and any it's already set up for
   const kinds = ANIMAL_KINDS.map(([k]) => k).filter((k) => farm.includes(k) || has[k] || k === mine).sort((a, b) => (b === mine) - (a === mine));
   const picked = Object.keys(has).length ? Object.keys(has) : mine ? [mine] : kinds.length === 1 ? kinds : [];
@@ -73,17 +86,19 @@ export function medicineSheet(ledger, bottle = null, { like = null } = {}) {
   const body = el(html`<form novalidate class="med-form">
     ${r && can ? html`<div class="bottle-acts">${gone ? html`<p class="hint" style="margin:0 0 8px">Taken out of the store on ${listDateY(gone).slice(4)}. Its records are kept.</p><button type="button" class="btn secondary" data-back>Put it back in the store</button>` : html`<button type="button" class="btn secondary" data-empty>${raw(icon("check"))}It's empty: take it out</button><button type="button" class="btn secondary" data-another>${raw(icon("plus"))}Add another bottle</button>`}</div>` : ""}
     ${gaps.length ? html`<p class="info-card" data-gaps style="margin-bottom:12px">${raw(icon("info"))}<span>DAERA's purchase page still needs: ${gaps.join(", ")}.</span></p>` : ""}
-    <div class="form-group">${textField({ name: "name", label: "Medicine", value: from?.name || "", placeholder: "e.g. Draxxin", autofocus: !from })}
-      ${selectField({ name: "unit", label: "Measured in", value: from?.unit || "ml", options: units.map((u) => ({ value: u, label: u })) })}</div>
+    ${!r && can ? html`<button type="button" class="btn secondary" data-scan style="margin-bottom:12px">${raw(icon("camera"))}${read ? "Photo another side of the box" : "Scan the box"}</button>` : ""}${read ? scanNote(read, like, fromLabel) : ""}
+    <div class="form-group">${textField({ name: "name", label: "Medicine", value: from?.name || read?.name || keep.name || "", placeholder: "e.g. Draxxin", autofocus: !from })}
+      ${selectField({ name: "unit", label: "Measured in", value: from?.unit || read?.unit || "ml", options: units.map((u) => ({ value: u, label: u })) })}</div>
     ${kinds.length > 1 ? html`<p class="form-label">Which animals is it for?</p>${chipGroup("kinds", kinds.map((k) => ({ value: k, label: kindName(k) })), picked)}` : ""}
     ${Object.keys(old).length ? html`<p class="hint" data-old>Saved before without saying which animal: ${[doseRateText(old, from.unit), old.wdMeat != null ? `meat ${old.wdMeat} days` : ""].filter(Boolean).join(", ")}. Check the label and add it to the right one.</p>` : ""}
     ${kinds.map(block)}
     <p class="form-label">On this bottle</p>
-    <div class="form-group">${pair(textField({ name: "batch", label: "Batch number", value: batchOf(r), placeholder: "On the bottle" }), textField({ name: "expiry", label: "Expiry date", type: /^\d{4}-|^$/.test(expiryOf(r)) ? "date" : "text", value: expiryOf(r) }))}</div>
+    <div class="form-group">${pair(textField({ name: "batch", label: "Batch number", value: batchOf(r) || read?.batch || keep.batch || "", placeholder: read ? "Couldn't read it" : "On the bottle" }), textField({ name: "expiry", label: "Expiry date", type: /^\d{4}-|^$/.test(expiryOf(r)) ? "date" : "text", value: expiryOf(r) || read?.expiry || keep.expiry || "" }))}</div>
     <p class="form-label">When you bought it</p>
-    <div class="form-group">${pair(textField({ name: "boughtOn", label: "Date bought", type: "date", value: r ? r.boughtOn || "" : todayStr() }), textField({ name: "quantity", label: "Quantity bought", value: r?.quantity || "", placeholder: "e.g. 100 ml" }))}
-      ${textField({ name: "source", label: "Bought from", value: from?.source || "", placeholder: "Vet or supplier's full name" })}<datalist id="${lid}"></datalist>
+    <div class="form-group">${pair(textField({ name: "boughtOn", label: "Date bought", type: "date", value: r ? r.boughtOn || "" : keep.boughtOn || todayStr() }), textField({ name: "quantity", label: "Quantity bought", value: r?.quantity || keep.quantity || read?.size || "", placeholder: "e.g. 100 ml" }))}
+      ${textField({ name: "source", label: "Bought from", value: keep.source || from?.source || "", placeholder: "Vet or supplier's full name" })}<datalist id="${lid}"></datalist>
       <div data-addr hidden>${textField({ name: "sourceAddress", label: "Their address", value: r?.sourceAddress || "", placeholder: "DAERA needs it the first time" })}</div></div>
+    ${toCheck(read, fromLabel).length ? html`<div class="form-group" style="margin-top:12px">${checkRow("checked", `I've checked the ${toCheck(read, fromLabel).join(", ")} against the box`, false)}</div>` : ""}
     ${r && can ? html`<div class="bottle-more">${gone ? "" : html`<button type="button" class="text-btn" data-dispose>Dispose of what's left</button>`}<button type="button" class="text-btn danger" data-del>Added by mistake: delete it</button></div>` : ""}</form>`);
   body.querySelector("[name=source]").setAttribute("list", lid);
   if (!can) body.querySelectorAll("input,select,.chip").forEach((i) => (i.disabled = true));
@@ -94,6 +109,7 @@ export function medicineSheet(ledger, bottle = null, { like = null } = {}) {
     const v = f.values(); if (!v.name.trim()) return "Name the medicine to save"; if (kinds.length && !on(v).length) return "Choose which animals it's for";
     for (const k of on(v)) { const a = n(v[`${k}_rateAmount`]), kg = n(v[`${k}_rateKg`]); const w = on(v).length > 1 ? `${kindName(k)}: ` : ""; if (!!a !== !!kg) return a ? `${w}${w ? "say" : "Say"} how many kg that dose is for` : `${w}${w ? "add" : "Add"} the dose amount`; }
     if (!r) { const need = [["batch", "Add the batch number"], ["expiry", "Add the expiry date"], ["boughtOn", "Add the date you bought it"], ["quantity", "Add how much you bought"], ["source", "Say who you bought it from"]].find(([x]) => !String(v[x] || "").trim()); if (need) return need[1]; }
+    if (toCheck(read, fromLabel).length && !v.checked) return "Check it against the box, then tick";
     return null;
   };
   const paint = () => {
@@ -106,16 +122,20 @@ export function medicineSheet(ledger, bottle = null, { like = null } = {}) {
     guardButton(btn, word, missing);
   };
   f.onChange(paint); paint();
-  const start = JSON.stringify(f.values());
-  const sh = openSheet({ title: r ? r.name : like ? `Another ${like.name}` : "Add a medicine", body, footer: can ? btn : null, cancelText: can ? "Cancel" : "Done", isDirty: () => can && JSON.stringify(f.values()) !== start, discardTitle: "Discard this medicine?" });
+  const start = read ? "" : JSON.stringify(f.values());
+  const sh = openSheet({ title: r ? r.name : read ? "Check the medicine" : like ? `Another ${like.name}` : "Add a medicine", body, footer: can ? btn : null, cancelText: can ? "Cancel" : "Done", isDirty: () => can && JSON.stringify(f.values()) !== start, discardTitle: "Discard this medicine?" });
   bottlesNow(ledger).then((l) => { known = l; body.querySelector("datalist").append(...[...new Set(l.map((p) => p.source).filter(Boolean))].map((s) => new Option(s))); paint(); }).catch(() => {});
   const at = r ? placeOf(ledger, r) : home; // one kept in a Beef or Dairy ledger's own list is changed where it lives
   btn.onclick = () => {
     if (missing()) return; const v = f.values(); const rec = cleanMedicine(v); if (body.querySelector("[data-addr]").hidden && !r?.sourceAddress) delete rec.sourceAddress;
     rec.animals = Object.fromEntries(on(v).map((k) => [k, labelOf(Object.fromEntries(["rateAmount", "rateKg", "dosePerHead", "wdMeat", "wdMilkHours", "wdEggs"].map((x) => [x, v[`${k}_${x}`]])))]));
+    if (!r && (read?.gtin || like?.gtin)) rec.gtin = read?.gtin || like.gtin; // next time the stripes alone say what it is
     if (r) updateRecord(at, "medProducts", asRecord(r), { ...rec, ...clearOld(r) }); else addRecord(home, "medProducts", rec);
     sh.close(true, { force: true }); toast(`${rec.name} ${r ? "saved" : "is in the medicine store"}`);
   };
+  const sc = body.querySelector("[data-scan]");
+  if (sc) sc.onclick = async () => { const { pickFiles } = await import("../services/photo-image.js"); const files = await pickFiles({ camera: true, multiple: false }); if (!files.length) return; const v = f.values(); const typed = {}; for (const k of ["name", "batch", "expiry", "quantity", "source", "boughtOn"]) if (v[k] && v[k] !== (read?.[k] ?? "")) typed[k] = v[k];
+    sh.close(true, { force: true }); setTimeout(() => import("../ui/photo-first.js").then((m) => m.photoFirst(files, { ledgers: [ledger], as: "medicine", more: scan, keep: typed })), 250); };
   const d = body.querySelector("[data-del]");
   if (d) d.onclick = async () => { if (await confirmSheet({ title: `Delete ${called(r)}?`, body: "Only for a bottle you never had: its line comes off the purchase record too. If it's just empty, choose “It's empty: take it out” instead. Treatments already recorded stay as they are.", confirm: "Delete", danger: true })) { softDelete(at, "medProducts", r.id); sh.close(true, { force: true }); toast("Deleted"); } };
   const act = (sel, fn) => body.querySelector(sel)?.addEventListener("click", () => { sh.close(true, { force: true }); fn(); });
@@ -123,6 +143,16 @@ export function medicineSheet(ledger, bottle = null, { like = null } = {}) {
   act("[data-back]", () => { unfinishBottle(ledger, r); toast(`${called(r)} is back in the store`); });
   act("[data-another]", () => setTimeout(() => medicineSheet(ledger, null, { like: r }), 60)); act("[data-dispose]", () => setTimeout(() => disposeSheet(ledger, r), 60));
   return sh.done;
+}
+
+/** Read from the words, not proved by the code: looked at by the farmer before it can be saved. */
+function toCheck(read, fromLabel = {}) {
+  if (!read) return []; return [[read.batch && !read.proved.has("batch"), "batch number"], [read.expiry && !read.proved.has("expiry"), "expiry date"], [fromLabel.rateAmount != null, "dose"], [fromLabel.wdMeat != null || fromLabel.wdMilkHours != null, "withdrawal"]].filter(([x]) => x).map(([, w]) => w);
+}
+function scanNote(read, like, fromLabel) {
+  const no = [[read.name, "the name"], [read.batch, "the batch number"], [read.expiry, "the expiry date"]].filter(([v]) => !v).map(([, w]) => w); const gone = read.expiry && read.expiry < todayStr();
+  return html`<div class="info-card" data-scan-note style="margin-bottom:12px">${raw(icon("info"))}<span>${like ? `${read.byCode ? "You've scanned this one before" : "You've had this one before"}. The doses and withdrawals are the ones you saved then.` : Object.keys(fromLabel).length ? "Read from the box. Check every figure against the label." : read.several ? "The label has different doses or withdrawals on it. Put in the ones for your animals." : "The dose and withdrawal have to come from the label."}${no.length ? ` Couldn't read ${no.join(" or ")}: photo that side, or type it in.` : ""}</span></div>
+    ${gone ? html`<div class="warn-card" style="margin-bottom:12px">${raw(icon("alert"))}<span>The expiry date read from it has passed. Check the box before you use it.</span></div>` : ""}`;
 }
 
 /** What tells one bottle from the next. */

@@ -49,9 +49,6 @@ a.num-tile{color:var(--ink);text-decoration:none}
 .scroll-chips::-webkit-scrollbar{display:none}
 .scroll-chips .chip{flex:none;height:40px;padding:0 14px}
 .chip .count{font-weight:400;color:var(--ink-2);margin-left:4px}
-.search-field{display:flex;align-items:center;gap:8px;background:var(--surface);border-radius:var(--r-md);padding:0 14px;min-height:52px}
-.search-field svg{color:var(--ink-3);flex:none}
-.search-field input{flex:1;border:0;background:transparent;font:inherit;font-size:17px;min-height:48px;color:var(--ink);outline:none}
 .filter-bar{display:flex;flex-direction:column;gap:10px;margin:12px 0}
 .cow-head{display:flex;gap:16px;align-items:center;margin:8px 4px 12px}
 .cow-head .big{font-size:44px;line-height:48px;font-weight:800;letter-spacing:-.02em;min-width:72px}

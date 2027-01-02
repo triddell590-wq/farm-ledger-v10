@@ -36,8 +36,8 @@ function addDeath_(snap, { flockId, date, n, cause }) {
   return addRecord(snap.lid, "days", clean({ houseId: f.houseId, flockId, date, deaths, dead, culled, alive: aliveAt(snap.c, f, date), wk: ageWeeks(f, date) ?? undefined, partial: true, byName: me() }), dayId(flockId, date), { merge: true });
 }
 /** An egg sale, honesty-box take or eggs given away: the eggs always, the £ only for money roles. */
-function saveSale_(snap, { date, customerId, eggs, amount, paid = true, kind = "sale", sizes }) {
-  const saleId = addRecord(snap.lid, "eggSales", clean({ date, kind, eggs: num(eggs) || 0, customerId: customerId || undefined, sizes: sizes && Object.values(sizes).some((x) => +x) ? sizes : undefined, byName: me() }));
+function saveSale_(snap, { date, customerId, eggs, amount, paid = true, kind = "sale", sizes, houseId }) {
+  const saleId = addRecord(snap.lid, "eggSales", clean({ date, kind, eggs: num(eggs) || 0, customerId: customerId || undefined, houseId: houseId || undefined, sizes: sizes && Object.values(sizes).some((x) => +x) ? sizes : undefined, byName: me() }));
   if (canMoney(snap) && num(amount)) {
     const fid = addRecord(snap.lid, "finance", clean({ kind: "revenue", category: "Eggs", amount: num(amount), date, paid: !!paid, paidOn: paid ? date : undefined, customerId: customerId || undefined, eggs: num(eggs) || 0, eggSaleId: saleId, source: "eggSale",
       note: kind === "honesty" ? "Honesty box" : undefined }));

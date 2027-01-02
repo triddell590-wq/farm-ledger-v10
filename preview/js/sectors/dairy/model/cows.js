@@ -47,6 +47,18 @@ export function lastDryOff(ix, a) { const l = listOf(ix.dryOffs, a); return l.le
 export function isDry(ix, a) { const d = lastDryOff(ix, a); const c = calvedDate(ix, a); return !!d && (!c || d.date > c); }
 export function dim(ix, a, today) { const c = calvedDate(ix, a); return c && !isDry(ix, a) ? daysBetween(c, today) : null; }
 
+/** Meat withdrawal still running on `date`: { until, product } or null. Same test as beef: the last
+ *  day counts as under withdrawal. */
+export function meatWithdrawal(meds, a, date) {
+  const tag = normTag(a.tag || ""); let hit = null;
+  for (const m of meds || []) {
+    const until = m.withdrawalEndDateMeat || m.meatOkFrom; if (m.deleted || m.notUsed || !until || until < date) continue;
+    if (!((m.animalIds || []).includes(a.id) || (tag && (m.animalTags || []).some((t) => normTag(t) === tag)))) continue;
+    if (!hit || until > hit.until) hit = { until, product: m.productName || "medicine" };
+  }
+  return hit;
+}
+
 /** milking | dry | heifer | calf | bull | other */
 export function groupOf(ix, a, today) {
   if (lactation(ix, a) > 0 || calvedDate(ix, a)) return isDry(ix, a) ? "dry" : "milking";

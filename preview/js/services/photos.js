@@ -31,7 +31,7 @@ export function savePhoto(lid, parent, prepared, { caption = "" } = {}) {
   parts.forEach((data, n) => b.set(`${coll(lid)}/${id}/chunks/${n}`, { n, data }));
   full.set(`${lid}/${id}`, toDataUrl(prepared.b64, doc.mime));
   local.add(id); emit("photos:pending", { lid, id, pending: true });
-  store.bg(b.commit().then(() => { local.delete(id); emit("photos:pending", { lid, id, pending: false }); }), "save photo");
+  const sent = b.commit(); sent.then(() => { local.delete(id); emit("photos:pending", { lid, id, pending: false }); }, () => {}); store.bg(sent, "save photo");
   return id;
 }
 

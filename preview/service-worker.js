@@ -1,4 +1,4 @@
-// build fl10-306b2f9c2ee8
+// build fl10-f7a7e191364e
 // Farm Ledger 10 service worker: keeps a full copy of the app on the phone so it opens with no
 // signal. The page and every other app file come from the saved copy first (refreshed behind);
 // satellite map tiles are cached as you look at them. Firebase traffic is left to Firebase's
@@ -59,6 +59,7 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(caches.open(OCR_CACHE).then((c) => c.match(e.request).then((hit) => hit || fetch(e.request).then((res) => { if (res && res.ok) c.put(e.request, res.clone()); return res; }))));
     return;
   }
+  if (url.origin === self.location.origin && url.pathname.endsWith("/notices.json")) return; // disease notices always come fresh (services/notices.js keeps its own last copy)
   if (url.origin === self.location.origin && e.request.mode !== "navigate" && !/\/(index\.html)?$/.test(url.pathname)) {
     e.respondWith(caches.open(CACHE).then((c) => c.match(e.request, { ignoreSearch: true }).then((hit) => hit || fetch(e.request).then((res) => {
       if (res && res.ok) c.put(e.request, res.clone());

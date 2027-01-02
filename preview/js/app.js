@@ -12,7 +12,9 @@ import * as router from "./core/router.js";
 import { mountShell, updateShell } from "./shell.js";
 import { session } from "./services/session.js";
 import { applyAppearance } from "./services/appearance.js";
-import { useSyncBackend } from "./screens/sync-sheet.js";
+import { startUnsaved } from "./services/unsaved.js";
+import { startNotices } from "./services/notices.js";
+import { useSyncBackend, openSyncSheet } from "./screens/sync-sheet.js";
 import { defineRoutes, guard } from "./routes.js";
 import { playSplash, endSplash } from "./ui/splash.js";
 import { toast } from "./ui/toast.js";
@@ -73,8 +75,9 @@ async function boot() {
   router.onScreenChange((s) => { updateShell(s); if (s.area !== "auth" && s.remember !== false) session.rememberPlace(router.currentPath()); });
   on("store:error", (d) => {
     const code = d && d.error && d.error.code;
-    if (code === "permission-denied") toast("That couldn't be saved — you don't have permission for that here.");
+    if (code === "permission-denied" && !d.writes) toast("That couldn't be opened. You don't have permission for it here.");
   });
+  startUnsaved((e) => toast(`Not saved: ${e.title}`, { action: "See it", duration: 6000, onAction: openSyncSheet }));
   on("router:error", () => toast("That screen didn't open. Try again."));
   // Tom's Morning Board: feed it from any Beef ledger he owns that carries a board token.
   const feeds = new Map();
@@ -89,6 +92,7 @@ async function boot() {
   endSplash();
   import("./screens/verify.js").then((v) => { v.watchConfirmed(); return v.checkSignIn(); }).catch((e) => console.warn("verify", e));
   // Bell count, app badge, "became late" notice, push token refresh (services/notify.js).
+  startNotices();
   import("./ui/clear-notice.js").then((c) => c.startClearing()).catch((e) => console.warn("clear", e));
   import("./services/notify.js").then((n) => n.startNotify()).catch((e) => console.warn("notify", e));
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost") && qs.get("sw") !== "0") {

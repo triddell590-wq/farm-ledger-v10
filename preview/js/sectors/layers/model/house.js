@@ -1,7 +1,7 @@
 // House rules (design/14 §8, §9.3, §10): space check, range check, lighting plan, dusk time,
 // days housed, the 1 June Bird Register helper.
-import { addDays, daysBetween } from "../../../core/dates.js";
-import { SPACE, LIGHT_TEMPLATE, AI_STATUS, SYSTEMS } from "./content.js";
+import { daysBetween } from "../../../core/dates.js";
+import { SPACE, LIGHT_TEMPLATE, aiStatus, SYSTEMS } from "./content.js";
 import { aliveAt, flockIn, weekOfAge, dateAtWeek, r1 } from "./flock.js";
 
 export const systemName = (v) => SYSTEMS.find((x) => x.v === +v)?.label || "";
@@ -64,11 +64,12 @@ export function ukOffsetMin(iso) {
 
 /** Housing order / AI state: content first, then the farmer's own open housing period with reason AI. */
 export function aiState(c, today = c.today) {
+  const st = aiStatus(c.region || "NI"); const order = st.housingOrder && (!st.orderFrom || st.orderFrom <= today);
   const own = (c.data.housing || []).filter((x) => x.from <= today && (!x.to || x.to >= today)).sort((a, b) => a.from.localeCompare(b.from));
   const aiOwn = own.find((x) => x.reason === "AI housing order");
-  const on = !!(AI_STATUS.housingOrder || aiOwn);
-  const from = AI_STATUS.housingOrder ? AI_STATUS.orderFrom : aiOwn?.from || null;
-  return { on, aipz: !!AI_STATUS.aipz || on, from, daysHoused: on && from ? daysBetween(from, today) + 1 : null, near: !!AI_STATUS.outbreakWithin10km, content: AI_STATUS, housedNow: own };
+  const on = !!(order || aiOwn);
+  const from = order ? st.orderFrom : aiOwn?.from || null;
+  return { on, aipz: (st.aipz && order) || on, from, daysHoused: on && from ? daysBetween(from, today) + 1 : null, near: st.outbreakWithin10km, content: st, housedNow: own };
 }
 
 /** 1 June Bird Register: birds by establishment number from each house's birds alive that day. */

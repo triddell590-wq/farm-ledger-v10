@@ -1,0 +1,40 @@
+{
+  "notices": [
+    {
+      "region": "NI",
+      "id": "btv-2026",
+      "topic": "bluetongue",
+      "title": "Bluetongue",
+      "sectors": [
+        "beef",
+        "sheep",
+        "dairy"
+      ],
+      "level": "info",
+      "text": "BTV-3 has been confirmed in Northern Ireland three times this season: 13 November, 24 November and 3 December. DAERA hasn't put movement limits on for it. Live cattle and sheep still can't come in from Great Britain. Tell DAERA straight away if you suspect it.",
+      "source": "DAERA",
+      "url": "https://www.daera-ni.gov.uk/articles/bluetongue-situation-northern-ireland",
+      "checkedOn": "2027-01-02",
+      "changedOn": "2026-12-03"
+    },
+    {
+      "region": "NI",
+      "id": "ai-2026",
+      "topic": "avian influenza",
+      "title": "Bird flu",
+      "sectors": [
+        "layers",
+        "broilers"
+      ],
+      "level": "due",
+      "housingOrder": true,
+      "aipz": true,
+      "from": "2026-11-19",
+      "text": "All poultry must be housed, or otherwise kept apart from wild birds. This has been the law across Northern Ireland since 19 November 2026. Bird gatherings are banned too.",
+      "source": "DAERA",
+      "url": "https://www.daera-ni.gov.uk/articles/avian-influenza-prevention-zone-aipz",
+      "checkedOn": "2027-01-02",
+      "changedOn": "2026-11-19"
+    }
+  ]
+}

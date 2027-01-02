@@ -50,10 +50,6 @@ export function antibioticFlag(text) {
   return null;
 }
 
-/** Poultry lines of the farm-wide disease banner (01-platform §16.1). */
-export const DISEASE_BANNER = [
-  { id: "ai-2026", species: ["poultry"], level: "info", text: "Bird flu: no housing order in NI · lifted 15 May 2026. Report any suspicion to DAERA.", checkedOn: "2026-10-15", source: "DAERA" },
-];
 // Region rule values (design/01 §17.1) are read through the shared loader
 // content/region-rules.js. Broiler keys not yet in the shared records (broilerDensity,
 // broilerSalmonella, fci, feedWithdrawal — asked of the Coordinator) fall back to the values

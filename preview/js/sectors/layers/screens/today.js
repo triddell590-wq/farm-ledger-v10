@@ -1,5 +1,9 @@
 // Laying hens → Today (design 2026-12-03): the day's egg count in one box a flock and a death in two
 // taps; laying %, the egg store, what's owed and the month's money (money roles); warnings and jobs.
+import { homeTop } from "../../../ui/today-top.js";
+import { coveredByStop } from "../../../sectors/dont-sell.js";
+import { homeBanners } from "../../../content/region-rules.js";
+import { noticeCard } from "../../../ui/notice-card.js";
 import { html, raw } from "../../../core/html.js";
 import { el } from "../../../ui/dom.js";
 import { icon } from "../../../ui/icons.js";
@@ -35,15 +39,17 @@ export default async function today(ctx) {
     const layNow = layDay ? (() => { let e = 0, h = 0; for (const f of liveFlocks(c, layDay)) { const d = (snap.data.days || []).find((x) => !x.deleted && x.flockId === f.id && x.date === layDay); const a = aliveAt(c, f, layDay); if (d && a > 0) { e += +d.eggsTotal || 0; h += a; } } return h ? (e / h) * 100 : null; })() : null;
     const t = layTrend(c); const st = storeOf(c); const ow = money ? owing(snap.data.finance) : null;
     const needCount = !c.s.storeFrom && (snap.data.days || []).length && canWriteMeta(snap.role, "settings");
-    const alerts = uncleared(snap.lid, layerAlerts(c)); const jobs = todayTasks(c);
+    const alerts = uncleared(snap.lid, layerAlerts(c)).filter((a) => !coveredByStop(a)); const jobs = todayTasks(c);
     return html`<div>${head}
       ${canLog ? html`<div class="card pad ly-daybox">${flocks.map((f) => { const d = dayOf(f); return html`<div class="ly-dayrow">
           <label for="eggs-${f.id}">${many ? f.name || f.breed || "Flock" : "Eggs today"}</label>
           <input id="eggs-${f.id}" name="eggs-${f.id}" inputmode="numeric" pattern="[0-9]*" value="${d && !(d.partial && !d.eggsTotal) ? d.eggsTotal : ""}" placeholder="0" aria-label="Eggs today${many ? `, ${f.name || ""}` : ""}">
           <button type="button" class="btn" data-save-day="${f.id}">${d && !(d.partial && !d.eggsTotal) ? "Update" : "Save"}</button></div>`; })}
         <div class="ly-dayacts"><button type="button" class="text-btn" data-flow="death">${raw(icon("plus"))} a death</button><button type="button" class="text-btn" data-flow="eggsToday">Cracked, used or a note</button></div></div>` : ""}
-      ${alerts.length ? html`<div class="section">${alerts.map((a) => alertCard(a, false))}</div>` : ""}
-      ${jobs.length ? html`<div class="section">${groupLabel("To do")}<div class="list">${jobs.map((j) => html`<a class="row no-lead" href="${j.href || "#"}"><span class="main"><span class="primary">${j.title}</span>${j.sub ? html`<span class="secondary">${j.sub}</span>` : ""}</span><span class="chev">${raw(icon("chevron"))}</span></a>`)}</div></div>` : ""}
+      <div class="section" data-top></div>
+      ${homeBanners(snap.ledger.region || "NI", ["layers"], snap.today).map((b) => noticeCard(b, snap.today))}
+      ${alerts.length ? html`<div class="section" data-alerts>${alerts.map((a) => alertCard(a, false))}</div>` : ""}
+      ${jobs.length ? html`<div class="section" data-tasks>${groupLabel("To do")}<div class="list">${jobs.map((j) => html`<a class="row no-lead" href="${j.href || "#"}"><span class="main"><span class="primary">${j.title}</span>${j.sub ? html`<span class="secondary">${j.sub}</span>` : ""}</span><span class="chev">${raw(icon("chevron"))}</span></a>`)}</div></div>` : ""}
       ${needCount ? html`<div class="section"><div class="card pad"><b>How many eggs are in the store now?</b><p class="ink-2" style="margin:4px 0 8px">The store counts from here, so sales and sell-by dates are right.</p><div class="ly-dayrow"><input name="storeNow" inputmode="numeric" placeholder="0" aria-label="Eggs in the store now"><button type="button" class="btn" data-store-now>Save</button></div></div></div>` : ""}
       <div class="section"><div class="list">
         <div class="row no-lead"><span class="main"><span class="primary">Laying ${layNow == null ? "—" : `${n1(layNow)}%`}</span><span class="secondary">${t.drop != null && t.drop >= 5 ? html`<span class="due-ink">Down from ${n1(t.before)}% last week</span>` : layDay ? (layDay === snap.today ? "Today" : `Last counted ${dm(layDay)}`) : "Count today's eggs to start"}</span></span></div>
@@ -53,6 +59,8 @@ export default async function today(ctx) {
       ${money ? layersMoneyCard(snap) : ""}
     </div>`;
   }, after: (node, snap) => {
+    const q = (x) => node.querySelector(x);
+    if (q("[data-top]")) { const jobs = todayTasks(snap.c); const t = homeTop(snap, { tasks: jobs, alerts: uncleared(snap.lid, layerAlerts(snap.c)).filter((a) => !coveredByStop(a)), els: [q("[data-alerts]"), q("[data-tasks]")] }); if (!t.panel.children.length) t.panel.append(el(html`<div class="card pad t-callout ink-2">Nothing else to do today.</div>`)); q("[data-top]").append(t.node); }
     node.querySelectorAll("[data-save-day]").forEach((b) => (b.onclick = () => {
       const id = b.dataset.saveDay; const i = node.querySelector(`input[name="eggs-${id}"]`); const v = String(i.value).replace(/[^0-9]/g, "");
       if (v === "") { i.focus(); toast("Type the eggs collected"); return; }

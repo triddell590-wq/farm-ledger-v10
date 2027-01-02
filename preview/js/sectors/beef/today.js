@@ -1,5 +1,8 @@
 // Beef → Today. The order (Tom, 26 Dec), the same in every ledger: what is wrong, what to do today,
 // the figures for the season, then money. Season modes only change which figures come first.
+import { homeTop } from "../../ui/today-top.js";
+import { coveredByStop } from "../../sectors/dont-sell.js";
+import { noticeCard } from "../../ui/notice-card.js";
 import { newsworthy } from "../../content/region-rules.js";
 import { html, raw } from "../../core/html.js";
 import { el } from "../../ui/dom.js";
@@ -12,8 +15,8 @@ import { nowCount, homeDedupe, alertLevel } from "../../services/today-rules.js"
 import { todaysTasks } from "../../services/tasks.js";
 import { auth } from "../../core/auth.js";
 import { canRead, canWrite } from "../../core/policy.js";
-import { addDays, daysBetween, ddmmyy } from "../../core/dates.js";
-import { listDate, num, plural, moneyText } from "../../ui/format.js";
+import { addDays, daysBetween } from "../../core/dates.js";
+import { listDate, num, moneyText } from "../../ui/format.js";
 import { largeTitle, groupLabel, emptyState } from "../../screens/common.js";
 import { alertCard } from "../../screens/overview-today.js";
 import { uncleared } from "../../services/cleared.js";
@@ -66,7 +69,7 @@ async function paint(body, snap) {
   const by = { uid: auth.user?.uid, name: auth.user?.displayName || auth.user?.email };
   const gen = todayTasks(snap.c, snap.doneKeys).map((t) => ({ id: t.key, title: t.title, due: t.due, href: t.href, legal: t.legal, generated: true, done: false, ledger: snap.ledger, tick: (d) => tickGenerated(lid, snap, t, d, by) }));
   const stored = (await todaysTasks([snap.ledger])).filter((t) => !t.sourceRef || t.done);
-  const dd = homeDedupe(uncleared(lid, beefAlerts(snap.c, { money })), [...gen, ...stored]); const tasks = dd.tasks;
+  const dd = homeDedupe(uncleared(lid, beefAlerts(snap.c, { money })).filter((a) => !coveredByStop(a)), [...gen, ...stored]); const tasks = dd.tasks;
   const week = weekTasks(snap.c, snap.doneKeys);
   const LV = { late: 0, due: 1, info: 2 };
   const alerts = dd.alerts.map((a) => ({ ...a, level: alertLevel(a, today) })).sort((a, b) => LV[a.level] - LV[b.level]);
@@ -77,9 +80,10 @@ async function paint(body, snap) {
 
   const node = el(html`<div>
     ${largeTitle("Today", contextLine(snap))}
+    <div data-top></div>
     ${snap.meta.settings?.suspicion ? html`<div class="alert late" style="margin-top:12px"><span class="a-icon">${raw(icon("alert"))}</span><div><div class="a-title">Holding restricted: ${snap.meta.settings.suspicion.what} suspicion</div><div class="a-body">Cattle can only go direct to slaughter until the results are back.</div><div class="a-actions"><a class="text-btn" href="#/l/${lid}/disease">Record the result</a></div></div></div>` : ""}
     ${alerts.length ? html`<div class="section" data-alerts>${alerts.slice(0, 3).map((a) => alertCard(a, false))}${alerts.length > 3 ? html`<button type="button" class="text-btn" data-more-alerts style="margin-top:4px">${alerts.length - 3} more ${alerts.length - 3 === 1 ? "thing needs" : "things need"} attention ›</button>` : ""}</div>` : ""}
-    ${beefBanner(snap.s).filter((b) => newsworthy(b, today)).map((n) => html`<div class="info-card disease-banner ${n.level}" style="margin-top:12px">${raw(icon(n.level === "info" ? "info" : "alert"))}<span>${n.text}</span></div>`)}
+    <div data-notices>${beefBanner(snap.s).filter((b) => newsworthy(b, today)).map((n) => noticeCard(n, today))}</div>
     <div class="section" data-tasks>${groupLabel("To do today", nowCount(tasks, today) || "")}</div>
     ${lightsCard(snap)}
     <div class="section" style="margin-bottom:-8px"><button type="button" class="mode-chip" data-mode>${raw(icon("clock"))}${MODE_NAMES[mode]} mode${auto ? "" : " (set by you)"} · change</button></div>
@@ -94,6 +98,7 @@ async function paint(body, snap) {
     const tbn = tbNext(snap.c);
     tb.append(el(emptyState({ sector: "beef", title: head.length ? "Nothing due today" : "No cattle yet", body: head.length ? `The herd's up to date.${tbn ? ` Next thing: TB test ${daysBetween(today, tbn) >= 0 ? `in ${daysBetween(today, tbn)} days` : "overdue"}.` : ""}` : "Add your herd once and every register, reminder and list fills itself.", action: !head.length && canWrite(snap.role, "animals") ? "Add cattle" : null, href: !head.length ? `#/l/${lid}/herd` : null })));
   } else tb.append(el(html`<div class="card pad t-callout ink-2">Nothing else to do today.</div>`));
+  const q = (x) => node.querySelector(x); q("[data-top]").replaceWith(homeTop(snap, { tasks, alerts, els: [q("[data-alerts]"), tb, q("[data-notices]")] }).node);
   body.replaceChildren(node);
   if (scrollY) window.scrollTo(0, scrollY);
   node.querySelector("[data-mode]").onclick = () => modeSheet(snap, () => paint(body, snap));

@@ -16,7 +16,7 @@ import { makeScreen, largeTitle, backLink, emptyState, groupLabel, farmTabs } fr
 import { loadPayment, npk, haOf } from "../services/payment.js";
 import { planRow, hungriest, shopping, needOf, pIndexOf, isGrass, limeNeeds, limeAcre, kgToUnits, hasCode } from "../services/field-plan.js";
 import { CODE_WORDS } from "../services/soil-report.js";
-import { readReport, reportDetail } from "./soil-report.js";
+import { readReport, reportDetail, takeSoilPages } from "./soil-report.js";
 import { PH_TARGET, P_INDEX, K_INDEX, USES, USE_PRINT, MANURES, SAMPLE_HA, PLAN_SOURCE } from "../content/field-plan.js";
 import { spreadSheet, spreadRow, wireSpreads } from "./payment.js";
 
@@ -34,8 +34,8 @@ export default async function fieldPlan() {
   const farm = session.farm(); const space = farm?.space; const body = el(html`<div class="pay fp"></div>`); const back = backLink("#/farm/payment", "Farm payment");
   const done = () => makeScreen({ body, title: "Field plan", area: "farm", tab: "more", depth: 2, chrome: { tabs: farmTabs(), tab: "more" } });
   if (!space || !canRead(space.role, "spreads")) { body.append(el(html`<div>${back}${largeTitle("Field plan", farm?.farmName || "")}${emptyState({ iconName: "lock", title: "Only the people who run the farm see this", body: "Ask the farm's owner if you need something from it." })}</div>`)); return done(); }
-  const paint = async () => { const d = await loadPayment(farm, todayStr()); const y = window.scrollY; body.replaceChildren(page(d, back, paint)); if (y) window.scrollTo(0, y); };
-  await paint(); return done();
+  const paint = async () => { const d = await loadPayment(farm, todayStr()); const y = window.scrollY; body.replaceChildren(page(d, back, paint)); if (y) window.scrollTo(0, y); return d; };
+  const d0 = await paint(); const given = takeSoilPages(); if (given && canWrite(space.role, "fields")) setTimeout(() => readReport(d0, paint, given), 300); return done();
 }
 
 const wired = (t, paint, d) => { const n = el(t); const b = n.querySelector("[data-report]"); if (b) b.onclick = () => readReport(d, paint); return n; };

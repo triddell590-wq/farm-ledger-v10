@@ -7,7 +7,8 @@ import { largeTitle, backLink, groupLabel } from "../../screens/common.js";
 import { liveScreen } from "./screen.js";
 import { short, pill, banner } from "./ui.js";
 import { restriction } from "./model/paperwork.js";
-import { DISEASE_BANNER } from "./model/content.js";
+import { bannerItems } from "../../content/region-rules.js";
+import { noticeCard } from "../../ui/notice-card.js";
 
 const NAMES = { scab: "Sheep scab", bluetongue: "Bluetongue", other: "Other notifiable disease" };
 
@@ -19,7 +20,7 @@ export default async function disease(ctx) {
       ${r ? banner("late", `Flock restricted (${r.disease}) since ${short(r.date)}`, " Moves are stopped until your vet confirms in writing.") : html`<div class="info-card">${raw(icon("check"))}<span>Flock status: not restricted.</span></div>`}
       <div class="warn-card" style="margin:12px 0">${raw(icon("alert"))}<span>Suspected sheep scab and bluetongue must be reported to DAERA — it's an offence not to.</span></div>
       ${can ? html`<div class="btn-col">${r ? html`<button type="button" class="btn" data-clear="${r.id}">Add vet's letter — lift restriction</button>` : ""}<button type="button" class="btn ${r ? "secondary" : ""}" data-report>Report a suspicion</button></div>` : ""}
-      <div class="section">${groupLabel("Farm-wide notice")}<div class="info-card">${raw(icon("info"))}<span><b>${DISEASE_BANNER.title}:</b> ${DISEASE_BANNER.text} <span class="ink-3">(${DISEASE_BANNER.source}, updated ${short(DISEASE_BANNER.updated)})</span></span></div></div>
+      <div class="section">${groupLabel("Farm-wide notice")}${bannerItems(snap.ledger.region || "NI", ["sheep"]).map((b) => noticeCard(b, snap.today))}</div>
       <div class="section">${groupLabel("History", list.length || "")}${list.length ? html`<div class="list">${list.map((x) => html`<div class="row no-lead"><span class="main"><span class="primary">${NAMES[x.disease] || x.disease} · reported ${short(x.date)}</span><span class="secondary">${[x.ref ? `Ref ${x.ref}` : null, x.note, x.clearedOn ? `Lifted ${short(x.clearedOn)} · vet's letter ${short(x.vetLetterDate)}${x.vetName ? " (" + x.vetName + ")" : ""}` : null].filter(Boolean).join(" · ")}</span></span>${x.clearedOn ? pill("ok", "Lifted") : ["scab", "bluetongue"].includes(x.disease) ? pill("late", "Restricted") : pill("info", "Reported")}</div>`)}</div>` : html`<div class="card pad t-callout ink-2">No reports. History is kept here when you make one.</div>`}</div></div>`;
   }, after: (node, snap) => {
     node.querySelector("[data-report]")?.addEventListener("click", async () => (await import("./flows/disease.js")).reportSheet(snap));

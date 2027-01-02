@@ -4,12 +4,14 @@
 // changes for placement, brooding, thin day, clear-out and turnaround. Then the mortality alarm,
 // Coming up (next 3 milestones) and To do today. Deep link #/l/<id>/check/<house>/<date>/<slot>
 // opens the check sheet over this screen.
+import { homeTop } from "../../../ui/today-top.js";
+import { noticeCard } from "../../../ui/notice-card.js";
 import { viewPills } from "../../../ui/view-pills.js";
 import { html, raw } from "../../../core/html.js";
 import { el } from "../../../ui/dom.js";
 import { icon } from "../../../ui/icons.js";
 import { taskList } from "../../../ui/tasks.js";
-import { nowCount, homeDedupe, alertLevel } from "../../../services/today-rules.js";
+import { nowCount, homeDedupe } from "../../../services/today-rules.js";
 import { todaysTasks } from "../../../services/tasks.js";
 import { canWrite } from "../../../core/policy.js";
 import { largeTitle, groupLabel, emptyState } from "../../../screens/common.js";
@@ -46,12 +48,14 @@ async function taskSection(snap, node) {
   const gen = todayTasks(snap.c).filter((t) => t.kind !== "check").map((t) => ({ id: t.key, title: t.title, due: t.due, sub: t.sub, href: t.href, legal: t.legal, generated: true, done: false, ledger: snap.ledger, tick: (d) => tickGenerated(snap.lid, snap, t, d) }));
   const checks = todayTasks(snap.c).filter((t) => t.kind === "check").map((t) => ({ id: t.key, title: t.title, due: t.due, sub: t.sub, href: t.href, legal: true, generated: true, done: false, ledger: snap.ledger, tick: () => {} }));
   const stored = (await todaysTasks([snap.ledger])).filter((t) => !t.sourceRef || t.done);
-  const tasks = homeDedupe(uncleared(snap.lid, broilerAlerts(snap.c)).filter((a) => a.level === "late" && a.kind !== "mortality" && !a.key.startsWith("check:")).slice(0, 3), [...checks, ...gen, ...stored]).tasks; // late alerts stay at the top
+  const late = uncleared(snap.lid, broilerAlerts(snap.c)).filter((a) => a.level === "late" && a.kind !== "mortality" && !a.key.startsWith("check:")).slice(0, 3);
+  const tasks = homeDedupe(late, [...checks, ...gen, ...stored]).tasks; // late alerts stay at the top
   tb.replaceChildren(el(groupLabel("To do today", nowCount(tasks, snap.today) || "")));
   const list = tasks.length ? taskList(tasks, { max: 10, onChange: () => {}, today: snap.today }) : el(okCard("Nothing else to do today."));
   // AM / PM rows open the check sheet rather than being ticked off
   list.querySelectorAll(".task").forEach((r) => { const t = checks.find((x) => x.id === r.dataset.task); if (t) { const b = r.querySelector(".tick"); b.disabled = true; b.setAttribute("aria-label", `${t.title} — open the check`); } });
   tb.append(list);
+  const q = (x) => node.querySelector(x); const at = q("[data-top]"); if (at) at.replaceChildren(homeTop(snap, { tasks, alerts: late, els: [q("[data-alerts]"), tb] }).node);
 }
 
 function paint(snap) {
@@ -65,10 +69,11 @@ function paint(snap) {
   const up = comingUp(snap.c, 3);
   return html`<div>
     ${largeTitle(title, contextLine(snap))}${viewPills(snap.lid, [["crop", "This crop"], ["brooding", "Brooding set-up"], ["turnaround", "Turnaround"]], "crop", "Crop views")}
+    <div data-top></div>
     ${s.houseNote ? html`<div class="br-pin">${raw(icon("info"))}<span><b>House instructions</b>${s.houseNote}</span></div>` : ""}
-    ${banners.map((b) => html`<div class="br-banner">${raw(icon("info"))}<span>${b.text}</span></div>`)}
+    ${banners.map((b) => noticeCard(b, today))}
     ${mort.length ? html`<div class="section">${mort.map((a) => mortCard(snap, a))}</div>` : ""}
-    ${late.length ? html`<div class="section br-alerts">${late.map((a) => alertCard(a, false))}</div>` : ""}
+    ${late.length ? html`<div class="section br-alerts" data-alerts>${late.map((a) => alertCard(a, false))}</div>` : ""}
     <div class="section br-houses">${ix.houses.map((h) => houseCard(snap, h, can, alerts))}</div>
     <div class="section" data-tasks></div>
     ${up.length ? html`<div class="section">${groupLabel("Coming up")}<div class="list">${up.map((x) => html`<a class="row" href="${x.href}"><span class="tile">${raw(icon(x.icon))}</span><span class="main"><span class="primary">${x.title}</span><span class="secondary">${x.sub}</span></span><span class="chev">${raw(icon("chevron"))}</span></a>`)}</div></div>` : ""}

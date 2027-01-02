@@ -33,7 +33,17 @@ function call(name, args) {
   return backend[name](...args);
 }
 /** Writes go through here so short-lived read caches (services/ledger-data.js) know to drop. */
-function write(name, args) { emit("store:write", { op: name, path: args[0] }); return call(name, args); }
+function write(name, args) { emit("store:write", { op: name, path: args[0] }); return remember(call(name, args), [{ name, args }]); }
+// What each write in the air was: a refused one is announced with it ("store:error" .writes), so
+// services/unsaved.js can show the record and send it again.
+const inAir = new WeakMap();
+function remember(p, writes) { if (p && typeof p === "object") inAir.set(p, writes); return p; }
+/** Send writes again (from "store:error" .writes). Together, as one: all of them or none. */
+export function resend(writes) {
+  emit("store:write", { op: "batch" });
+  if (writes.length === 1) return call(writes[0].name, writes[0].args);
+  const b = call("batch", []); for (const w of writes) b[w.name](...w.args); return b.commit();
+}
 
 export const store = {
   DELETE,
@@ -45,14 +55,18 @@ export const store = {
   remove: (path) => write("remove", [path]),
   add(collPath, data) {
     const id = call("newId", []);
-    write("set", [`${collPath}/${id}`, data, {}]).catch((e) => emit("store:error", { op: "add", path: collPath, error: e }));
+    const p = write("set", [`${collPath}/${id}`, data, {}]); p.catch((e) => emit("store:error", { op: "add", path: collPath, error: e, writes: inAir.get(p) }));
     return id;
   },
   query: (collPath, opts) => call("query", [collPath, opts || {}]),
   queryGroup: (collId, opts) => call("queryGroup", [collId, opts || {}]),
   watchDoc: (path, cb, onErr) => call("watchDoc", [path, cb, onErr || ((e) => emit("store:error", { op: "watch", path, error: e }))]),
   watchQuery: (collPath, opts, cb, onErr) => call("watchQuery", [collPath, opts || {}, cb, onErr || ((e) => emit("store:error", { op: "watch", path: collPath, error: e }))]),
-  batch() { const b = call("batch", []); const commit = b.commit; b.commit = () => { emit("store:write", { op: "batch" }); return commit(); }; return b; },
+  batch() {
+    const b = call("batch", []); const commit = b.commit; const writes = [];
+    for (const k of ["set", "update", "remove"]) { const f = b[k]; b[k] = (...args) => { writes.push({ name: k, args }); f(...args); return b; }; }
+    b.commit = () => { emit("store:write", { op: "batch" }); return remember(commit(), writes); }; return b;
+  },
   /** Fire-and-forget write that reports failure on the bus (for offline-friendly saves). */
-  bg(promise, what) { promise.catch((e) => emit("store:error", { op: what || "write", error: e })); return promise; },
+  bg(promise, what) { promise.catch((e) => emit("store:error", { op: what || "write", error: e, writes: inAir.get(promise) })); return promise; },
 };

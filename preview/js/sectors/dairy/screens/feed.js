@@ -8,13 +8,11 @@ import { icon } from "../../../ui/icons.js";
 import { toast } from "../../../ui/toast.js";
 import { textField } from "../../../ui/form.js";
 import { groupLabel } from "../../../screens/common.js";
-import { canRead, canWrite, canWriteMeta } from "../../../core/policy.js";
-import { addDays } from "../../../core/dates.js";
+import { canWrite, canWriteMeta } from "../../../core/policy.js";
 import { num, moneyText } from "../../../ui/format.js";
 import { largeTitle, backLink } from "../../../screens/common.js";
 import { liveSnap } from "../data.js";
-import { sectionOf, kvRows, pill } from "../ui.js";
-import { entrySheet } from "../flows/common.js";
+import { sectionOf, kvRows } from "../ui.js";
 import { setMeta } from "../actions.js";
 import { onFarm, groupOf } from "../model/cows.js";
 import { slurryWeeks } from "../model/tools.js";
@@ -22,6 +20,7 @@ import { feedSheet } from "./money.js";
 
 import { dairyFeed, SILAGE_T_MONTH, FEED_GROUPS } from "../feed-groups.js";
 import { fodderCard, pitsSection, wirePits, feedTable, pricesCard, pricesSheet, rationSheet, saveGroupFeed, stopGroupFeed, saveFeedPrices } from "../../feed-kit.js";
+import { mealStockCard } from "../../feed-stock.js";
 import { renameMeals } from "../../meal-fields.js";
 import { costSection } from "../../beef/feed-cards.js";
 import { fodderBudget as budgetOf } from "../../beef/model/feed.js";
@@ -69,6 +68,7 @@ function feedPage(snap) {
   const node = el(html`<div class="feed-kit">${backLink(`#/l/${lid}/milking`, "Milking")}${largeTitle("Feed and silage", `${num(f.counts.milking || 0)} milking · ${num(f.counts.dry || 0)} dry · ${num((f.counts.heifer || 0) + (f.counts.calf || 0))} youngstock`)}
     ${fodderCard(k, { stock: f.stock, heads: Object.fromEntries(FEED_GROUPS.map((g) => [g, f.counts[g] || 0])), names: GROUP_NAMES, rates: SILAGE_T_MONTH, source: "Housed silage need a month: DAERA guide figures." })}
     ${pitsSection(k, f.stock)}
+    ${mealStockCard(f.mealLeft)}
     ${feedTable(f.day, f.winter, "silage", { blockKg: f.blockKg, canFeed: k.canFeed, where: "in Cows → Groups" })}
     ${feedTable(f.day, f.winter, "meal", { meals: f.prices.meals, canFeed: k.canFeed, where: "in Cows → Groups" })}
     ${k.canFeed && unset.length ? html`<div class="section">${groupLabel("Not fed yet")}<div class="list">${unset.map((g) => html`<button type="button" class="row no-lead" data-group="${g.key}"><span class="main"><span class="primary">${g.name}</span><span class="secondary">${g.heads} head · tap to set what they eat</span></span><span class="chev">${raw(icon("chevron"))}</span></button>`)}</div></div>` : ""}

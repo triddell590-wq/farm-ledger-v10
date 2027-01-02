@@ -1,6 +1,8 @@
 // A sale's page, and the "Add the kill sheet" entry for a factory sale saved before the kill sheet
 // came (review A #3). The job "Add the kill sheet for 0112 Holly" and Money's "awaiting kill
 // sheet" rows both open here.
+import { chargesBox, chargesMissing, readInCharges, saveCharges } from "../../ui/charges.js";
+import { runAction } from "../../services/records.js";
 import { html, raw } from "../../core/html.js";
 import { el } from "../../ui/dom.js";
 import { icon } from "../../ui/icons.js";
@@ -43,8 +45,10 @@ export default async function salePage(ctx) {
   return { el: body, title: "Sale", depth: 2, tab: "today" };
 }
 
+/** Saved before for this sale: changed in Money, never added twice. */
+const chargedAlready = (snap, sale) => (snap.data.finance || []).some((x) => !x.deleted && x.chargeFor === sale.id);
 /** The kill sheet for one sale: dead kg, grade and £/kg per animal. Resolves true when saved. */
-export function killSheetSheet(snap, sale) {
+export function killSheetSheet(snap, sale, { paper = null } = {}) {
   const money = canRead(snap.role, "finance");
   const fin = money && sale.financeId ? snap.data.finance.find((f) => f.id === sale.financeId) : null;
   const vals = {};
@@ -55,27 +59,32 @@ export function killSheetSheet(snap, sale) {
     <button type="button" class="btn secondary" data-read style="width:100%">${raw(icon("camera"))}Kill sheet: photo or type it in</button>
     <div class="card pad" style="margin-top:12px"><table class="dose-table"><thead><tr><th>Animal</th>${cols.map(([, t]) => html`<th>${t}</th>`)}</tr></thead><tbody>
       ${(sale.lines || []).map((l) => html`<tr><td>${tail(l)}</td>${cols.map(([k]) => html`<td><input data-l="${l.animalId}" data-k="${k}" value="${vals[l.animalId][k]}" ${raw(k === "grade" ? "" : 'inputmode="decimal"')} aria-label="${k} for ${tail(l)}"></td>`)}</tr>`)}
-    </tbody></table></div></form>`);
+    </tbody></table></div>${canWrite(snap.role, "finance") && !chargedAlready(snap, sale) ? chargesBox() : ""}</form>`);
   const sync = () => body.querySelectorAll("[data-l]").forEach((i) => { vals[i.dataset.l][i.dataset.k] = i.value.trim(); });
   body.addEventListener("input", sync);
   const { sheet } = entrySheet({
     title: "Kill sheet", body, label: "Save kill sheet",
-    missing: () => { sync(); return Object.values(vals).some((v) => +v.deadKg > 0) ? null : "Add at least one dead weight"; },
+    missing: () => { sync(); return Object.values(vals).some((v) => +v.deadKg > 0) ? chargesMissing(body) : "Add at least one dead weight"; },
     checks: () => (sale.lines || []).flatMap((l) => checkSaleLine(vals[l.animalId], tail(l))),
     dirty: () => true,
     save(v, sh) {
-      const r = addKillSheet(snap.lid, snap, sale, Object.entries(vals).map(([animalId, x]) => ({ animalId, ...x })));
+      const r = runAction(() => { const made = addKillSheet(snap.lid, snap, sale, Object.entries(vals).map(([animalId, x]) => ({ animalId, ...x }))); saveCharges(body, snap.lid, { date: sale.date, supplier: sale.buyer || "", what: "Factory deductions", link: { chargeFor: sale.id, ...(sale.actionId ? { actionId: sale.actionId } : {}) } }); return made; });
       sh.close(true, { force: true });
       toast(`Kill sheet saved${money && r.total ? ` · ${moneyText(r.total)}` : ""}${r.still ? " · some cattle still to add" : ""}`);
     },
   });
-  body.querySelector("[data-read]").onclick = async () => {
-    const text = await readTextSheet({ title: "Kill sheet", hint: "Take a photo of the kill sheet or paste its text. We match each line to your cattle by the last 5 digits of the tag." });
-    if (!text) return;
+  const readIt = (text) => {
     const rows = (sale.lines || []).map((l) => snap.ix.byId.get(l.animalId)).filter(Boolean);
-    const got = parseKillSheet(text, rows);
+    readInCharges(body, text); const got = parseKillSheet(text, rows);
     for (const [id, r] of Object.entries(got)) for (const [k, x] of Object.entries(r)) if (vals[id] && k in vals[id] && x != null) { vals[id][k] = x; const i = body.querySelector(`[data-l="${id}"][data-k="${k}"]`); if (i) i.value = x; }
     toast(Object.keys(got).length ? `Read ${Object.keys(got).length} of ${rows.length} — check every line` : "Couldn't match any cattle. Type the weights in.");
   };
+  body.querySelector("[data-read]").onclick = async () => {
+    const text = await readTextSheet({ title: "Kill sheet", hint: "Take a photo of the kill sheet or paste its text. We match each line to your cattle by the last 5 digits of the tag." });
+    if (!text) return;
+    readIt(text);
+  };
+  if (paper) { readIt(paper.text); sync(); body.dispatchEvent(new Event("input", { bubbles: true }));
+    sheet.done.then(async (r) => { if (r !== true) return; const [{ preparePhoto }, { savePhoto }] = await Promise.all([import("../../services/photo-image.js"), import("../../services/photos.js")]); for (const f of paper.files) try { savePhoto(snap.lid, { coll: "sales", id: sale.id, label: `Kill sheet · ${sale.buyer || "Factory"}` }, await preparePhoto(f)); } catch (e) { console.warn("kill sheet photo", e); } }); }
   return sheet.done.then((r) => r === true);
 }

@@ -13,7 +13,7 @@ export function isoFromParts(d, m, y) {
 export function parseDocket(text) {
   const t = String(text || "").replace(/[|]/g, " ");
   const out = { date: "", herdNo: "", statementNo: "", mart: null, animals: [], total: "" };
-  const d = t.match(/Date\s*[:.]?\s*(\d{1,2})\s*[\/.]\s*(\d{1,2})\s*[\/.]\s*(\d{2,4})/i);
+  const d = t.match(/Date(?:\s+of\s+sale)?\s*[:.]?\s*(\d{1,2})\s*[\/.]\s*(\d{1,2})\s*[\/.]\s*(\d{2,4})/i);
   if (d) out.date = isoFromParts(d[1], d[2], d[3]);
   const h = t.match(/Herd\s*No\.?\s*[:.]?\s*(\d{6})/i); if (h) out.herdNo = h[1];
   const s = t.match(/Statement\s*Number\s*[:.]?\s*(\d{5,})/i); if (s) out.statementNo = s[1];
@@ -62,6 +62,17 @@ export function parseDocket(text) {
         fqa: /F\s*Q/.test(rest), lot: lotM ? lotM[1] : "",
         weight: wt ? wt[1] : "", price: pr ? pr[1].replace(/,/g, "") : "",
       });
+    }
+  });
+  // other marts' dockets: a row with no date of birth. The tag has to prove itself by its own check digit.
+  const country = (upTo) => { const near = upTo.slice(-24); return /UK/i.test(near) ? "UK 9" : /XI/i.test(near) ? "XI 0" : /9\s?-?\d{6}\s?-?\s?\d{4}\s?-?\s?\d$/.test(near) || (/\bUK\s?9/i.test(t) && !/\bXI\s?0/i.test(t)) ? "UK 9" : "XI 0"; };
+  lines.forEach((line) => {
+    for (const m of line.matchAll(/(?:^|[^\d])(?:UK|XI|IE|GB)?\s*[09Oo]?\s?-?(\d{6})\s?-?\s?(\d{4})\s?-?\s?(\d)(?!\d)/gi)) {
+      const [, herd, animal, check] = m; if (seen.has(herd + animal) || Number(check) !== tagCheckDigit(herd, animal)) continue; seen.add(herd + animal);
+      const rest = line.slice(m.index + m[0].length); const up = ` ${rest.toUpperCase().replace(/[^A-Z0-9.,£ ]/g, " ")} `; const sx = (up.match(/ (STEER|STR|BULLOCK|BK|HEIFER|HFR|COW|BULL|S|M|H|F|B|C) /) || [])[1] || ""; const code = up.split(/\s+/).find((w) => BREED_CODES[w]);
+      const price = (rest.match(/(?:£\s?)?\b(\d{1,2},\d{3}(?:\.\d{2})?|\d{3,5}\.\d{2})\b/) || [])[1] || ""; const kg = (rest.match(/\b(\d{2,4})(?:\.\d)?\s?kgs?\b/i) || (price ? rest.slice(0, rest.indexOf(price)).match(/\b(\d{2,4})(?:\.\d)?[\s£]*$/) : null) || [])[1] || "";
+      const dm = rest.match(/\b(\d{1,2})[/.](\d{1,2})[/.](\d{2,4})\b/); const dob = dm ? isoFromParts(dm[1], dm[2], dm[3]) : "";
+      out.animals.push({ tag: `${country(line.slice(0, m.index + m[0].length))} ${herd} ${animal} ${check}`, checkMismatch: false, dob, dobFlag: dob ? "" : "No date of birth on the docket", sex: /^(STEER|STR|BULLOCK|BK|S|M)$/.test(sx) ? "Steer" : /^(H|F|HEIFER|HFR)$/.test(sx) ? "Heifer" : /^(COW|C)$/.test(sx) ? "Cow" : sx ? "Bull" : bullocks ? "Steer" : "", colour: "", breed: code ? BREED_CODES[code] : "", fqa: /F\s?QA/i.test(rest), lot: (line.slice(0, m.index + 1).match(/^\W*(\d{1,4})\b/) || [])[1] || "", weight: +kg >= 30 && +kg <= 1500 ? kg : "", price: price.replace(/,/g, "") });
     }
   });
   const money = (t.match(/\b\d{1,2},\d{3}\.\d{2}\b/g) || []).map((v) => Number(v.replace(/,/g, "")));
@@ -128,7 +139,9 @@ export function parseKillSheet(text, animals) {
     const i = lines.findIndex((l) => l.replace(/\s+/g, "").includes(key));
     if (i < 0) continue;
     // drop the tag itself (and any herd-number run of digits) before reading numbers
-    let rest = (lines[i] + " " + (lines[i + 1] || "")).replace(/(?:UK|XI)?\s*[09]?\s*\d{6}\s*\d{4}\s*\d?/g, " ");
+    // a wrapped line carries on below, but a line with another animal's tag on it is that animal's
+    const TAG = /\d{6}\s*\d{4}/; const mine = [lines[i], ...(lines[i + 1] && !TAG.test(lines[i + 1]) ? [lines[i + 1]] : [])].join(" "); if (animals.some((b) => b !== a && String(b.tag || "").replace(/\D/g, "").slice(-5) !== key && mine.replace(/\s+/g, "").includes(String(b.tag || "").replace(/\D/g, "").slice(-11)) && String(b.tag || "").replace(/\D/g, "").length >= 11)) continue;
+    let rest = mine.replace(/(?:UK|XI)?\s*[09]?\s*\d{6}\s*\d{4}\s*\d?/g, " ");
     rest = rest.replace(/\b\d{5,}\b/g, " ");
     const r = {};
     const g = rest.match(/(?:^|\s)([EUROP][+\-=]?\s?[1-5][LH+\-=]?)(?=\s|$)/);
@@ -138,7 +151,15 @@ export function parseKillSheet(text, animals) {
     if (price) r.pricePerKg = price.p ? Math.round(price.v) / 100 : price.v;
     const kg = nums.find((n) => n !== price && n.v >= 100 && n.v <= 650 && !(n.p));
     if (kg) r.deadKg = kg.v;
+    // weight × price = the value printed beside them: puts back a lost point ("3315" for 331.5) or a weight that wasn't read
+    const worth = (rest.replace(/,(?=\d{3})/g, "").match(/\b\d{3,4}\.\d{2}\b/g) || []).map(Number).pop();
+    if (r.pricePerKg && worth) { const w = Math.round((worth / r.pricePerKg) * 10) / 10; if (w >= 100 && w <= 650 && Math.abs(w * r.pricePerKg - worth) < 0.4) { if (r.deadKg == null || Math.abs(r.deadKg - w) > 0.3) r.deadKg = w; } }
     if (Object.keys(r).length) out[a.id] = r;
   }
   return out;
+}
+
+/** Every cattle tag on a page, as herd number and animal number together ("1234560482"), however it's spaced. */
+export function tagsIn(text) {
+  const out = new Set(); for (const l of String(text || "").split(/\r?\n/)) for (const m of l.replace(/[|]/g, " ").matchAll(/(?:^|[^\d])(?:UK|XI|372|IE)?\s*[09Oo]?\s?-?(\d{6})\s?-?\s?(\d{4})(?=\s?-?\s?\d|\D|$)/gi)) out.add(m[1] + m[2]); return out;
 }

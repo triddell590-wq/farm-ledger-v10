@@ -22,7 +22,11 @@ const SAY = { low: "below optimum", right: "optimum", high: "above optimum" };
 const squares = (v, colour) => html`<span class="sr-sq">${[["ph", "pH"], ["ip", "P"], ["ik", "K"], ["is", "S"]].map(([k, t]) => html`<span class="${colour[k] || "none"}"><small>${t}</small><b>${v[k] == null || v[k] === "" ? "?" : k === "ph" ? num(v[k], 1) : v[k]}</b>${SAY[colour[k]] ? html`<i class="sr-only">${SAY[colour[k]]}</i>` : ""}</span>`)}</span>`;
 export const squareKey = () => html`<p class="sr-key"><span class="low">Below optimum</span><span class="right">Optimum</span><span class="high">Above</span></p>`;
 
-export function readReport(d, paint) {
+let waiting = null;
+/** Pages photographed from Today: the field plan opens the reader with them. */
+export const giveSoilPages = (files) => { waiting = files; };
+export const takeSoilPages = () => { const f = waiting; waiting = null; return f; };
+export function readReport(d, paint, files = null) {
   const pages = []; let busy = 0, left = 0, shut = false;
   const body = el(html`<div><p class="sheet-lead">Your Soil Nutrient Health Scheme report</p>
     <p class="t-body" style="margin:0 0 14px">Add the pages with the <b>coloured squares</b>: the Summary Results and Section 1.1. Lay each page flat, in good light, with the whole table in the picture. If you have the report as a PDF, choose that and it does every page.</p>
@@ -62,7 +66,7 @@ export function readReport(d, paint) {
   body.querySelector("[data-take]").onclick = () => pick(true); body.querySelector("[data-pick]").onclick = () => pick(false);
   body.addEventListener("click", (e) => { const b = e.target.closest("[data-drop]"); if (b && !busy) { pages.splice(+b.dataset.drop, 1); show(); } });
   btn.onclick = () => { const r = joined(); sh.close(true, { force: true }); setTimeout(() => checkReport(d, r, paint), 300); };
-  show();
+  show(); if (files) read(files);
 }
 
 /** Everything that was read, before any of it is saved. */

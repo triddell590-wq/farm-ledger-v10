@@ -15,6 +15,8 @@ export function defineRoutes() {
   define(/^\/farm\/vat$/, S("farm-vat"));
   define(/^\/farm\/payment(?:\/(?<view>record|standard-[1-7]))?$/, S("payment"));
   define(/^\/farm\/payment\/fields$/, S("field-plan"));
+  define(/^\/farm\/tonight$/, S("tonight"));
+  define(/^\/farm\/week-sheet$/, S("week-sheet"));
   define(/^\/farm\/medicines$/, S("medicine-store"));
   define(/^\/farm\/(?<kind>documents|contacts)$/, S("farm-records"));
   define(/^\/farm\/photos$/, S("photos"));
@@ -30,6 +32,7 @@ export function defineRoutes() {
   define(/^\/settings\/notifications$/, S("notify-settings"));
   define(/^\/notifications$/, S("notify-centre"));
   define(/^\/settings\/data$/, S("export"));
+  define(/^\/settings\/backup$/, S("backup"));
   define(/^\/settings\/delete$/, S("delete-account"));
   define(/^\/legal\/(?<doc>privacy|terms)$/, S("legal"));
   define(/^\/deleted$/, S("deleted"));

@@ -8,8 +8,8 @@ import { mobWithdrawal, drenchChecksDue, lastLame, repeatLame, fecVerdict, fecRe
 import { pensInUse, abortionPct, scanTotals, barrenPct, cropLambings } from "./lambing.js";
 import { cropTagging, retagsDue, importRetags, quarantines, toNotify, cprListsDue, restriction, inventoryWindow } from "./paperwork.js";
 import { ewesToRam, ramSummary } from "./mobs.js";
-import { regionRule } from "./region.js";
-import { seasonalFor, DISEASE_BANNER } from "./content.js";
+import { noticeText } from "../../../content/region-rules.js";
+import { seasonalFor, diseaseNotice } from "./content.js";
 
 const ORDER = { late: 0, due: 1, info: 2 };
 const short = (iso) => { const d = new Date(iso + "T12:00:00"); return `${d.getDate()} ${MONTHS[d.getMonth()]}`; };
@@ -82,7 +82,7 @@ export function sheepAlerts(c, { money = false } = {}) {
   for (const rl of repeatLame(data, today)) out.push({ level: "info", key: `rl:${rl.tag}`, title: `${rl.tag} lame twice this season`, body: "Added to the cull list.", href: A("year/weaning") });
   for (const p of c.store || []) if (p.expiry && daysBetween(today, p.expiry) <= 30) out.push({ level: "info", key: `exp:${p.id}`, title: `${p.name} ${daysBetween(today, p.expiry) < 0 ? "has expired" : "expires " + short(p.expiry)}`, body: "Medicine store (shared with the farm).", href: "#/farm/medicines" });
   for (const x of seasonalFor(today)) out.push({ level: "info", key: `season:${x.key}`, title: x.title, body: `${x.text} (Updated ${short(x.updated)})`, href: A("worms") });
-  out.push({ level: "info", key: "disease", title: DISEASE_BANNER.title, body: `${DISEASE_BANNER.text} (Updated ${short(DISEASE_BANNER.updated)})`, banner: true });
+  const dn = diseaseNotice(); if (dn) out.push({ level: "info", key: "disease", title: dn.title, body: `${noticeText(dn, today)} (Checked ${short(dn.checkedOn)})`, banner: true });
   return out.sort((a, b) => ORDER[a.level] - ORDER[b.level]);
 }
 

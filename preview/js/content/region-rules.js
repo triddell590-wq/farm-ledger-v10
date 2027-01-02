@@ -40,14 +40,27 @@ export const DEFAULT_RULES = [
 
 // Farm-wide disease banner items (01 §16.1). level: info | due | late. Info items can be
 // dismissed for the day; due/late cannot while in force.
+// The same lines are published as app/notices.json, which the app fetches by itself
+// (services/notices.js), so a change reaches phones the same day without a new version. Keep both
+// the same (tests/unit/notices.test.mjs checks). Every line must come from DAERA's own page.
 export const DEFAULT_BANNER = [
-  { region: "NI", id: "btv-2026", topic: "bluetongue", sectors: ["beef", "sheep", "dairy"], level: "info",
-    text: "Bluetongue: no NI cases this season. Live cattle and sheep can't come direct from GB. BTV-3 vaccine allowed under a DAERA general licence.",
-    source: "DAERA", checkedOn: "2026-10-15" },
-  { region: "NI", id: "ai-2026", topic: "avian influenza", sectors: ["layers", "broilers"], level: "info",
-    text: "No housing order in NI · lifted 5 May 2026. AIPZ lifted 15 May 2026.",
-    source: "DAERA, May 2026", checkedOn: "2026-10-15", changedOn: "2026-05-15" },
+  { region: "NI", id: "btv-2026", topic: "bluetongue", title: "Bluetongue", sectors: ["beef", "sheep", "dairy"], level: "info",
+    text: "BTV-3 has been confirmed in Northern Ireland three times this season: 13 November, 24 November and 3 December. DAERA hasn't put movement limits on for it. Live cattle and sheep still can't come in from Great Britain. Tell DAERA straight away if you suspect it.",
+    source: "DAERA", url: "https://www.daera-ni.gov.uk/articles/bluetongue-situation-northern-ireland", checkedOn: "2027-01-02", changedOn: "2026-12-03" },
+  { region: "NI", id: "ai-2026", topic: "avian influenza", title: "Bird flu", sectors: ["layers", "broilers"], level: "due", housingOrder: true, aipz: true, from: "2026-11-19",
+    text: "All poultry must be housed, or otherwise kept apart from wild birds. This has been the law across Northern Ireland since 19 November 2026. Bird gatherings are banned too.",
+    source: "DAERA", url: "https://www.daera-ni.gov.uk/articles/avian-influenza-prevention-zone-aipz", checkedOn: "2027-01-02", changedOn: "2026-11-19" },
 ];
+/** Older than this, a notice is no longer stated as fact: the farmer is sent to DAERA. */
+export const NOTICE_STALE_DAYS = 30;
+const dayGap = (a, b) => Math.round((new Date(b + "T12:00:00Z") - new Date(String(a).slice(0, 10) + "T12:00:00Z")) / 86400000);
+const sayDate = (iso) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+export const noticeStale = (b, today) => !!today && (!b.checkedOn || dayGap(b.checkedOn, today) > NOTICE_STALE_DAYS);
+/** The words to show: the notice itself, or "check with DAERA" once it is too old to trust. */
+export function noticeText(b, today) {
+  if (!noticeStale(b, today)) return b.text;
+  return `${b.title}: our information is from ${sayDate(b.checkedOn)}, so it may have changed. Check with DAERA before you rely on it. What we had then: ${b.text}`;
+}
 
 let RULES = DEFAULT_RULES.slice();
 let BANNER = DEFAULT_BANNER.slice();
@@ -84,7 +97,7 @@ export function rulesFor(region = "NI", sector) {
  *  (review B #19). `changedOn` (or `updated` / `from`) is the day the situation last changed. */
 export function newsworthy(b, today) {
   if (!b) return false;
-  if (b.level && b.level !== "info") return true;
+  if (b.level && b.level !== "info") return !b.from || !today || today >= b.from;
   const ch = b.changedOn || b.updated || b.from; if (!ch || !today) return false;
   const d = Math.round((new Date(today + "T12:00:00Z") - new Date(String(ch).slice(0, 10) + "T12:00:00Z")) / 86400000);
   return d >= 0 && d <= 7;
@@ -96,3 +109,5 @@ export function bannerItems(region = "NI", types = []) {
   const want = new Set(types);
   return BANNER.filter((b) => b.region === region && (!types.length || b.sectors.some((s) => want.has(s))));
 }
+/** One notice by topic ("bluetongue", "avian influenza"), or null. */
+export const noticeOn = (topic, region = "NI") => BANNER.find((b) => b.topic === topic && b.region === region) || null;

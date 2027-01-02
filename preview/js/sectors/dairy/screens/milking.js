@@ -1,5 +1,8 @@
 // Dairy → Milking, the home (design/12 §3): the withhold board first (always, when not empty),
 // then today's fertility tiles, tank, milk quality, fresh cows, handover note and To do today.
+import { homeTop } from "../../../ui/today-top.js";
+import { stopsOf } from "../../dont-sell.js";
+import { noticeCard } from "../../../ui/notice-card.js";
 import { newsworthy } from "../../../content/region-rules.js";
 import { session } from "../../../services/session.js";
 import { wireRecordTaps, recChev } from "../../../ui/record-sheet.js";
@@ -101,9 +104,10 @@ async function paint(body, snap) {
   const node = el(html`<div>
     ${largeTitle("Milking", contextLine(snap))}
     <div class="section" data-board>${boardHtml(snap, write)}</div>
+    <div class="section" data-top></div>
     ${snap.meta.settings?.restricted?.on ? html`<a class="banner-line" href="${L("tools/disease")}" style="background:var(--late-soft);color:var(--late-ink)">${raw(icon("alert"))}<span>Holding restricted since ${snap.meta.settings.restricted.from} — no moves off until the results clear it.</span></a>` : ""}
-    ${disease.map((d) => html`<div class="banner-line" style="background:var(--info-soft);color:var(--info-ink)">${raw(icon("info"))}<span>${d.text}</span></div>`)}
-    ${alerts.length ? html`<div class="section">${alerts.map((a) => alertCard(a, false))}</div>` : ""}
+    <div data-notices>${disease.map((d) => noticeCard(d, today))}</div>
+    ${alerts.length ? html`<div class="section" data-alerts>${alerts.map((a) => alertCard(a, false))}</div>` : ""}
     <div class="section" data-tasks>${groupLabel("To do today", nowCount(tasks, today) || "")}</div>
     <div class="section"><div class="minihead"><h2 class="group-label"><span>Handover note</span></h2>${canWrite(snap.role, "handover") ? html`<button type="button" class="text-btn" data-note>Add</button>` : ""}</div>
       ${notes.length ? notes.map((n) => html`<div class="note-card"><q>${n.text}</q><div class="by">${n.byName || ""}, ${datePart(n.at) === today ? timePart(n.at) : dayLabel(datePart(n.at)) + " " + timePart(n.at)}${canWrite(snap.role, "handover") ? html` · <button type="button" class="text-btn" data-reply="${n.id}" style="min-height:28px;padding:0">Reply</button>` : ""}</div>${(n.replies || []).map((r) => html`<div class="reply">${r.text} <span class="ink-2">— ${r.byName}, ${timePart(r.at)}</span></div>`)}</div>`) : html`<div class="card pad t-callout ink-2">No handover notes yet. Leave one for the next milker.</div>`}</div>
@@ -120,12 +124,14 @@ async function paint(body, snap) {
       ${numTile({ label: "SCC · 3 months", value: scc ? raw(`${scc.value}<small>k</small>`) : "—", delta: scc ? `Legal limit 400k · your band ${s.bands.sccWarn}k` : "Add results in Milk", tone: sccSt.level === "late" ? "late" : sccSt.level === "due" ? "due" : "", href: L("milk/quality") })}
       ${numTile({ label: "TBC · 2 months", value: tbc ? raw(`${tbc.value}<small>k</small>`) : "—", delta: tbc ? `${tbcSt.level === "ok" ? "✓ " : ""}Legal limit 100k` : "Add results in Milk", tone: tbcSt.level === "late" ? "late" : tbcSt.level === "due" ? "due" : "", href: L("milk/quality") })}</div>`)}
     <div class="section" id="fresh">${groupLabel("Fresh cows (0–21 days in milk)", fresh.length || "")}${fresh.length ? html`<div class="list">${fresh.map((a) => { const chk = listOf(snap.ix.fresh, a).find((f) => f.date === today); return html`<button type="button" class="row cow-row" data-fresh="${a.id}"><span class="cow-no">${cowLabel(a)}</span><span class="main"><span class="primary">${dim(snap.ix, a, today)} days in milk</span><span class="secondary">${chk ? `Checked today${chk.events?.length ? " · " + chk.events.join(", ") : " · all OK"}` : "Temperature · appetite · cleansing · ketones · BCS"}</span></span>${chk ? html`<span class="pill ${chk.events?.length ? "due" : "ok"}">${raw(icon(chk.events?.length ? "alert" : "check"))}${chk.events?.length ? "Watch" : "Done"}</span>` : html`<span class="pill neutral">Check</span>`}</button>`; })}</div>` : html`<div class="card pad t-callout ink-2">No cows calved in the last 3 weeks.</div>`}</div>
-    ${coming.length ? html`<div class="section">${groupLabel("Keep an eye on")}${coming.map((a) => alertCard(a, false))}</div>` : ""}
+    ${coming.length ? html`<div class="section" data-eye>${groupLabel("Keep an eye on")}${coming.map((a) => alertCard(a, false))}</div>` : ""}
     ${banner ? html`<div class="banner-line">${raw(icon("birth"))}<span>${banner}</span></div>` : ""}
     ${dairyMoneyCard(snap)}
   </div>`);
   const tb = node.querySelector("[data-tasks]");
   tb.append(tasks.length ? taskList(tasks, { max: 12, onChange: () => {}, today }) : el(html`<div class="card pad t-callout ink-2">Nothing else to do today.</div>`));
+  // the board above already says whose milk stays out; the red line is for meat
+  const at = (x) => node.querySelector(x); at("[data-top]").append(homeTop(snap, { tasks, alerts: [...alerts, ...coming], stops: stopsOf(snap).filter((x) => x.kind !== "milk"), els: [at("[data-alerts]"), tb, at("[data-eye]"), at("[data-notices]")] }).node);
   body.replaceChildren(node);
   wireRecordTaps(node, () => session.ledger(lid));
   if (scrollY) window.scrollTo(0, scrollY);

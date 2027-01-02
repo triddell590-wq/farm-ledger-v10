@@ -56,6 +56,13 @@ export function eggWithheld(c, houseId, date = c.today) {
   const m = meds.sort((a, b) => b.eggsOkFrom.localeCompare(a.eggsOkFrom))[0];
   return { until: m.eggsOkFrom, product: m.productName, med: m };
 }
+/** Which houses' eggs can't be sold on `date`: { stopped: [{ house, until, product }], clear: [house] }.
+ *  Only houses with hens in them count. */
+export function eggsStopped(c, houses, date = c.today) {
+  const stopped = [], clear = [];
+  for (const house of houses) { const w = eggWithheld(c, house.id, date); if (w) stopped.push({ house, until: w.until, product: w.product || "A medicine" }); else clear.push(house); }
+  return { stopped, clear };
+}
 export function withdrawalDates(date, { doses = 1, intervalDays = 1, eggDays = 0, meatDays = 0 }) {
   const lastDose = addDays(date, (Math.max(1, +doses || 1) - 1) * (+intervalDays || 1));
   return { lastDose, eggsOkFrom: +eggDays ? addDays(lastDose, +eggDays) : null, meatOkFrom: +meatDays ? addDays(lastDose, +meatDays) : null };

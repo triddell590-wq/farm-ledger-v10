@@ -1,9 +1,8 @@
 // Sheep → Mobs → Feeding (Tom, 2 Dec): what each mob eats, entered for the whole mob a day, with
 // cost a head and — for lambs — margin over feed. The same as beef's Groups and Feed & silage.
+import { mealStockCard } from "../feed-stock.js";
 import { viewPills } from "../../ui/view-pills.js";
-import { html, raw } from "../../core/html.js";
-import { el } from "../../ui/dom.js";
-import { icon } from "../../ui/icons.js";
+import { html } from "../../core/html.js";
 import { num } from "../../ui/format.js";
 import { largeTitle, emptyState, groupLabel, backLink } from "../../screens/common.js";
 import { liveScreen } from "./screen.js";
@@ -54,6 +53,7 @@ export default async function feeding(ctx) {
         <div class="grp-list">${f.groups.map((g) => { const L = g.fg ? rationLines(f.rowOf.get(g.fg.id)) : null; const c = g.fg && k ? k.byGroup.get(g.fg.id) : null;
           return groupRow({ href: `#/l/${lid}/feeding/${g.mob.id}`, kind: KIND[g.mob.class] || "cow", name: g.name, sub: L ? L.group : "", n: g.heads, attr: `data-mobfeed="${g.mob.id}"`,
             flag: !L ? ["none", "Feed not set"] : c?.unpricedToday?.length ? ["due", "Feed price needed"] : null }); })}</div>
+        ${mealStockCard(f.mealLeft)}
         ${feedTable(f.day, f.winter, "silage", { canFeed: f.k.canFeed, where: "above" })}
         ${feedTable(f.day, f.winter, "meal", { meals: f.prices.meals, canFeed: f.k.canFeed, where: "above" })}
         ${f.k.money ? html`<div class="section">${groupLabel("Prices")}${pricesCard(f.k, f.prices, { valueLabel: "Lamb price", valueText: +f.prices.lambPpk ? `${num(+f.prices.lambPpk)}p a kg dead` : "" })}</div>` : ""}

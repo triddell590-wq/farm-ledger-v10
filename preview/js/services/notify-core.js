@@ -70,12 +70,17 @@ export function inQuiet(now, prefs, tz) {
   return s < e ? m >= s && m < e : m >= s || m < e;
 }
 
-/** Should the daily summary go now? Due from the chosen time for SUMMARY_WINDOW_H hours, once per local day. */
+export const SUMMARY_LAST_MIN = 20 * 60; // a late summary still goes until 8 in the evening
+/** Should the daily summary go now? Once per local day: from the chosen time until evening. */
 export function summaryDue(now, prefs, tz, lastSentDate) {
   const p = normPrefs(prefs); if (!p.summary) return false;
   const lp = localParts(now, tz); const start = hmToMin(p.summaryTime);
-  const since = lp.min - start;
-  return since >= 0 && since < SUMMARY_WINDOW_H * 60 && lastSentDate !== lp.date;
+  if (lastSentDate === lp.date || lp.min < start) return false;
+  // Late is better than never (Tom's full check, Jan 2027): the hourly service often starts hours
+  // late, so the day's summary still goes until evening, or 3 hours after a late chosen time. Past
+  // the first 3 hours it keeps out of quiet hours.
+  if (lp.min - start < SUMMARY_WINDOW_H * 60) return true;
+  return lp.min < SUMMARY_LAST_MIN && !inQuiet(now, p, tz);
 }
 
 /** Which switchable kind an item belongs to (null = shown in the app only, never pushed). */

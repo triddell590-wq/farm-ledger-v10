@@ -1,5 +1,9 @@
 // Overview → Today (design/01 §7.1): merged alerts and tasks from every ledger the person can
 // see (sector tag on each), one card per ledger with that sector's own headline, money this month.
+import { todayTop, counts, paperCount } from "../ui/today-top.js";
+import { canFind, findSheet } from "../ui/find-animal.js";
+import { stopsOf, coveredByStop } from "../sectors/dont-sell.js";
+import { loadSnap } from "../sectors/load.js";
 import { html, raw } from "../core/html.js";
 import { el } from "../ui/dom.js";
 import { icon } from "../ui/icons.js";
@@ -24,6 +28,7 @@ import { offlineHours } from "./sync-sheet.js";
 import { resendVerification } from "./verify.js";
 import { toast } from "../ui/toast.js";
 import { clearButton } from "../ui/clear-notice.js";
+import { backupDue, lastBackup } from "../services/backup.js";
 import { uncleared } from "../services/cleared.js";
 import { on } from "../core/bus.js";
 
@@ -37,6 +42,12 @@ export function alertCard(a, showTag = true) {
       ${a.href || a.lid ? html`<div class="a-actions">${a.href ? html`<a class="text-btn" href="${a.href}">${a.action || "Open"}</a>` : ""}${clearButton(a)}</div>` : ""}</div></div>`;
 }
 
+/** "Save a backup", once a month, for whoever runs the farm. */
+function backupNotice(farm) {
+  const sp = farm?.space; if (!sp || !canWriteMeta(sp.role, "payment") || !backupDue()) return [];
+  const last = lastBackup();
+  return uncleared(sp.id, [{ key: `backup:${todayStr().slice(0, 7)}`, level: "due", title: "Save a backup of your records", body: last ? "It's over a month since the last one." : "You haven't saved one yet. It takes a minute.", href: "#/settings/backup", action: "Save one" }]);
+}
 /** The farm payment's own dates (services/payment.js): for whoever runs the farm, in Northern Ireland. */
 async function farmNotices(farm, ledgers, today) {
   const sp = farm?.space; if (!sp || !canWriteMeta(sp.role, "payment") || !ledgers.length || (sp.region && sp.region !== "NI")) return [];
@@ -52,8 +63,7 @@ export default async function today(farm, params) {
   const body = el(html`<div>
     ${largeTitle(farm?.farmName || "Your farm", longDate())}
     <div data-notes class="stack"></div>
-    <div class="section" data-alerts></div>
-    <div class="section" data-tasks></div>
+    <div data-top></div>
     <div class="section"><div data-ledgers></div></div>
     <div class="section" data-money></div>
   </div>`);
@@ -70,9 +80,13 @@ export default async function today(farm, params) {
   if (offlineHours() > 24) notes.append(el(html`<div class="info-card">${raw(icon("cloudOff"))}<span>You've been offline since yesterday. Your work is safe on this phone.</span></div>`));
   if (!notes.children.length) notes.remove();
 
+  const writable = ledgers.filter((l) => canWrite(l.role, "tasks"));
+  const top = todayTop({ key: `farm:${farm?.farmId || ""}`, write: writable.length ? () => import("../ui/write-down.js").then((m) => m.default(writable, { menu: () => fab() })) : null, find: canFind(ledgers).length ? () => findSheet(ledgers) : null });
+  const panel = top.panel; panel.append(el(html`<div><div class="section" data-alerts></div><div class="section" data-tasks></div></div>`));
+  if (ledgers.length) { body.querySelector("[data-top]").append(top.node); top.set({ checking: true }); }
   // The screen shows at once; jobs, alerts, herd cards and money fill in as they arrive (Tom, 3 Nov:
   // waiting for every ledger before showing anything read as "Today won't load" on a farm signal).
-  const tb = body.querySelector("[data-tasks]");
+  const tb = panel.querySelector("[data-tasks]");
   tb.append(el(html`<div>${groupLabel("To do today")}<p class="t-callout ink-3" data-checking>Checking the farm…</p></div>`));
   let mods = [];
   const paintTasks = async () => {
@@ -86,28 +100,28 @@ export default async function today(farm, params) {
     for (const t of sortNow(tasks.filter((x) => !x.done && isNow(x, today)), today)) { const k = t.ledger.id; per.set(k, (per.get(k) || 0) + 1); if (per.get(k) <= 8) shown.push(t); }
     shown.push(...tasks.filter((t) => t.done || !isNow(t, today)));
     tb.replaceChildren(el(html`<div>${groupLabel("To do today", nowCount(tasks, today) || "")}</div>`));
-    if (shown.length) tb.append(taskList(shown, { showTag: true, max: 99, onChange: paintTasks, today }));
+    if (shown.length) tb.append(taskList(shown, { showTag: true, max: 99, onChange: async () => { await paintAlerts(await paintTasks()); }, today }));
     else tb.append(el(html`<div class="card pad t-callout ink-2">Nothing due today. Jobs you add anywhere on the farm show here.</div>`));
     for (const [lid, n] of per) if (n > 8) { const l = ledgers.find((x) => x.id === lid); tb.append(el(html`<a class="text-btn" href="#/l/${lid}">See all ${n} in ${META[l.type].short} ›</a>`)); }
     return tasks;
   };
 
-  let known = null; // the jobs last painted
+  let known = null; let stops = [], paper = 0; // the jobs last painted, and what is under a withdrawal
   async function paintAlerts(allTasks) {
     known = allTasks;
     // alerts from each ledger's own module (an alert that is also a job shows once, as the job;
     // anything due more than 3 days away is only for information)
     const today = todayStr();
-    const alerts = (await Promise.all(ledgers.map((l, i) => mods[i].alerts(l, l.role).catch(() => []).then((as) => alertsNotTasks(uncleared(l.id, as), allTasks.filter((t) => t.ledger.id === l.id)).map((a) => ({ ...a, level: alertLevel(a, today), ledger: l })))))).flat()
+    const alerts = (await Promise.all(ledgers.map((l, i) => mods[i].alerts(l, l.role).catch(() => []).then((as) => alertsNotTasks(uncleared(l.id, as).filter((a) => !coveredByStop(a)), allTasks.filter((t) => t.ledger.id === l.id)).map((a) => ({ ...a, level: alertLevel(a, today), ledger: l })))))).flat()
       .filter((a) => !(ledgers.find((l) => l === a.ledger)?.role === "accountant") || a.money)
-      .concat(await farmNotices(farm, ledgers, today))
+      .concat(await farmNotices(farm, ledgers, today), backupNotice(farm))
       .sort((a, b) => ORDER[a.level] - ORDER[b.level] || String(a.date || "").localeCompare(String(b.date || "")));
-    const ab = body.querySelector("[data-alerts]");
+    const ab = panel.querySelector("[data-alerts]"); top.set({ ...counts(allTasks, alerts, today), stops, paper });
     ab.replaceChildren();
-    const top = alerts.filter((a) => a.level !== "info").slice(0, 3);
+    const first = alerts.filter((a) => a.level !== "info").slice(0, 3);
     if (alerts.length) {
-      if (top.length) ab.append(el(html`<div>${top.map((a) => alertCard(a))}</div>`));
-      const rest = alerts.length - top.length;
+      if (first.length) ab.append(el(html`<div>${first.map((a) => alertCard(a))}</div>`));
+      const rest = alerts.length - first.length;
       if (rest > 0) { const more = el(html`<button type="button" class="text-btn" style="margin-top:4px">${rest} more ${rest === 1 ? "thing" : "things"} to know ›</button>`); more.onclick = () => openSheet({ title: "Needs attention", body: el(html`<div>${alerts.map((a) => alertCard(a))}</div>`), cancelText: "Done" }); ab.append(more); }
     }
     ab.hidden = !alerts.length;
@@ -116,6 +130,8 @@ export default async function today(farm, params) {
   async function fill() {
     mods = await Promise.all(ledgers.map((l) => sectorModule(l.type)));
     const allTasks = await paintTasks();
+    const snaps = (await Promise.all(ledgers.filter((l) => l.role !== "accountant").map(loadSnap))).filter(Boolean);
+    stops = snaps.flatMap(stopsOf); paper = snaps.filter((s) => canWrite(s.role, "tasks")).reduce((n, s) => n + paperCount(s), 0);
     await paintAlerts(allTasks);
 
     // ledger cards
@@ -142,7 +158,6 @@ export default async function today(farm, params) {
   const stop = on("notices:changed", () => { if (known) paintAlerts(known).catch((e) => console.warn("alerts", e)); });
   fill().catch((e) => { console.error("today", e); tb.querySelector("[data-checking]")?.replaceWith(el(html`<p class="t-callout ink-2">Couldn't work out today's jobs. Open Today again to retry.</p>`)); });
 
-  const writable = ledgers.filter((l) => canWrite(l.role, "tasks"));
   const stores = farm?.space && storePlace(farm.space).can ? farm.space : null;
   const payers = [...ledgers, farm?.space].filter((l) => l && canWrite(l.role, "finance"));
   const fab = writable.length ? async () => {

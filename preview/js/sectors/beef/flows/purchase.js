@@ -8,18 +8,21 @@ import { icon } from "../../../ui/icons.js";
 import { textField, selectField, checkRow, stepperField } from "../../../ui/form.js";
 import { toast } from "../../../ui/toast.js";
 import { pair, moreDetails, autoMore, givenDay } from "../../../ui/med-form.js";
-import { openSheet } from "../../../ui/sheet.js";
 import { todayStr } from "../../../core/dates.js";
-import { canRead } from "../../../core/policy.js";
+import { canRead, canWrite } from "../../../core/policy.js";
 import { entrySheet, opt } from "./common.js";
 import { recordPurchase } from "../actions.js";
+import { chargesBox, chargesMissing, readInCharges, saveCharges } from "../../../ui/charges.js";
+import { runAction } from "../../../services/records.js";
+import { readBill } from "../../../services/read-paper.js";
 import { parseDocket } from "../model/docket.js";
 import { parseTag, normTag, DAERA_BREEDS, breedCode } from "../model/tags.js";
 import { moneyText } from "../../../ui/format.js";
 import { readTextSheet } from "./read-text.js";
 import { photoStrip } from "../../../ui/photo-strip.js";
 
-export default function purchaseSheet(snap) {
+/** paper: { text, files } of a mart docket already photographed. */
+export default function purchaseSheet(snap, { paper = null } = {}) {
   const money = canRead(snap.role, "finance");
   let rows = [{}];
   const body = el(html`<form novalidate data-sector="beef" class="med-form">
@@ -27,7 +30,7 @@ export default function purchaseSheet(snap) {
     <div class="form-group" style="margin-top:10px">${textField({ name: "fromName", label: "Bought from", placeholder: "Mart or farm" })}</div>
     <p class="form-label"><span>Cattle</span><button type="button" class="text-btn" data-add>+ Add another</button></p>
     <div data-rows></div>
-    ${money ? html`<div class="form-group" style="margin-top:10px">${textField({ name: "total", label: "Total paid (£)", inputmode: "decimal", optional: true, placeholder: "sum of prices" })}</div>` : ""}
+    ${money ? html`<div class="form-group" style="margin-top:10px">${textField({ name: "total", label: "Total paid (£)", inputmode: "decimal", optional: true, placeholder: "sum of prices" })}</div>${canWrite(snap.role, "finance") ? chargesBox() : ""}` : ""}
     <p class="hint due-ink" data-moves-warn hidden></p>
     ${moreDetails(html`${textField({ name: "date", label: "Date", type: "date", value: todayStr() })}
       ${pair(textField({ name: "herdNo", label: "Their herd no.", inputmode: "numeric", placeholder: "optional" }), textField({ name: "statementNo", label: "Statement no.", placeholder: "optional" }))}
@@ -56,7 +59,7 @@ export default function purchaseSheet(snap) {
     if (!v.fromName) return "Add who you bought from to save";
     const list = read(); if (!list.some((x) => x.tag)) return "Add at least one tag to save";
     for (const x of list) { if (!x.tag) continue; const p = parseTag(x.tag); if (p && p.check != null && !p.valid) return `Check the tag ${x.tag}`; if (snap.ix.byTag.get(normTag(p?.formatted || x.tag))) return `${x.tag} is already in your herd`; if (!x.sex) return "Choose each animal's sex"; }
-    return null;
+    return chargesMissing(body);
   };
   let F = null;
   // Docket photos are kept on the purchase (the movement paperwork an inspector or vet asks for).
@@ -67,7 +70,7 @@ export default function purchaseSheet(snap) {
     checks: (v) => [...checkDate(v.date, snap.today, { future: true, what: "The purchase date" }), ...read().filter((x) => x.tag).flatMap((x) => [...checkLiveKg(x.kg, x.tag), ...checkLineTotal(x.price, x.tag)]), ...checkMoney(v.total, "The total paid")],
     async save(v, sh) {
       const list = read().filter((x) => x.tag);
-      const r = recordPurchase(snap.lid, snap, { date: v.date, fromName: v.fromName, fromAddress: v.fromAddress, herdNo: v.herdNo, statementNo: v.statementNo, animals: list, prevMoves: v.prevMoves, notified: v.notified, total: v.total || null });
+      const r = runAction(() => { const made = recordPurchase(snap.lid, snap, { date: v.date, fromName: v.fromName, fromAddress: v.fromAddress, herdNo: v.herdNo, statementNo: v.statementNo, animals: list, prevMoves: v.prevMoves, notified: v.notified, total: v.total || null }); saveCharges(body, snap.lid, { date: v.date, supplier: v.fromName, what: "Mart charges on cattle bought", link: { chargeFor: made.purchaseId } }); return made; });
       strip.commit(r.purchaseId, `Purchase · ${v.fromName}`);
       sh.close(true, { force: true });
       toast(`${list.length} cattle added${money && (v.total || list.some((x) => x.price)) ? ` · ${moneyText(v.total || list.reduce((s, x) => s + (+x.price || 0), 0))}` : ""}`);
@@ -78,14 +81,17 @@ export default function purchaseSheet(snap) {
   const says = autoMore(body, form, (v) => [givenDay(v.date, snap.today), v.herdNo ? `herd ${v.herdNo}` : "", v.prevMoves ? `${v.prevMoves} farm move${v.prevMoves > 1 ? "s" : ""} before` : "", v.notified ? "NIFAIS told" : "NIFAIS not told yet"]);
   paintRows();
   body.querySelector("[data-add]").onclick = () => { const cur = read(); rows = cur.map((x, i) => ({ ...rows[i], ...x, weight: x.kg })); rows.push({}); paintRows(); refresh(); };
-  body.querySelector("[data-read]").onclick = async () => {
-    const text = await readTextSheet({ title: "Read a mart docket", hint: "Take a photo of the docket, or paste its text. We'll read the tags and you check them.", onPhoto: (f) => strip.addFiles([f]) });
-    if (!text) return;
-    const d = parseDocket(text);
+  const readDocket = (text) => {
+    const d = parseDocket(text); readInCharges(body, text);
     if (!d.animals.length) { toast("No tags found on that docket. Type them in instead."); return; }
     const set = (n, val) => { const i = body.querySelector(`[name=${n}]`); if (i && val) i.value = val; };
-    if (d.date) set("date", d.date); if (d.mart) { set("fromName", d.mart.name); set("fromAddress", d.mart.address); } set("herdNo", d.herdNo); set("statementNo", d.statementNo); if (money) set("total", d.total);
+    if (d.date) set("date", d.date); if (d.mart) { set("fromName", d.mart.name); set("fromAddress", d.mart.address); } else set("fromName", readBill(text).supplier); set("herdNo", d.herdNo); set("statementNo", d.statementNo); if (money) set("total", d.total);
     rows = d.animals; paintRows(); refresh(); says();
     toast(`${d.animals.length} cattle read from the docket — check them before saving`);
   };
+  body.querySelector("[data-read]").onclick = async () => {
+    const text = await readTextSheet({ title: "Read a mart docket", hint: "Take a photo of the docket, or paste its text. We'll read the tags and you check them.", onPhoto: (f) => strip.addFiles([f]) });
+    if (text) readDocket(text);
+  };
+  if (paper) { strip.addFiles(paper.files); readDocket(paper.text); }
 }

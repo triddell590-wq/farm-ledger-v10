@@ -1,5 +1,6 @@
 // Feed & silage (design/10 §8): fodder budget, silage pits (v9 pit drawing, block by block)
 // and bales, meal and feed groups (v9 rations kept), meal today and this winter.
+import { mealStock, mealStockCard } from "../feed-stock.js";
 import { html, raw } from "../../core/html.js";
 import { el } from "../../ui/dom.js";
 import { icon } from "../../ui/icons.js";
@@ -52,6 +53,7 @@ function render(snap) {
     ${pits.length ? html`<div class="section">${groupLabel("Silage pits")}${pits.map((p, i) => pitCard(p, i, bud && i === 0 ? silageStock(sil, { feedGroups: data.feedGroups, adjust: data.feedAdjust, data, today }) : null, canSil))}</div>` : ""}
     ${(sil.bales || []).length ? html`<div class="section">${groupLabel("Bales")}<div class="list">${sil.bales.map((b) => html`<div class="row no-lead kv-row"><span class="main"><span class="primary">${b.name || "Bales"}</span></span><span class="kv-v">${b.count} × ${b.kg} kg = ${num((b.count * b.kg) / 1000, 1)} t</span></div>`)}</div></div>` : ""}
     ${canSil ? html`<div class="act-grid">${pits.length ? html`<button type="button" class="btn secondary" data-addpit>Add a pit</button>` : ""}<button type="button" class="btn secondary" data-bales>${(sil.bales || []).length ? "Change bales" : "Add bales"}</button></div>` : ""}
+    ${money ? mealStockCard(mealStock({ finance: data.finance, feedGroups: data.feedGroups, adjust: data.feedAdjust, data, today, blockKg, dayKg: meal.kg })) : ""}
     ${feedTable(meal, winter, "silage", { blockKg, canFeed, where: "here or in Herd → Groups" })}
     ${feedTable(meal, winter, "meal", { meals, canFeed, where: "here or in Herd → Groups" })}
       ${canFeed ? html`<div class="act-grid"><button type="button" class="btn secondary" data-newfg>Add a feed group</button><a class="btn secondary" href="#/l/${lid}/tools/meal">Meal calculator</a></div>` : ""}

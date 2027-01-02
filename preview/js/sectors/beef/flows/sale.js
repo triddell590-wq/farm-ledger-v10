@@ -8,7 +8,7 @@ import { icon } from "../../../ui/icons.js";
 import { textField, selectField, segmented, checkRow } from "../../../ui/form.js";
 import { toast } from "../../../ui/toast.js";
 import { todayStr, addDays } from "../../../core/dates.js";
-import { canRead } from "../../../core/policy.js";
+import { canRead, canWrite } from "../../../core/policy.js";
 import { cattleRow, entrySheet, opt } from "./common.js";
 import { recordSale } from "../actions.js";
 import { withdrawal, lastWeight, ageMonths, shortName } from "../model/animals.js";
@@ -18,7 +18,10 @@ import { listDate, moneyText } from "../../../ui/format.js";
 import { animalLabel } from "../ui.js";
 import { bvdFemaleRule, standstillDays } from "../model/region.js";
 import { nifaisDays } from "../model/duties.js";
-import { parseKillSheet } from "../model/docket.js";
+import { chargesBox, chargesMissing, readInCharges, saveCharges } from "../../../ui/charges.js";
+import { runAction } from "../../../services/records.js";
+import { readBill } from "../../../services/read-paper.js";
+import { parseKillSheet, parseDocket } from "../model/docket.js";
 import { readTextSheet } from "./read-text.js";
 import { photoStrip } from "../../../ui/photo-strip.js";
 import { fieldName } from "../../../ui/a11y.js";
@@ -47,7 +50,8 @@ export function saleChecks(snap, v, ids, vals) {
   return out;
 }
 
-export default function saleSheet(snap, { animalIds = [], kind = null } = {}) {
+/** paper: { text, files } of a docket or kill sheet already photographed. */
+export default function saleSheet(snap, { animalIds = [], kind = null, paper = null } = {}) {
   const money = canRead(snap.role, "finance");
   const restricted = snap.meta.settings?.tbStatus === "restricted" || snap.meta.settings?.bvdRestricted || !!snap.meta.settings?.suspicion;
   const contacts = snap.contacts.filter((c) => ["Mart", "Processor", "Haulier"].includes(c.kind));
@@ -62,7 +66,7 @@ export default function saleSheet(snap, { animalIds = [], kind = null } = {}) {
     </div>
     <p class="hint" data-atc></p>
     <div data-kill hidden style="margin:8px 0"><button type="button" class="btn secondary" data-killsheet>${raw(icon("camera"))}Kill sheet: photo or type it in</button></div>
-    <p class="form-label">Per animal</p><div data-lines></div>
+    <p class="form-label">Per animal</p><div data-lines></div>${canWrite(snap.role, "finance") ? chargesBox() : ""}
     <div class="form-group" data-declare hidden style="margin-top:12px">${checkRow("fci", "I'll declare the withdrawal to the buyer (FCI)", false, "Live sales during withdrawal are legal only if declared.")}</div>
   </form>`);
   const who = cattleRow(snap, { label: "Cattle", ids: animalIds, onChange: () => { paintLines(); refresh(); } });
@@ -112,7 +116,7 @@ export default function saleSheet(snap, { animalIds = [], kind = null } = {}) {
     if (b.some((x) => x.kind === "tb" || x.kind === "bvd")) return "Restricted: factory only";
     if (b.some((x) => x.kind === "wd") && (v.kind === "factory" || !v.fci)) return v.kind === "factory" ? "Remove cattle in withdrawal to save" : "Tick the declaration to save";
     if (!v.buyer && !v.buyerPick) return "Add where they went to save";
-    return null;
+    return chargesMissing(body);
   };
   let F = null;
   // Docket / kill sheet photos are kept on the sale (grades, weights, BCRS evidence).
@@ -124,24 +128,36 @@ export default function saleSheet(snap, { animalIds = [], kind = null } = {}) {
       if (who.ambiguous() && !(await confirmPicked("Record a sale", who.ids().map((id) => snap.ix.byId.get(id)).filter(Boolean).map((a) => ({ short: shortName(a), tag: a.tag }))))) return;
       const c = snap.contacts.find((x) => x.id === v.buyerPick);
       const lines = who.ids().map((id) => ({ animalId: id, ...(vals[id] || {}), liveKg: vals[id]?.liveKg ?? lastWeight(snap.ix, snap.ix.byId.get(id))?.kg ?? null }));
-      const r = recordSale(snap.lid, snap, { kind: v.kind, date: v.date, buyer: v.buyer || c?.name || "", buyerAddress: c?.note || "", animalIds: who.ids(), lines, haulage: v.haulage, fci: !!v.fci });
+      const r = runAction(() => { const made = recordSale(snap.lid, snap, { kind: v.kind, date: v.date, buyer: v.buyer || c?.name || "", buyerAddress: c?.note || "", animalIds: who.ids(), lines, haulage: v.haulage, fci: !!v.fci }); saveCharges(body, snap.lid, { date: v.date, supplier: v.buyer || c?.name || "", what: v.kind === "factory" ? "Factory deductions" : "Charges on cattle sold", link: { chargeFor: made.saleId } }); return made; });
       strip.commit(r.saleId, `Sale · ${v.buyer || c?.name || v.kind}`);
       sh.close(true, { force: true });
       toast(`${who.ids().length} sold${money && r.total ? ` · ${moneyText(r.total)}` : ""}${r.awaitingKillSheet ? " · tell DAERA they left, and add the kill sheet when it comes (both on Today)" : nifaisDays(snap.s).moveOff === 0 ? " · record the move on NIFAIS today" : ` · notify NIFAIS within ${nifaisDays(snap.s).moveOff} days`}`);
     },
   });
   F = form;
+  const readKill = (text, rows) => {
+    readInCharges(body, text); const got = parseKillSheet(text, rows);
+    for (const [id, r] of Object.entries(got)) vals[id] = { ...(vals[id] || {}), ...Object.fromEntries(Object.entries(r).filter(([k]) => k !== "proved" && (money || k !== "pricePerKg"))) };
+    paintLines(); refresh();
+    const n = Object.keys(got).length;
+    toast(n ? `Read ${n} of ${rows.length} from the kill sheet — check every line` : "Couldn't match any cattle on that kill sheet. Type the weights in.");
+  };
   body.querySelector("[data-killsheet]").onclick = async () => {
     const rows = who.ids().map((id) => snap.ix.byId.get(id)).filter(Boolean);
     if (!rows.length) { toast("Choose the cattle first"); return; }
     const text = await readTextSheet({ title: "Kill sheet", hint: "Take a photo of the kill sheet or paste its text. We match each line to your cattle by the last 5 digits of the tag.", onPhoto: (f) => strip.addFiles([f]) });
     if (!text) return;
-    const got = parseKillSheet(text, rows);
-    for (const [id, r] of Object.entries(got)) vals[id] = { ...(vals[id] || {}), ...Object.fromEntries(Object.entries(r).filter(([k]) => money || k !== "pricePerKg")) };
-    paintLines(); refresh();
-    const n = Object.keys(got).length;
-    toast(n ? `Read ${n} of ${rows.length} from the kill sheet — check every line` : "Couldn't match any cattle on that kill sheet. Type the weights in.");
+    readKill(text, rows);
   };
   form.onChange((n) => { if (n === "kind") paintLines(); paintGuard(); refresh(); });
   paintLines();
+  if (paper) {
+    strip.addFiles(paper.files); const rows = who.ids().map((id) => snap.ix.byId.get(id)).filter(Boolean);
+    if (kind === "factory") readKill(paper.text, rows);
+    else { // a mart docket: its date, the mart, and each one's lot, weight and price
+      readInCharges(body, paper.text); const d = parseDocket(paper.text); const set = (n, v) => { const i = body.querySelector(`[name=${n}]`); if (i && v) i.value = v; }; set("date", d.date); set("buyer", d.mart?.name || readBill(paper.text).supplier);
+      const of = (t) => String(t || "").replace(/\D/g, "").slice(-11, -1); let n = 0; for (const a of rows) { const x = d.animals.find((y) => of(y.tag) === of(a.tag)); if (!x) continue; n++; vals[a.id] = { ...(x.lot ? { lot: x.lot } : {}), ...(x.weight ? { liveKg: x.weight } : {}), ...(money && x.price ? { price: x.price } : {}) }; }
+      paintLines(); refresh(); toast(n ? `Read ${n} of ${rows.length} from the docket. Check every line` : "Type the weights and prices in from the docket.");
+    }
+  }
 }

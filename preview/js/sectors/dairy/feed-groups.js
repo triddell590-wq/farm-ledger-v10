@@ -3,6 +3,7 @@
 // calving and dry-off records, so there's nothing to move. Each group's feed is entered for the
 // whole group; cost a head is worked out; the milking group's margin over feed is its milk (from
 // the latest milk cheque) less its feed.
+import { mealStock } from "../feed-stock.js";
 import { canRead, canWrite, canWriteMeta } from "../../core/policy.js";
 import { vatOf } from "../../services/vat.js";
 import { setMeta } from "../../services/records.js";
@@ -47,8 +48,9 @@ export function dairyFeed(snap) {
     headsOf, membersOf: (g) => members[key(g)] || [], outputOf: (g) => (key(g) === "milking" ? milk || { value: null } : null) }) : null;
   const check = costs ? feedCheck(data.finance, { from: costs.from, today, mealFedCost: mealFedCost(costs) }, (e) => vatOf(e).net) : null;
   if (costs) Object.assign(costs, { check, byGroup: new Map(costs.rows.map((r) => [r.group.id, r])), valuePerKgLive: 0 });
+  const mealLeft = money ? mealStock({ finance: data.finance, feedGroups, adjust: data.feedAdjust || [], data, today, blockKg, opts, dayKg: day.kg }) : null;
   const k = { lid, today, silage: sil, saveSilage: (c) => setMeta(lid, "silage", c), canSil: canWriteMeta(role, "silage"), canFeed: canWrite(role, "feedGroups"), money, canPrices: money && canWrite(role, "finance"), savePrices: (c) => patchFeedPrices(lid, data.finance, c) };
   const groups = FEED_GROUPS.filter((g) => counts[g] || feedFor(feedGroups, `dairy:${g}`)).map((g) => ({ key: g, id: `dairy:${g}`, name: GROUP_NAMES[g], heads: counts[g] || 0, fg: feedFor(feedGroups, `dairy:${g}`) }));
-  return { k, counts, feedGroups, stock, day, winter, prices, costs, groups, blockKg, totalOf: (fg) => (fg ? feedTotals({ fg, adjust: data.feedAdjust || [], data, today, blockKg: blockKg, headsOf, meals: prices.meals, silagePrice: +prices.silage || 0, money }) : null), rowOf: new Map(day.rows.map((r) => [r.group.id, r])) };
+  return { k, mealLeft, counts, feedGroups, stock, day, winter, prices, costs, groups, blockKg, totalOf: (fg) => (fg ? feedTotals({ fg, adjust: data.feedAdjust || [], data, today, blockKg: blockKg, headsOf, meals: prices.meals, silagePrice: +prices.silage || 0, money }) : null), rowOf: new Map(day.rows.map((r) => [r.group.id, r])) };
 }
 export { MONTH_NAMES, winterStart };

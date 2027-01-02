@@ -37,6 +37,7 @@ export default async function settings() {
       ${row("#/settings/storage", "Storage on phone", syncLabel().label)}
     </div></div>
     <div class="section">${groupLabel("Your data")}<div class="list">
+      ${row("#/settings/backup", "Backup")}
       ${row("#/settings/data", "Download my data")}
       ${row("#/legal/privacy", "Privacy notice")}
       ${row("#/legal/terms", "Terms of use")}

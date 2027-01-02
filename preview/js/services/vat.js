@@ -28,12 +28,21 @@ const rateOf = (rec) => rec.vatRate ?? (rec.vat === "none" ? 0 : usualRate(rec.k
 /** { rate, net, vat, gross } for one entry. EU purchases are entered without VAT (it is accounted for in box 2). */
 export function vatOf(rec) {
   const rate = rateOf(rec); const amount = Number(rec.amount) || 0;
+  // the VAT printed on the bill itself (things at different rates, or a penny's rounding): that, not a sum worked out from a rate
+  if (rec.vatGiven && !rec.eu && Math.abs((+rec.net || 0) + (+rec.vatAmount || 0) - amount) < 0.02) return { rate, net: +rec.net || 0, vat: +rec.vatAmount || 0, gross: amount };
   const pct = typeof rate === "number" ? rate : Number(rate) || 0;
   if (!pct || (rec.eu && rec.kind === "expense")) return { rate, net: amount, vat: 0, gross: amount };
   if (rec.vat === "ex") return { rate, net: amount, vat: r2(amount * pct / 100), gross: r2(amount * (1 + pct / 100)) };
   const net = r2(amount / (1 + pct / 100));
   return { rate, net, vat: r2(amount - net), gross: amount };
 }
+/** VAT copied from a bill: { vatRate, net, vatAmount, vatGiven }. vat: the £ on it, 0 when it has none. */
+export function vatFromBill(kind, category, total, vat) {
+  const net = r2(total - vat); const usual = usualRate(kind, category); const pct = net > 0 ? (vat / net) * 100 : 0; const near = [5, 20].find((x) => Math.abs(net * x / 100 - vat) <= 0.02 || Math.abs(x - pct) < 0.1);
+  return { vatRate: vat ? near ?? 20 : typeof usual === "number" ? 0 : usual, net, vatAmount: r2(vat), vatGiven: true };
+}
+/** The most VAT a total can have in it (20% on all of it). */
+export const mostVat = (total) => r2(total / 6);
 /** The fields stored with an entry so exports and the accountant see them without working them out. */
 export const vatFields = (rec) => { const v = vatOf(rec); return { vatRate: v.rate, net: v.net, vatAmount: v.vat }; };
 

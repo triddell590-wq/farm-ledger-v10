@@ -1,5 +1,5 @@
 // Add / edit a money entry (used by every ledger's Money tab and the farm Money tab).
-import { html, raw } from "../core/html.js";
+import { html } from "../core/html.js";
 import { el } from "./dom.js";
 import { openSheet, confirmSheet } from "./sheet.js";
 import { textField, selectField, segmented, checkRow, wireForm, guardButton } from "./form.js";
@@ -48,7 +48,9 @@ export function openMoneySheet(ledger, existing = null, { onSaved, choose = null
   const f = wireForm(body); const start = JSON.stringify(f.values());
   const missing = () => { const v = f.values(); const a = parseFloat(String(v.amount).replace(/[£,]/g, "")); if (!(a > 0)) return "Add the amount to save"; if (!v.date) return "Add the date to save"; if (pick && !v.ledgerId) return "Choose which part of the farm"; return null; };
   const isFeed = (v) => v.kind === "expense" && /feed/i.test(v.category || ""); const feedBox = () => { body.querySelector("[data-feedbox]").hidden = !isFeed(f.values()); }; feedBox();
-  const vatLine = () => { feedBox(); const v = f.values(); const rate = body.querySelector("[data-rate] select").selectedOptions[0]?.textContent; moreSays(body, [v.vat === "ex" ? "amount is ex VAT" : "amount is inc VAT", rate, v.eu ? "EU goods" : ""]); const a = parseFloat(String(v.amount).replace(/[£,]/g, "")); const x = vatOf({ kind: v.kind, category: v.category, amount: a > 0 ? a : 0, vat: v.vat, vatRate: v.vatRate, eu: v.eu });
+  // VAT copied off a photographed bill stays as the bill has it until the amount or the rate is changed
+  const kept = (v) => !!r.vatGiven && v.kind === r.kind && parseFloat(String(v.amount).replace(/[£,]/g, "")) === +r.amount && v.vat !== "ex" && !v.eu && String(v.vatRate) === String(rateNow); const asBill = (v) => (kept(v) ? { vatGiven: true, net: r.net, vatAmount: r.vatAmount } : {});
+  const vatLine = () => { feedBox(); const v = f.values(); const rate = body.querySelector("[data-rate] select").selectedOptions[0]?.textContent; moreSays(body, [v.vat === "ex" ? "amount is ex VAT" : "amount is inc VAT", rate, v.eu ? "EU goods" : ""]); const a = parseFloat(String(v.amount).replace(/[£,]/g, "")); const x = vatOf({ ...asBill(v), kind: v.kind, category: v.category, amount: a > 0 ? a : 0, vat: v.vat, vatRate: v.vatRate, eu: v.eu });
     body.querySelector("[data-vatline]").textContent = !(a > 0) ? "" : x.vat ? `Net ${moneyText(x.net, true)} · VAT ${moneyText(x.vat, true)} · Total ${moneyText(x.gross, true)}` : v.eu && v.kind === "expense" && Number(v.vatRate) ? "No VAT on the invoice: the VAT return adds it in boxes 2 and 4" : "No VAT on this"; };
   const setRate = (k, c) => body.querySelector("[data-rate] select").value = String(usualRate(k, c));
   vatSettings(ledger).then((s) => { if (s.registered === "no") { body.querySelector("[data-vatbox]").hidden = true; body.querySelector("[data-vatline]").hidden = true; } }).catch(() => {});
@@ -71,7 +73,7 @@ export function openMoneySheet(ledger, existing = null, { onSaved, choose = null
     if (isFeed(v)) for (const k of ["qty", "batch", "maker", "fedTo"]) if ((v[k] || "").trim() !== (r[k] || "")) data[k] = v[k].trim(); // for the feed record sheet
     // VAT on money in and out: what was typed, plus net / VAT worked out for the return and the accountant
     data.vat = v.vat === "ex" ? "ex" : "inc"; data.eu = !!v.eu;
-    Object.assign(data, vatFields({ ...data, vatRate: /^\d+$/.test(v.vatRate) ? +v.vatRate : v.vatRate }));
+    if (r.vatGiven) data.vatGiven = kept(v); Object.assign(data, vatFields({ ...data, ...asBill(v), vatRate: /^\d+$/.test(v.vatRate) ? +v.vatRate : v.vatRate }));
     if (existing) updateRecord(ledger.id, "finance", existing, data); else strip.commit(addRecord(ledger.id, "finance", data), label(data));
     sh.close(true, { force: true });
     toast(`${data.kind === "revenue" ? "Money in" : "Money out"} ${moneyText(data.amount, true)} saved${pick ? ` to ${ledger.type === "farm" ? "the whole farm" : ledger.name}` : ""}`);

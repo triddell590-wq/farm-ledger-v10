@@ -1,6 +1,8 @@
 // Pigs → Week, the home (design/13 §3). Title = the production week, never a date. Then the week
 // strip (serve, scan, move, farrow, wean, ship), late alerts, "This week" tiles, the room board,
 // To do today and one line of deaths. Finishing-only farms get §3.2 tiles; small herds §3.3.
+import { homeTop } from "../../../ui/today-top.js";
+import { noticeCard } from "../../../ui/notice-card.js";
 import { plural as pl } from "../../../ui/format.js";
 import { html, raw } from "../../../core/html.js";
 import { el, reduceMotion } from "../../../ui/dom.js";
@@ -127,13 +129,14 @@ function deathsLine(snap) {
     ${snap.s.finishing ? html`<div class="row no-lead pg-kv"><span class="main"><span class="primary">Finishing mortality</span><span class="secondary">growing batches on farm · target ${snap.s.targets.mort}%</span></span><span class="v ${nIn && (died / nIn) * 100 > snap.s.targets.mort ? "due" : ""}">${nIn ? pctText(died / nIn) : "—"}</span></div>` : ""}</div>`;
 }
 
-async function taskSection(snap, node) {
+async function taskSection(snap, node, alerts = []) {
   const gen = todayTasks(snap.c).map((t) => ({ id: t.key, title: t.title, due: t.due, sub: t.sub, href: t.href, legal: t.legal, generated: true, done: false, ledger: snap.ledger, tick: (d) => tickGenerated(snap.lid, snap, t, d) }));
   const stored = (await todaysTasks([snap.ledger])).filter((t) => !t.sourceRef || t.done);
   const tasks = homeDedupe(uncleared(snap.lid, pigAlerts(snap.c)).filter((a) => a.level === "late").slice(0, 3), [...gen, ...stored]).tasks; // late alerts stay at the top
   const tb = node.querySelector("[data-tasks]");
   tb.append(el(groupLabel("To do today", nowCount(tasks, snap.today) || "")));
   tb.append(tasks.length ? taskList(tasks, { max: 12, onChange: () => {}, today: snap.today }) : el(okCard("Nothing else to do today.")));
+  const q = (x) => node.querySelector(x); q("[data-top]").replaceWith(homeTop(snap, { tasks, alerts, els: [q("[data-alerts]"), tb, q("[data-notices]")] }).node);
 }
 
 async function paint(body, snap) {
@@ -152,9 +155,10 @@ async function paint(body, snap) {
   const banners = homeBanners(snap.ledger.region || "NI", ["pigs"], snap.today);
   const node = el(html`<div>
     <div data-title>${largeTitle(weekLabel(snap.today), contextLine(snap))}</div>
+    <div data-top></div>
     ${snap.s.contract.on ? html`<p class="pg-line">Contract finishing${snap.s.contract.integrator ? ` for ${snap.s.contract.integrator}` : ""} · paid ${snap.s.contract.basis}</p>` : ""}
-    ${banners.map((b) => html`<div class="pg-banner info">${raw(icon("info"))}<span>${b.text}</span></div>`)}
-    ${alerts.length ? html`<div class="section">${alerts.map((a) => alertCard(a, false))}</div>` : ""}
+    <div data-notices>${banners.map((b) => noticeCard(b, snap.today))}</div>
+    ${alerts.length ? html`<div class="section" data-alerts>${alerts.map((a) => alertCard(a, false))}</div>` : ""}
     <div class="section" data-tasks></div>
     <div class="section" data-strip-wrap>${stripHtml(snap, off)}</div>
     <div class="section">${groupLabel("This week")}${snap.s.breeding ? tilesBreeding(snap) : tilesFinishing(snap)}</div>
@@ -163,7 +167,7 @@ async function paint(body, snap) {
     <div class="section">${deathsLine(snap)}</div>
     ${pigsMoneyCard(snap)}
   </div>`);
-  await taskSection(snap, node);
+  await taskSection(snap, node, alerts);
   body.replaceChildren(node);
   if (scrollY) window.scrollTo(0, scrollY);
   wireStrip(node, snap);
@@ -223,6 +227,7 @@ async function paintSmall(body, snap) {
   const perPig = costPerPigSold(costs, pigsOut);
   const node = el(html`<div>
     ${largeTitle("Pigs", `${plural(sows.length, "sow")} · ${plural(boars.length, "boar")} · ${n0(growing)} growing`)}
+    <div data-top></div>
     <div class="section" data-tasks></div>
     <div class="section pg-next">${groupLabel("Next")}${next.length ? html`<div class="list">${next.slice(0, 3).map((x) => html`<div class="row no-lead"><span class="main"><span class="primary">${x.t}</span></span><span class="when">${dm(x.d)}</span></div>`)}</div>` : okCard("Nothing coming up. Record a service or a litter to see dates here.")}</div>
     ${money ? html`<div class="section"><div class="list">

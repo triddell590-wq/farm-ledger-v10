@@ -1,6 +1,7 @@
 // Sheep feed by mob (Tom, 2 Dec): beef's feed groups for the flock. Each mob is a group: its feed is
 // entered for the whole mob a day, the cost a head is worked out from the mob's count, and for
 // lambs the margin over feed comes from their gain (expected, or 0.25 kg a day) × the lamb price.
+import { mealStock } from "../feed-stock.js";
 import { canRead, canWrite } from "../../core/policy.js";
 import { vatOf } from "../../services/vat.js";
 import { mealToday, feedEaten } from "../beef/model/feed.js";
@@ -33,7 +34,8 @@ export function sheepFeed(snap) {
   }
   if (costs) { const wm = costs.rows.filter((r) => r.marginDay != null); costs.marginDay = wm.length ? wm.reduce((t, r) => t + r.marginDay, 0) : null; costs.estimated = wm.some((r) => r.gainSource !== "weighed");
     costs.check = feedCheck(data.finance, { from: costs.from, today, mealFedCost: mealFedCost(costs) }, (e) => vatOf(e).net); costs.byGroup = new Map(costs.rows.map((r) => [r.group.id, r])); costs.valuePerKgLive = valueKg; }
+  const mealLeft = money ? mealStock({ finance: data.finance, feedGroups, adjust: data.feedAdjust || [], data, today, opts, dayKg: day.kg }) : null;
   const k = { lid, today, silage: {}, saveSilage: () => {}, canSil: false, canFeed: canWrite(role, "feedGroups"), money, canPrices: money && canWrite(role, "finance"), savePrices: (c) => patchFeedPrices(lid, data.finance, c) };
   const groups = mobs.map((m) => ({ mob: m, id: `sheep:${m.id}`, name: m.name, heads: snap.counts.get(m.id) || 0, growing: GROWING.has(m.class), fg: feedFor(feedGroups, `sheep:${m.id}`) }));
-  return { k, feedGroups, day, winter, prices, costs, groups, valueKg, totalOf: (fg) => (fg ? feedTotals({ fg, adjust: data.feedAdjust || [], data, today, blockKg: 0, headsOf, meals: prices.meals, silagePrice: +prices.silage || 0, money }) : null), rowOf: new Map(day.rows.map((r) => [r.group.id, r])) };
+  return { k, mealLeft, feedGroups, day, winter, prices, costs, groups, valueKg, totalOf: (fg) => (fg ? feedTotals({ fg, adjust: data.feedAdjust || [], data, today, blockKg: 0, headsOf, meals: prices.meals, silagePrice: +prices.silage || 0, money }) : null), rowOf: new Map(day.rows.map((r) => [r.group.id, r])) };
 }

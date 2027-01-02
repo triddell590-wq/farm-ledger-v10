@@ -28,9 +28,6 @@ body:has(.select-bar) .fab{display:none}
 .scroll-chips .chip{flex:none;height:40px;padding:0 14px}
 .chip .count{font-weight:400;color:var(--ink-2);margin-left:2px}
 .chip[aria-pressed=true] .count{color:inherit}
-.search-field{display:flex;align-items:center;gap:8px;background:var(--surface);border-radius:var(--r-md);padding:0 14px;min-height:52px}
-.search-field svg{color:var(--ink-3);flex:none}
-.search-field input{flex:1;border:0;background:transparent;font:inherit;font-size:17px;min-height:48px;color:var(--ink);outline:none}
 .filter-bar{display:flex;flex-direction:column;gap:10px;margin:12px 0}
 .select-bar{position:fixed;left:12px;right:12px;border-radius:16px;bottom:calc(92px + env(safe-area-inset-bottom));z-index:30;background:var(--surface);box-shadow:var(--e-2,0 -4px 16px rgba(0,0,0,.12));display:flex;gap:6px;padding:10px 12px;overflow-x:auto}
 .select-bar .btn{flex:none;height:48px;padding:0 16px;width:auto}

@@ -20,7 +20,7 @@ const cattle = (n) => (n === 1 ? "1 animal" : `${n} cattle`);
 /** Lists in the older one-line layouts (v9's reader): fewer details, all to be looked at. */
 const oldRows = (text) => parseHerdList(text).map((r) => ({ tag: parseTag(r.tag)?.formatted || r.tag, dob: r.dob, sexCode: sexCode(r.sex), breed: breedCode(r.breed), colour: "", damTag: "", sireText: "", inDate: "", status: "", bvd: "", fqas: "", progeny: "", residencies: null, old: true, check: parseTag(r.tag)?.valid ? [] : ["tag"] }));
 
-export default function herdListSheet(snap) {
+export default function herdListSheet(snap, { files = null } = {}) {
   const pages = []; let busy = 0, next = 1;
   const body = el(html`<div data-sector="beef"><p class="hint" style="margin-top:0">Take one photo of each page of your NIFAIS herd list, in order. Lay it flat in good light with the whole table in the picture.</p>
     <div class="btn-col"><button type="button" class="btn secondary" data-take>${raw(icon("camera"))}Take a photo of a page</button><button type="button" class="btn secondary" data-pick>Choose photos</button></div>
@@ -56,7 +56,7 @@ export default function herdListSheet(snap) {
     if (!rows.length) { toast("Add a photo of the list, or paste it"); return; }
     sh.close(true, { force: true }); setTimeout(() => checkSheet(snap, rows, { of, herdNo }), 150);
   };
-  paint();
+  paint(); if (files) read(files);
 }
 
 function checkSheet(snap, rows, { of, herdNo }) {

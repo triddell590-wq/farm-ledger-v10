@@ -37,13 +37,12 @@ export const BREED_STANDARDS = [
 ];
 export const DEFAULT_BREED = "hyline-brown-2025";
 
-/** Avian influenza state (verified 15 Oct 2026, Research B / design/14 §19). Content, not scraped. */
-export const AI_STATUS = {
-  region: "NI", housingOrder: false, aipz: false, orderFrom: null, outbreakWithin10km: false,
-  liftedLine: "Lifted 5 May 2026. The last two seasons started on 1 November — we'll tell you the day one is declared.",
-  checkedOn: "2026-10-15", source: "DAERA",
-};
-import { regionRule } from "../../../content/region-rules.js";
+/** Bird flu state: the shared farm-wide notice, so there is one place to keep right. */
+export function aiStatus(region = "NI") {
+  const n = noticeOn("avian influenza", region);
+  return { region, housingOrder: !!n?.housingOrder, aipz: !!n?.aipz, orderFrom: n?.from || null, outbreakWithin10km: false, checkedOn: n?.checkedOn || null, source: n?.source || "DAERA" };
+}
+import { regionRule, noticeOn } from "../../../content/region-rules.js";
 
 /** Free-range labelling during a housing order, from the shared region rules (01-platform §17.1). */
 export function freeRangeText(region = "NI") {
