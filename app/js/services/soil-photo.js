@@ -60,7 +60,7 @@ export async function readSoilPage(file, { onStep = () => {} } = {}) {
     if (turn === 0 && best && best.table.fit > 0.93) break;
   }
   first.width = 0; if (!best) return { none: true }; const { rgba, img, table } = best;
-  if (table.across < 1000) return { error: "This picture is too small to trust: an 8 and a 9 look the same in it. Get the page to fill the photo, and use the photo itself, not a copy sent in a message." };
+  if (table.across < 1000) return table.fit < 0.9 || table.rows.length < 3 ? { none: true } : { error: "This picture is too small to trust: an 8 and a 9 look the same in it. Get the page to fill the photo, and use the photo itself, not a copy sent in a message." };
   const { layout } = table; let rows = table.rows; const wide = img.w; const scale = Math.min(3.2, Math.max(1, 3000 / wide)); onStep(0.05);
   // the words above the table: dates and report number
   let header = {}; const top = Math.round(posAt(rows[0].top, wide / 2)); if (top > 60) { const c = document.createElement("canvas"); c.width = wide; c.height = top; const cx = c.getContext("2d"); const im = cx.createImageData(wide, top); for (let i = 0; i < wide * top; i++) { im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = 255 - img.ink[i]; im.data[i * 4 + 3] = 255; } cx.putImageData(im, 0, 0); header = readHeader((await recognize(await bytes(c), { psm: 6 })).text); c.width = 0; }
