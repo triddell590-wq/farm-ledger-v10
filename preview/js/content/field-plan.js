@@ -10,6 +10,8 @@ export const P_INDEX = ["0", "1", "2-", "2+", "3", "4"];
 export const K_INDEX = ["0", "1", "2-", "2+", "3", "4"];
 /** Annex J, Table 21: top of each band, mg P a litre (Olsen). Above the last it's 4 or more. */
 export const P_BANDS = [["0", 9], ["1", 15], ["2-", 20], ["2+", 25], ["3", 45], ["4", Infinity]];
+/** The same for potassium, mg K a litre (AHDB RB209 section 1, March 2026; agrees with a real 2026 NI report). */
+export const K_BANDS = [["0", 60], ["1", 120], ["2-", 180], ["2+", 240], ["3", 400], ["4", Infinity]];
 export const SOIL_YEARS = 4; // a soil result counts for four years
 export const SAMPLE_HA = 4;  // one sample can't stand for more than 4 ha
 export const PH_TARGET = { mineral: 6.2, peat: 5.5 }; // grassland

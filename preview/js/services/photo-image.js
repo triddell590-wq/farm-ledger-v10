@@ -5,10 +5,10 @@
 import { shrink, fitSize, b64Bytes, stripDataUrl, THUMB_SIDE, THUMB_QUALITY } from "./photo-codec.js";
 
 /** Open the camera / photo library. Resolves with the chosen File objects ([] if cancelled). */
-export function pickFiles({ camera = false, multiple = true } = {}) {
+export function pickFiles({ camera = false, multiple = true, accept = "image/*" } = {}) {
   return new Promise((resolve) => {
     const inp = document.createElement("input");
-    inp.type = "file"; inp.accept = "image/*"; inp.multiple = multiple;
+    inp.type = "file"; inp.accept = accept; inp.multiple = multiple;
     if (camera) inp.setAttribute("capture", "environment");
     inp.style.cssText = "position:fixed;left:-9999px;opacity:0";
     inp.setAttribute("data-photo-input", "");

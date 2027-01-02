@@ -16,13 +16,21 @@ export function soilState(f, today) {
   const s = f.soil; if (!s || !s.date || !P_INDEX.includes(s.p)) return "none";
   return addMonths(s.date, SOIL_YEARS * 12) < today ? "old" : "ok";
 }
+/** The report's environment codes (its section 4): H = extensive grazing with no fertiliser advice, F = priority habitat. */
+export const hasCode = (f, c) => String(f.soil?.env || "").split(",").includes(c);
 /** low | right | plenty | none, for the three things a farmer acts on. */
 export function needOf(f, what) {
-  const s = f.soil; if (!s) return "none";
+  const s = f.soil; if (!s || hasCode(f, "H")) return "none"; // the lab leaves these squares white
+  if (what === "ph" && typeof s.advice?.lime === "number") return s.advice.lime > 0 ? "low" : "right"; // the lab has worked it out for this field
   if (what === "ph") return !(+s.ph > 0) ? "none" : +s.ph < PH_TARGET[s.peat ? "peat" : "mineral"] ? "low" : "right";
   const v = s[what]; if (!v) return "none";
   return v === "0" || v === "1" ? "low" : v === "3" || v === "4" ? "plenty" : "right";
 }
+/** Tonnes a hectare -> an acre, and kg a hectare -> units an acre, rounded the way the report does. */
+export const limeAcre = (t) => Math.round((+t || 0) * HA * 10) / 10;
+export const kgToUnits = (kg) => Math.round((+kg || 0) * 0.8);
+/** Lime the reports ask for: what each field needs, and tonnes in all for the fields with acres. */
+export const limeNeeds = (fields) => fields.filter((f) => isGrass(f) && f.soil?.advice?.lime > 0).map((f) => ({ f, acre: limeAcre(f.soil.advice.lime), all: limeAcre(f.soil.advice.lime) * (+f.acreage || 0) })).sort((a, b) => b.acre - a.acre);
 const perHa = (perAcre) => (+perAcre || 0) / HA;
 /** Manure planned, in m³ or tonnes a hectare. */
 export const manureHa = (p) => { const m = MANURES[p?.manure]; return m && +p.amount > 0 ? perHa(p.amount) * (m.kind === "slurry" ? GAL : 1) : 0; };
@@ -73,7 +81,7 @@ export function planRow(f, { year, today, low = true, spreads = [], fields = [f]
 }
 const RANK = Object.fromEntries(P_INDEX.map((x, i) => [x, i]));
 /** Hungriest first: shortest of phosphate, then of potash. Fields with no result after them, ploughed ground last. */
-export const hungriest = (rows) => [...rows].sort((a, b) => (b.grass - a.grass) || ((RANK[a.index] ?? 9) - (RANK[b.index] ?? 9)) || ((RANK[a.f.soil?.k] ?? 9) - (RANK[b.f.soil?.k] ?? 9)) || String(a.f.name).localeCompare(String(b.f.name)));
+export const hungriest = (rows) => [...rows].sort((a, b) => (b.grass - a.grass) || (hasCode(a.f, "H") - hasCode(b.f, "H")) || ((RANK[a.index] ?? 9) - (RANK[b.index] ?? 9)) || ((RANK[a.f.soil?.k] ?? 9) - (RANK[b.f.soil?.k] ?? 9)) || String(a.f.name).localeCompare(String(b.f.name)));
 
 /** What the plan adds up to: [{ name, amount, unit }] in gallons, tonnes and bags. */
 export function shopping(rows) {
@@ -94,6 +102,8 @@ export function planWarnings(r, { fields = [], spreads = [], today, low = true }
     if (none.length) out.push({ level: "late", text: `This has phosphate in it, so it has to be in a field plan first. There's no ${year} plan for ${names(none)}.` });
     if (out.length) return out;
   }
+  const wild = on.filter((f) => hasCode(f, "H") || hasCode(f, "F"));
+  if (wild.length) out.push({ level: "due", text: `The soil report marks ${names(wild)} as ${wild.every((f) => hasCode(f, "F")) ? "priority habitat" : wild.some((f) => hasCode(f, "F")) ? "priority habitat or extensive grazing" : "extensive grazing, with no fertiliser advised"}. Check before you spread there.` });
   const all = [...spreads.filter((s) => s.id !== r.id), r];
   const past = on.filter((f) => f.plan?.[year]?.use && planRow(f, { year, today: today || r.date, low, spreads: all, fields }).ahead.includes({ slurry: "slurry", fym: "manure", fertiliser: "fertiliser" }[r.kind]));
   if (past.length) out.push({ level: "due", text: `That's more than the plan for ${names(past)}. Save it, then change the plan within 7 days.` });
